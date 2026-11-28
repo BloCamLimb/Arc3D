@@ -36,8 +36,7 @@ public class Font {
      */
     public static final int
             kAlias_Edging = 0,
-            kAntiAlias_Edging = 1,
-            kDistanceField_Edging = 3;
+            kAntiAlias_Edging = 1;
 
     // private flags
     // embedded bitmaps are included only when not AntiAlias, not LinearMetrics, no rotation, uniform scaling
@@ -45,11 +44,12 @@ public class Font {
     private static final int
             kSubpixel_Flag = 0x4,
             kBaselineSnap_Flag = 0x20,
-            kHinting_Flag = 0x40;
+            kHinting_Flag = 0x40,
+            kDistanceField_Flag = 0x100;
 
     private Typeface mTypeface;
     private float mSize;
-    private byte mFlags;
+    private short mFlags;
     private byte mEdging;
 
     public Font() {
@@ -113,7 +113,7 @@ public class Font {
     /**
      * Whether edge pixels draw opaque or with partial transparency.
      */
-    @MagicConstant(intValues = {kAlias_Edging, kAntiAlias_Edging, kDistanceField_Edging})
+    @MagicConstant(intValues = {kAlias_Edging, kAntiAlias_Edging})
     public int getEdging() {
         return mEdging;
     }
@@ -122,7 +122,7 @@ public class Font {
      * Requests, but does not require, that edge pixels draw opaque or with
      * partial transparency.
      */
-    public void setEdging(@MagicConstant(intValues = {kAlias_Edging, kAntiAlias_Edging, kDistanceField_Edging}) int edging) {
+    public void setEdging(@MagicConstant(intValues = {kAlias_Edging, kAntiAlias_Edging}) int edging) {
         mEdging = (byte) edging;
     }
 
@@ -188,6 +188,24 @@ public class Font {
      */
     public boolean isHinting() {
         return (mFlags & kHinting_Flag) != 0;
+    }
+
+    /**
+     * Requests to use distance field text rendering.
+     */
+    public void setDistanceField(boolean distanceField) {
+        if (distanceField) {
+            mFlags |= kDistanceField_Flag;
+        } else {
+            mFlags &= ~kDistanceField_Flag;
+        }
+    }
+
+    /**
+     * Returns true if distance field text rendering is requested.
+     */
+    public boolean isDistanceField() {
+        return (mFlags & kDistanceField_Flag) != 0;
     }
 
     /**

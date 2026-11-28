@@ -199,6 +199,8 @@ public class GlyphAtlasManager extends DrawAtlas.AtlasGenerationCounter
             get_packed_glyph_image(glyph, maskFormat, dst, dstRB);
             if (bilerpBorder) {
                 bakedGlyph.insetRect(Glyph.kBilerpGlyphBorder);
+            } else if (glyph.getMaskFormat() == Glyph.kSDF_Format) {
+                bakedGlyph.insetRect(Glyph.kSDFInsetting);
             }
         }
 

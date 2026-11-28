@@ -43,6 +43,7 @@ public abstract class AtlasSubRun extends SubRun {
     final BakedGlyph[] mGlyphs;
     final int mMaskFormat;
     final boolean mCanDrawDirect;
+    final boolean mIsSDF;
     final Matrix mCreationMatrix;
     final Rect2f mCreationBounds;
     final float[] mPositions;
@@ -54,7 +55,7 @@ public abstract class AtlasSubRun extends SubRun {
     /**
      * All params are read-only, copy will be made.
      *
-     * @param acceptedGlyphs packed glyph IDs, see {@link Glyph#packGlyphID(int, float, float, int, int)}
+     * @param acceptedGlyphs packed glyph IDs, see {@link Glyph#packGlyphID(int, int, int)}
      */
     @Contract(pure = true)
     AtlasSubRun(StrikeDesc strikeDesc,
@@ -68,10 +69,12 @@ public abstract class AtlasSubRun extends SubRun {
                 int acceptedGlyphCount,
                 boolean canDrawDirect,
                 boolean bilerpBorder,
+                boolean isSDF,
                 GlyphStrikeCache strikeCache) {
         assert !creationMatrix.hasPerspective();
         mMaskFormat = maskFormat;
         mCanDrawDirect = canDrawDirect;
+        mIsSDF = isSDF;
         mCreationMatrix = new Matrix(creationMatrix);
         mCreationBounds = new Rect2f(creationBounds);
         mPositions = Arrays.copyOfRange(acceptedPositions, acceptedPositionOffset,
@@ -109,6 +112,10 @@ public abstract class AtlasSubRun extends SubRun {
      */
     public int getMaskFormat() {
         return mMaskFormat;
+    }
+
+    public boolean isSDF() {
+        return mIsSDF;
     }
 
     /**

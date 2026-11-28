@@ -45,7 +45,7 @@ public final class DirectMaskSubRun extends AtlasSubRun {
         super(strikeDesc, creationMatrix, creationBounds,
                 maskFormat, acceptedGlyphs, acceptedGlyphOffset,
                 acceptedPositions, acceptedPositionOffset, acceptedGlyphCount,
-                true, false, strikeCache);
+                true, false, false, strikeCache);
     }
 
     @Override

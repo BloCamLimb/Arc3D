@@ -93,6 +93,7 @@ public sealed class StrikeDesc {
         return Math.round(x * 1024) / 1024.0f;
     }
 
+    //TODO delete
     @Contract(pure = true)
     public static boolean shouldDrawAsPath(@Nullable Paint paint, Font font,
                                            Matrixc viewMatrix) {
@@ -107,7 +108,7 @@ public sealed class StrikeDesc {
         }
 
         float devTextSize = font.getSize() * viewMatrix.getMaxScale();
-        return devTextSize > Glyph.kMaxTextSizeForMask;
+        return devTextSize > Glyph.kMaxDimensionForAtlas;
     }
 
     public void getLocalMatrix(Matrix dst) {
@@ -189,6 +190,10 @@ public sealed class StrikeDesc {
 
     public Strike findOrCreateStrike() {
         return StrikeCache.getGlobalStrikeCache().findOrCreateStrike(this);
+    }
+
+    public ScalerContext createScalerContext() {
+        return mTypeface.onCreateScalerContext(this);
     }
 
     @Override
@@ -304,7 +309,6 @@ public sealed class StrikeDesc {
             mMaskFormat = switch (font.getEdging()) {
                 case Font.kAlias_Edging -> Glyph.kBW_Format;
                 case Font.kAntiAlias_Edging -> Glyph.kA8_Format;
-                case Font.kDistanceField_Edging -> Glyph.kSDF_Format;
                 default -> {
                     assert false;
                     yield Glyph.kA8_Format;
@@ -319,6 +323,10 @@ public sealed class StrikeDesc {
             }
             if (font.isBaselineSnap()) {
                 flags |= kBaselineSnap_Flag;
+            }
+            if (font.isDistanceField()) {
+                flags &= kFrameAndFill_Flag;
+                mMaskFormat = Glyph.kSDF_Format;
             }
 
             mFlags = flags;
@@ -337,13 +345,56 @@ public sealed class StrikeDesc {
         }
 
         // Create a strike spec for mask style cache entries.
-        public StrikeDesc updateForMask(Font font, Paint paint,
-                                        Matrixc deviceMatrix) {
-            return update(font, paint, deviceMatrix);
+        public void updateForMask(Font font, Paint paint,
+                                  Matrixc deviceMatrix) {
+            update(font, paint, deviceMatrix);
+        }
+
+        public void updateForSDF(Typeface typeface, float dfMaskSize,
+                                 float strikeToSourceScale,
+                                 Paint paint) {
+            mTypeface = typeface;
+            mTextSize = dfMaskSize;
+
+            mPostScaleX = mPostScaleY = 1;
+            mPostShearX = mPostShearY = 0;
+
+            int style = paint != null ? paint.getStyle() : Paint.FILL;
+            float strokeWidth = paint != null ? paint.getStrokeWidth() : 0;
+
+            short flags = 0;
+
+            if (style != Paint.FILL && strokeWidth >= 0) {
+                mFrameWidth = strokeWidth / strikeToSourceScale;
+                if (paint.getStrokeJoin() == Paint.JOIN_MITER) {
+                    mMiterLimit = paint.getStrokeMiter();
+                } else {
+                    mMiterLimit = 0;
+                }
+                mStrokeJoin = (byte) paint.getStrokeJoin();
+
+                if (style == Paint.STROKE_AND_FILL) {
+                    flags |= kFrameAndFill_Flag;
+                }
+            } else {
+                mFrameWidth = -1;
+                mMiterLimit = 0;
+                mStrokeJoin = 0;
+            }
+
+            mMaskFormat = Glyph.kSDF_Format;
+
+            mFlags = flags;
+
+            mPathEffect = paint != null ? paint.getPathEffect() : null;
+
+            // Allow the typeface to adjust the rec.
+            mTypeface.onFilterStrikeDesc(this);
         }
 
         // Create a strike spec for device-less measurements.
         // The computed metrics does not consider thick strokes.
+        //TODO delete
         public float updateForCanonicalized(Font font, @Nullable Paint paint) {
             Font canonicalizedFont = font;
             float strikeToSourceScale = 1;
@@ -357,6 +408,10 @@ public sealed class StrikeDesc {
 
             update(canonicalizedFont, paint, Matrix.identity());
             return strikeToSourceScale;
+        }
+
+        public void setMaskFormat(byte maskFormat) {
+            mMaskFormat = maskFormat;
         }
 
         public void setFlags(int flags) {

@@ -113,13 +113,13 @@ public final class Glyph {
     // An atlas consists of plots, and plots hold glyphs. The minimum a plot can be is 256x256.
     // This means that the maximum size a glyph can be is 256x256.
     public static final int kMaxDimensionForAtlas = 256;
-    // Max allowed font size in device space that can be used with (direct) mask rendering,
-    // although pixel height and text size are not the same...
-    public static final int kMaxTextSizeForMask = 162;
 
     // The padding needed for bilinear interpolating the glyph when drawing.
     public static final int kBilerpGlyphBorder = 1;
     public static final int kMaxBilerpAtlasDimension = kMaxDimensionForAtlas - (2 * kBilerpGlyphBorder);
+
+    public static final int kSDFPadding = 4;
+    public static final int kSDFInsetting = 2;
 
     // The packed glyph ID
     private final int mID;
@@ -387,7 +387,7 @@ public final class Glyph {
                     }
                 }
                 case kSDF -> {
-                    // SDF has 2-pixel border padding, but it's already included in image
+                    // SDF padding is already included in image
                     if (getMaxDimension() <= kMaxDimensionForAtlas &&
                             mMaskFormat == kSDF_Format) {
                         action = kAccept_Action;

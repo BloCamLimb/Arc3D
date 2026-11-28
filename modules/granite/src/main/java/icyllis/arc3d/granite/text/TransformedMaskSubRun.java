@@ -51,7 +51,7 @@ public final class TransformedMaskSubRun extends AtlasSubRun {
         super(strikeDesc, creationMatrix, creationBounds,
                 maskFormat, acceptedGlyphs, acceptedGlyphOffset,
                 acceptedPositions, acceptedPositionOffset, acceptedGlyphCount,
-                false, true, strikeCache);
+                false, true, false, strikeCache);
         mMinScaleFactor = minScaleFactor;
         mMaxScaleFactor = maxScaleFactor;
     }

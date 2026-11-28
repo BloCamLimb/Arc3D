@@ -25,6 +25,8 @@ import icyllis.arc3d.core.Rect2f;
 import icyllis.arc3d.sketch.j2d.RasterDraw;
 import org.jspecify.annotations.NonNull;
 
+import java.awt.geom.Area;
+import java.awt.geom.PathIterator;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
 
@@ -103,10 +105,15 @@ public abstract class ScalerContext {
             internalGetPath(glyph);
             Path devPath = glyph.getPath();
             if (devPath != null) {
-                // other formats can not be produced from paths.
-                if (glyph.mMaskFormat != Glyph.kBW_Format &&
-                        glyph.mMaskFormat != Glyph.kA8_Format) {
-                    glyph.mMaskFormat = Glyph.kA8_Format;
+                switch (glyph.mMaskFormat) {
+                    case Glyph.kBW_Format,
+                         Glyph.kA8_Format,
+                         Glyph.kSDF_Format:
+                        break;
+                    default:
+                        // other formats can not be produced from paths.
+                        glyph.mMaskFormat = Glyph.kA8_Format;
+                        break;
                 }
 
                 var bounds = new Rect2f();
@@ -117,6 +124,9 @@ public abstract class ScalerContext {
                 saturate_glyph_bounds(glyph,
                         bounds.left(), bounds.top(),
                         bounds.right(), bounds.bottom());
+            } else if (glyph.mMaskFormat == Glyph.kSDF_Format) {
+                // SDF should be generated only from path
+                glyph.mMaskFormat = Glyph.kA8_Format;
             }
         } else {
             saturate_glyph_bounds(glyph,
@@ -125,11 +135,21 @@ public abstract class ScalerContext {
             if (metrics.mNeverRequestPath) {
                 glyph.setPath((Path) null, false);
             }
+            if (glyph.mMaskFormat == Glyph.kSDF_Format) {
+                // SDF should be generated only from path
+                glyph.mMaskFormat = Glyph.kA8_Format;
+            }
         }
 
         // if either dimension is empty, zap the image bounds of the glyph
         if (glyph.mWidth == 0 || glyph.mHeight == 0) {
             glyph.mLeft = glyph.mTop = glyph.mWidth = glyph.mHeight = 0;
+        } else if (glyph.mMaskFormat == Glyph.kSDF_Format) {
+            saturate_glyph_bounds(glyph,
+                    glyph.mLeft - Glyph.kSDFPadding,
+                    glyph.mTop - Glyph.kSDFPadding,
+                    glyph.mLeft + glyph.getWidth() + Glyph.kSDFPadding,
+                    glyph.mTop + glyph.getHeight() + Glyph.kSDFPadding);
         }
 
         return glyph;
@@ -150,61 +170,83 @@ public abstract class ScalerContext {
         }
     }
 
-    private static void generateImageFromPath(
+    protected void generateImageFromPath(
             Glyph glyph, Path path) {
-        //TODO SDF
-        assert glyph.getMaskFormat() == Glyph.kBW_Format ||
-                glyph.getMaskFormat() == Glyph.kA8_Format;
+        if (glyph.getMaskFormat() == Glyph.kSDF_Format) {
+            var generator = new AnalyticSDFGenerator();
+            generator.setDistanceFieldMagnitude(Glyph.kSDFPadding);
 
-        Matrix matrix = Matrix.makeTranslate(-glyph.getLeft(), -glyph.getTop());
+            java.awt.Shape simplifiedPath;
+            if (path.getWindingRule() == PathIterator.WIND_NON_ZERO) {
+                // Simplify the contours, making the results of even_odd and non_zero equivalent
+                // for self-intersecting contours. Although most fonts do not contain such cases.
+                simplifiedPath = new Area(path);
+            } else {
+                simplifiedPath = path;
+            }
 
-        Paint paint = new Paint();
-        if (glyph.getPathIsHairline()) {
-            paint.setStroke(true);
-            paint.setStrokeWidth(0);
+            generator.generateDistanceFieldFromPath(
+                    simplifiedPath, false,
+                    -glyph.getLeft(), -glyph.getTop(),
+                    glyph.getWidth(), glyph.getHeight(),
+                    (byte[]) glyph.getImageBase(),
+                    glyph.getImageAddress(),
+                    glyph.getRowBytes()
+            );
         } else {
-            paint.setStyle(Paint.FILL);
-        }
-        paint.setAntiAlias(glyph.getMaskFormat() != Glyph.kBW_Format);
-        paint.setBlendMode(BlendMode.SRC);
+            assert glyph.getMaskFormat() == Glyph.kBW_Format ||
+                    glyph.getMaskFormat() == Glyph.kA8_Format;
 
-        BufferedImage bufferedImage = new BufferedImage(glyph.getWidth(), glyph.getHeight(),
-                BufferedImage.TYPE_BYTE_GRAY);
+            Matrix matrix = Matrix.makeTranslate(-glyph.getLeft(), -glyph.getTop());
 
-        var g2d = bufferedImage.createGraphics();
-
-        RasterDraw.drawPath(g2d, matrix, path, paint);
-
-        var data = ((DataBufferByte) bufferedImage.getRaster().getDataBuffer()).getData();
-
-        switch (glyph.getMaskFormat()) {
-            case Glyph.kBW_Format -> {
-                PixelUtils.packA8ToBW(
-                        data,
-                        0,
-                        glyph.getWidth(),
-                        glyph.getImageBase(),
-                        glyph.getImageAddress(),
-                        glyph.getRowBytes(),
-                        glyph.getWidth(),
-                        glyph.getHeight()
-                );
+            Paint paint = new Paint();
+            if (glyph.getPathIsHairline()) {
+                paint.setStroke(true);
+                paint.setStrokeWidth(0);
+            } else {
+                paint.setStyle(Paint.FILL);
             }
-            case Glyph.kA8_Format -> {
-                PixelUtils.copyImage(
-                        data,
-                        0,
-                        glyph.getWidth(),
-                        glyph.getImageBase(),
-                        glyph.getImageAddress(),
-                        glyph.getRowBytes(),
-                        glyph.getRowBytes(),
-                        glyph.getHeight()
-                );
-            }
-        }
+            paint.setAntiAlias(glyph.getMaskFormat() != Glyph.kBW_Format);
+            paint.setBlendMode(BlendMode.SRC);
 
-        paint.close();
+            BufferedImage bufferedImage = new BufferedImage(glyph.getWidth(), glyph.getHeight(),
+                    BufferedImage.TYPE_BYTE_GRAY);
+
+            var g2d = bufferedImage.createGraphics();
+
+            RasterDraw.drawPath(g2d, matrix, path, paint);
+
+            var data = ((DataBufferByte) bufferedImage.getRaster().getDataBuffer()).getData();
+
+            switch (glyph.getMaskFormat()) {
+                case Glyph.kBW_Format -> {
+                    PixelUtils.packA8ToBW(
+                            data,
+                            0,
+                            glyph.getWidth(),
+                            glyph.getImageBase(),
+                            glyph.getImageAddress(),
+                            glyph.getRowBytes(),
+                            glyph.getWidth(),
+                            glyph.getHeight()
+                    );
+                }
+                case Glyph.kA8_Format -> {
+                    PixelUtils.copyImage(
+                            data,
+                            0,
+                            glyph.getWidth(),
+                            glyph.getImageBase(),
+                            glyph.getImageAddress(),
+                            glyph.getRowBytes(),
+                            glyph.getWidth(),
+                            glyph.getHeight()
+                    );
+                }
+            }
+
+            paint.close();
+        }
     }
 
     public final void getPath(@NonNull Glyph glyph) {

@@ -22,6 +22,7 @@ package icyllis.arc3d.granite.text;
 import icyllis.arc3d.core.WeakIdentityKey;
 import icyllis.arc3d.granite.GraniteDevice;
 import icyllis.arc3d.sketch.GlyphRunList;
+import icyllis.arc3d.sketch.Matrix;
 import icyllis.arc3d.sketch.Matrixc;
 import icyllis.arc3d.sketch.Paint;
 import icyllis.arc3d.sketch.TextBlob;
@@ -54,25 +55,27 @@ public final class BakedTextBlob {
     TextBlobCache.FeatureKey mFeatureKey;
 
     private final SubRunContainer mSubRuns;
+    private final Matrix mInitialPositionMatrix;
     private final long mMemorySize;
 
-    public BakedTextBlob(@NonNull SubRunContainer subRuns) {
+    public BakedTextBlob(@NonNull SubRunContainer subRuns,
+                         @NonNull Matrixc initialPositionMatrix) {
         mSubRuns = subRuns;
-        long size = subRuns.getMemorySize();
-        size += 16 + 8 + 8 + 8 + 8 + 40 + 8 + 16 + 8;
-        mMemorySize = size;
+        mInitialPositionMatrix = new Matrix(initialPositionMatrix);
+        mMemorySize = 16 + 8 + 8 + 8 + 8 + TextBlobCache.FeatureKey.kSizeOf + 8 + subRuns.getMemorySize() + 8 + 56 + 8;
     }
 
     @NonNull
     public static BakedTextBlob make(@NonNull GlyphRunList glyphRunList,
                                      @NonNull Paint paint,
                                      @NonNull Matrixc positionMatrix,
+                                     @NonNull SubRunControl subRunControl,
                                      @NonNull GlyphStrikeCache strikeCache) {
         var container = SubRunContainer.make(
-                glyphRunList, positionMatrix, paint,
-                strikeCache
+                glyphRunList, paint, positionMatrix,
+                subRunControl, strikeCache
         );
-        return new BakedTextBlob(container);
+        return new BakedTextBlob(container, positionMatrix);
     }
 
     public void draw(float originX, float originY,
@@ -85,7 +88,7 @@ public final class BakedTextBlob {
                             float glyphRunListX, float glyphRunListY) {
         // A singular matrix will create a BakedTextBlob with no SubRuns, but unknown glyphs can also
         // cause empty runs. If there are no subRuns, then regenerate when the matrices don't match.
-        if (mSubRuns.isEmpty() && !mSubRuns.initialPosition().equals(positionMatrix)) {
+        if (mSubRuns.isEmpty() && !mInitialPositionMatrix.equals(positionMatrix)) {
             return false;
         }
 

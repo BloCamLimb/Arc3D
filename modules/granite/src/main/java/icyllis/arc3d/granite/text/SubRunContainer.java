@@ -33,21 +33,6 @@ import org.jspecify.annotations.NonNull;
  */
 public class SubRunContainer {
 
-    @Contract(pure = true)
-    public static boolean isDirect(float approximateDeviceTextSize,
-                                   Paint paint, Matrixc matrix) {
-        //TODO try to avoid use direct sub runs for animations
-        return 0 < approximateDeviceTextSize &&
-                approximateDeviceTextSize <= Glyph.kMaxTextSizeForMask &&
-                !matrix.hasPerspective();
-    }
-
-    @Contract(pure = true)
-    public static boolean isDirect(float approximateDeviceTextSize) {
-        return 0 < approximateDeviceTextSize &&
-                approximateDeviceTextSize <= Glyph.kMaxTextSizeForMask;
-    }
-
     /**
      * A set of buffer views to compute sub runs. Source is read-only,
      * so we don't own its memory for the initial run.
@@ -66,6 +51,7 @@ public class SubRunContainer {
 
         int mSourceGlyphCount;
 
+        // PackedGlyphID
         final int[] mAcceptedGlyphs;
         final float[] mAcceptedPositions;
         // Glyph::Format
@@ -248,14 +234,71 @@ public class SubRunContainer {
         }
     }
 
+    static Rect2f prepare_for_sdf_drawing(Strike strike,
+                                          Matrixc creationMatrix,
+                                          Buffers buffers) {
+        int acceptedSize = 0,
+                rejectedSize = 0;
+        var runBounds = Rect2f.makeInfiniteInverted();
+        var bounds = new Rect2f();
+        var mappedPos = new float[2];
+        strike.lock();
+        try {
+            for (int i = buffers.mSourceGlyphOffset, j = buffers.mSourcePositionOffset,
+                 e = buffers.mSourceGlyphOffset + buffers.mSourceGlyphCount; i < e; i += 1, j += 2) {
+                float posX = buffers.mSourcePositions[j];
+                float posY = buffers.mSourcePositions[j + 1];
+                if (!Float.isFinite(posX) || !Float.isFinite(posY)) {
+                    continue;
+                }
+                int glyphID = buffers.mSourceGlyphs[i];
+                var glyph = strike.digestFor(Glyph.kSDF, glyphID);
+                switch (glyph.actionFor(Glyph.kSDF)) {
+                    case Glyph.kAccept_Action -> {
+                        creationMatrix.mapPoints(
+                                buffers.mSourcePositions, j,
+                                mappedPos, 0, 1
+                        );
+                        glyph.getBounds(bounds);
+                        bounds.inset(Glyph.kSDFInsetting, Glyph.kSDFInsetting);
+                        bounds.offset(mappedPos[0], mappedPos[1]);
+                        runBounds.joinNoCheck(bounds);
+                        buffers.mAcceptedGlyphs[acceptedSize] = glyphID;
+                        // accepted buffer index starts from zero, it's safe to use OR
+                        buffers.mAcceptedPositions[acceptedSize << 1] = bounds.x();
+                        buffers.mAcceptedPositions[(acceptedSize << 1) | 1] = bounds.y();
+                        acceptedSize++;
+                    }
+                    case Glyph.kReject_Action -> {
+                        buffers.mRejectedGlyphs[rejectedSize] = glyphID;
+                        // rejected buffer index starts from zero, it's safe to use OR
+                        buffers.mRejectedPositions[rejectedSize << 1] = posX;
+                        buffers.mRejectedPositions[(rejectedSize << 1) | 1] = posY;
+                        rejectedSize++;
+                    }
+                    case Glyph.kDrop_Action -> {
+                        // empty glyphs are dropped
+                    }
+                }
+            }
+        } finally {
+            strike.unlock();
+        }
+
+        buffers.mAcceptedGlyphCount = acceptedSize;
+        buffers.mRejectedGlyphCount = rejectedSize;
+        return runBounds;
+    }
+
     @NonNull
     public static SubRunContainer make(
             @NonNull GlyphRunList glyphRunList,
+            @NonNull Paint paint,
             @NonNull Matrixc positionMatrix,
-            @NonNull Paint runPaint,
+            @NonNull SubRunControl subRunControl,
             @NonNull GlyphStrikeCache strikeCache
     ) {
-        SubRunContainer container = new SubRunContainer(positionMatrix);
+        SubRunContainer container = new SubRunContainer();
 
         Buffers buffers = new Buffers(
                 glyphRunList.maxGlyphRunSize()
@@ -283,15 +326,69 @@ public class SubRunContainer {
 
             // Atlas mask cases - SDF and direct mask
             // Only consider using direct or SDF drawing if not drawing hairlines and not too big.
-            if ((runPaint.getStyle() != Paint.STROKE || runPaint.getStrokeWidth() != 0) &&
-                    approximateDeviceFontSize <= Glyph.kMaxTextSizeForMask) {
-                //TODO SDF case
+            if (!SubRunControl.isHairline(paint) &&
+                    approximateDeviceFontSize < subRunControl.maxSize()) {
+                // SDF case
+                if (runFont.isDistanceField() || subRunControl.isSDF(
+                        approximateDeviceFontSize, positionMatrix
+                )) {
+                    float dfMaskScaleFloor;
+                    float dfMaskScaleCeil;
+                    float dfMaskSize;
+                    if (approximateDeviceFontSize <= SubRunControl.kSmallDFFontLimit) {
+                        dfMaskScaleFloor = subRunControl.minSize();
+                        dfMaskScaleCeil = SubRunControl.kSmallDFFontLimit;
+                        dfMaskSize = SubRunControl.kSmallDFFontLimit;
+                    } else if (approximateDeviceFontSize <= SubRunControl.kMediumDFFontLimit) {
+                        dfMaskScaleFloor = SubRunControl.kSmallDFFontLimit;
+                        dfMaskScaleCeil = SubRunControl.kMediumDFFontLimit;
+                        dfMaskSize = SubRunControl.kMediumDFFontLimit;
+                    } else {
+                        dfMaskScaleFloor = SubRunControl.kMediumDFFontLimit;
+                        dfMaskScaleCeil = subRunControl.maxSize();
+                        dfMaskSize = SubRunControl.kLargeDFFontLimit;
+                    }
+                    float strikeToSourceScale = runFont.getSize() / dfMaskSize;
+                    strikeDesc.updateForSDF(
+                            runFont.getTypeface(), dfMaskSize, strikeToSourceScale,
+                            paint
+                    );
+
+                    float creationScale = 1.f / strikeToSourceScale;
+                    Matrix creationMatrix = Matrix.makeScale(creationScale, creationScale);
+
+                    Strike strike = strikeDesc.findOrCreateStrike();
+
+                    var creationBounds = prepare_for_sdf_drawing(
+                            strike, creationMatrix, buffers
+                    );
+                    buffers.setSourceToRejected();
+
+                    if (buffers.mAcceptedGlyphCount > 0) {
+                        container.append(
+                                new SDFSubRun(
+                                        strikeDesc,
+                                        creationMatrix,
+                                        creationBounds,
+                                        buffers.mAcceptedGlyphs,
+                                        0,
+                                        buffers.mAcceptedPositions,
+                                        0,
+                                        buffers.mAcceptedGlyphCount,
+                                        dfMaskScaleFloor / runFont.getSize(),
+                                        dfMaskScaleCeil / runFont.getSize(),
+                                        strikeCache
+                                )
+                        );
+                    }
+                }
 
                 // Direct Mask case
                 // Handle all the directly mapped mask subruns.
-                if (buffers.mSourceGlyphCount > 0 && !positionMatrix.hasPerspective()) {
+                if (buffers.mSourceGlyphCount > 0 &&
+                        SubRunControl.isDirect(approximateDeviceFontSize, positionMatrix)) {
                     strikeDesc.updateForMask(
-                            runFont, runPaint, positionMatrix
+                            runFont, paint, positionMatrix
                     );
 
                     Strike strike = strikeDesc.findOrCreateStrike();
@@ -313,7 +410,8 @@ public class SubRunContainer {
                                 container.append(
                                         new DirectMaskSubRun(
                                                 strikeDesc,
-                                                positionMatrix, creationBounds,
+                                                positionMatrix,
+                                                creationBounds,
                                                 prevFormat,
                                                 buffers.mAcceptedGlyphs,
                                                 prevIndex,
@@ -376,7 +474,7 @@ public class SubRunContainer {
                 int maxIter = 2;
                 while (maxIter-- != 0) {
                     strikeDesc.updateForMask(
-                            runFont, runPaint, creationMatrix
+                            runFont, paint, creationMatrix
                     );
                     Strike gaugingStrike = strikeDesc.findOrCreateStrike();
                     float maxDimension = find_max_glyph_dimension(gaugingStrike,
@@ -393,7 +491,7 @@ public class SubRunContainer {
 
                 // Draw using the creationMatrix.
                 strikeDesc.updateForMask(
-                        runFont, runPaint, creationMatrix
+                        runFont, paint, creationMatrix
                 );
 
                 Strike strike = strikeDesc.findOrCreateStrike();
@@ -439,13 +537,10 @@ public class SubRunContainer {
         return container;
     }
 
-    private final Matrix mInitialPositionMatrix;
-
     private SubRun mHead;
     private SubRun mTail;
 
-    public SubRunContainer(Matrixc initialPositionMatrix) {
-        mInitialPositionMatrix = new Matrix(initialPositionMatrix);
+    public SubRunContainer() {
     }
 
     public void draw(float originX, float originY,
@@ -453,10 +548,6 @@ public class SubRunContainer {
         for (var subRun = mHead; subRun != null; subRun = subRun.mNext) {
             subRun.draw(originX, originY, paint, device);
         }
-    }
-
-    public Matrixc initialPosition() {
-        return mInitialPositionMatrix;
     }
 
     public boolean isEmpty() {
@@ -475,7 +566,7 @@ public class SubRunContainer {
     }
 
     public long getMemorySize() {
-        long size = 16 + 8 + 8 + 56 + 8;
+        long size = 16 + 8 + 8;
         for (var subRun = mHead; subRun != null; subRun = subRun.mNext) {
             size += subRun.getMemorySize();
         }

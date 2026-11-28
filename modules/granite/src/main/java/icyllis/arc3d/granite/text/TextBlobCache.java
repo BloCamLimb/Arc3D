@@ -42,13 +42,14 @@ import java.util.HashMap;
  * draw. The last tier queries each sub run using canReuse to determine if each sub run can handle
  * the drawing parameters.
  */
-//TODO not well tested
 public final class TextBlobCache {
 
     /**
      * Secondary cache key.
      */
     public static final class FeatureKey {
+
+        public static final int kSizeOf = 48;
 
         // from position matrix
         private float mScaleX;
@@ -83,9 +84,11 @@ public final class TextBlobCache {
             mStrokeJoin = other.mStrokeJoin;
         }
 
+        // cache uses the same subRunControl, so it's not in cache key
         public void update(GlyphRunList glyphRunList,
                            Paint paint,
-                           Matrixc positionMatrix) {
+                           Matrixc positionMatrix,
+                           SubRunControl subRunControl) {
             mStyle = (byte) paint.getStyle();
             if (mStyle != Paint.FILL) {
                 mFrameWidth = paint.getStrokeWidth();
@@ -101,15 +104,19 @@ public final class TextBlobCache {
                 mMiterLimit = 0;
             }
 
-            mHasDirectSubRuns = !positionMatrix.hasPerspective();
-            if (mHasDirectSubRuns) {
-                mHasDirectSubRuns = false;
+            mHasDirectSubRuns = false;
+            if (!positionMatrix.hasPerspective() && !SubRunControl.isHairline(paint)) {
                 float centerX = glyphRunList.getSourceBounds().centerX();
                 float centerY = glyphRunList.getSourceBounds().centerY();
                 for (int i = 0; i < glyphRunList.mGlyphRunCount; i++) {
-                    float approximateDeviceTextSize = glyphRunList.mGlyphRuns[i].font()
+                    var font = glyphRunList.mGlyphRuns[i].font();
+                    if (font.isDistanceField()) {
+                        continue;
+                    }
+                    float approximateDeviceTextSize = font
                             .approximateTransformedFontSize(positionMatrix, centerX, centerY);
-                    if (SubRunContainer.isDirect(approximateDeviceTextSize)) {
+                    if (!subRunControl.isSDF(approximateDeviceTextSize, positionMatrix) &&
+                            SubRunControl.isDirect(approximateDeviceTextSize)) {
                         mHasDirectSubRuns = true;
                         break;
                     }

@@ -529,7 +529,12 @@ public final class GraniteDevice extends Device {
         if (glyphRunList.mOriginalTextBlob != null) {
             // use cache if it comes from TextBlob
             var blobCache = mContext.getTextBlobCache();
-            mBlobKey.update(glyphRunList, paint, positionMatrix);
+            mBlobKey.update(
+                    glyphRunList,
+                    paint,
+                    positionMatrix,
+                    mContext.getSubRunControl()
+            );
             var entry = blobCache.find(glyphRunList.mOriginalTextBlob, mBlobKey);
             if (entry == null || !entry.canReuse(paint, positionMatrix,
                     glyphRunList.getSourceBounds().centerX(),
@@ -542,6 +547,7 @@ public final class GraniteDevice extends Device {
                         glyphRunList,
                         paint,
                         positionMatrix,
+                        mContext.getSubRunControl(),
                         mContext.getGlyphStrikeCache()
                 );
                 entry = blobCache.insert(glyphRunList.mOriginalTextBlob, mBlobKey,
@@ -549,10 +555,11 @@ public final class GraniteDevice extends Device {
             }
             entry.draw(glyphRunList.mOriginX, glyphRunList.mOriginY, paint, this);
         } else {
+            // this is considered volatile, so skip cache
             SubRunContainer container = SubRunContainer.make(
                     glyphRunList,
-                    positionMatrix,
-                    paint,
+                    paint, positionMatrix,
+                    mContext.getSubRunControl(),
                     mContext.getGlyphStrikeCache()
             );
             container.draw(glyphRunList.mOriginX, glyphRunList.mOriginY, paint, this);
@@ -649,7 +656,9 @@ public final class GraniteDevice extends Device {
 
                 drawGeometry(subRunToDevice, subRunData, false,
                         p, null,
-                        mRendererProvider.getRasterText(maskFormat));
+                        subRun.isSDF()
+                                ? mRendererProvider.getSDFText()
+                                : mRendererProvider.getRasterText(maskFormat));
             } else if (flushed) {
                 // Treat as an error.
                 break;

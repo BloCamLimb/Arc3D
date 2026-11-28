@@ -30,7 +30,9 @@ import icyllis.arc3d.engine.UploadBufferManager;
 import icyllis.arc3d.granite.task.Task;
 import icyllis.arc3d.granite.task.TaskList;
 import icyllis.arc3d.granite.text.GlyphStrikeCache;
+import icyllis.arc3d.granite.text.SubRunControl;
 import icyllis.arc3d.granite.text.TextBlobCache;
+import icyllis.arc3d.sketch.Glyph;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -42,6 +44,8 @@ public final class RecordingContext extends Context {
 
     private DrawBufferManager mDrawBufferManager;
     private UploadBufferManager mUploadBufferManager;
+
+    private SubRunControl mSubRunControl;
 
     private final TaskList mRootTaskList;
 
@@ -84,6 +88,11 @@ public final class RecordingContext extends Context {
          * The budgeted in bytes for GPU resources allocated and held by the Context.
          */
         public long mMaxResourceBudget = 1 << 28;
+
+        /**
+         * Non-null to override the default control.
+         */
+        public SubRunControl mSubRunControl;
     }
 
     @Override
@@ -179,6 +188,11 @@ public final class RecordingContext extends Context {
     @ApiStatus.Internal
     public TextBlobCache getTextBlobCache() {
         return mTextBlobCache;
+    }
+
+    @ApiStatus.Internal
+    public SubRunControl getSubRunControl() {
+        return mSubRunControl;
     }
 
     public void trackDevice(@SharedPtr GraniteDevice device) {
@@ -288,6 +302,11 @@ public final class RecordingContext extends Context {
         }
         mDrawBufferManager = new DrawBufferManager(getCaps(), getResourceProvider());
         mUploadBufferManager = new UploadBufferManager(getCaps(), getResourceProvider());
+        mSubRunControl = options.mSubRunControl;
+        if (mSubRunControl == null) {
+            // by default, do not use SDF
+            mSubRunControl = new SubRunControl(false, false, Glyph.kMaxDimensionForAtlas, Glyph.kMaxDimensionForAtlas);
+        }
         return true;
     }
 

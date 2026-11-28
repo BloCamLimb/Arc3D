@@ -28,6 +28,7 @@ import icyllis.arc3d.granite.geom.ArcShape;
 import icyllis.arc3d.granite.geom.CoverBoundsStep;
 import icyllis.arc3d.granite.geom.PerEdgeAAQuadStep;
 import icyllis.arc3d.granite.geom.RasterTextStep;
+import icyllis.arc3d.granite.geom.SDFTextStep;
 import icyllis.arc3d.granite.geom.VerticesStep;
 import icyllis.arc3d.sketch.Vertices;
 
@@ -53,6 +54,7 @@ public class RendererProvider {
     private final GeometryRenderer mAnalyticRRect;
     // mask format variant
     private final GeometryRenderer[] mRasterText = new GeometryRenderer[Engine.MASK_FORMAT_COUNT];
+    private final GeometryRenderer mSDFText;
     // arc type variant
     private final GeometryRenderer[] mArc = new GeometryRenderer[ArcShape.kTypeCount];
     // has color, has tex, vertex mode variant
@@ -76,6 +78,9 @@ public class RendererProvider {
                     new RasterTextStep(i)
             );
         }
+        mSDFText = makeSingleStep(
+                new SDFTextStep()
+        );
         for (int i = 0; i < ArcShape.kTypeCount; i++) {
             mArc[i] = makeSingleStep(
                     new AnalyticArcStep(i)
@@ -114,6 +119,10 @@ public class RendererProvider {
 
     public GeometryRenderer getRasterText(int maskFormat) {
         return mRasterText[maskFormat];
+    }
+
+    public GeometryRenderer getSDFText() {
+        return mSDFText;
     }
 
     public GeometryRenderer getArc(int type) {
