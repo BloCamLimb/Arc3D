@@ -100,6 +100,6 @@ public class SubRunControl {
     }
 
     public static boolean isRightAngleRotation(float a, float b, float c, float d) {
-        return a == d && b == -c && a * a + b * b == 1;
+        return a == d && b == -c && a * a + b * b == 1 && (a == 0 || b == 0);
     }
 }
