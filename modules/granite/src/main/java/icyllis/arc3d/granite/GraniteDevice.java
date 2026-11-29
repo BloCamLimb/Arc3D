@@ -537,8 +537,8 @@ public final class GraniteDevice extends Device {
             );
             var entry = blobCache.find(glyphRunList.mOriginalTextBlob, mBlobKey);
             if (entry == null || !entry.canReuse(paint, positionMatrix,
-                    glyphRunList.getSourceBounds().centerX(),
-                    glyphRunList.getSourceBounds().centerY())) {
+                    glyphRunList.mCenterX,
+                    glyphRunList.mCenterY)) {
                 if (entry != null) {
                     // We have to remake the blob because changes may invalidate our masks.
                     blobCache.remove(entry);

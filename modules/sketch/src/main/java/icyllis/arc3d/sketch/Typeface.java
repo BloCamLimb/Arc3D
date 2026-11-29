@@ -26,8 +26,7 @@ import java.util.Objects;
 /**
  * Typeface class specifies the typeface (font face) and intrinsic style of a font.
  * This is used in the paint, along with optionally algorithmic settings like
- * textSize, textScaleX, textShearX, kFakeBoldText_Mask, to specify
- * how text appears when drawn (and measured).
+ * textSize, hinting, to specify how text appears when drawn.
  * <p>
  * Typeface objects are immutable, and so they can be shared between threads.
  */

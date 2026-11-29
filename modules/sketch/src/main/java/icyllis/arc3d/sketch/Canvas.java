@@ -1540,7 +1540,7 @@ public class Canvas implements AutoCloseable {
                 glyphs, glyphOffset,
                 positions, positionOffset,
                 glyphCount, font,
-                paint, originX, originY
+                originX, originY
         );
         onDrawGlyphRunList(glyphRunList, paint);
         mScratchGlyphRunBuilder.clear();
@@ -1567,9 +1567,14 @@ public class Canvas implements AutoCloseable {
         if (blob == null) {
             return;
         }
-        blob.getBounds(mTmpRect2);
-        mTmpRect2.offset(originX, originY);
-        if (!mTmpRect2.isFinite()) {
+        if (blob.getBounds(mTmpRect2)) {
+            mTmpRect2.offset(originX, originY);
+            if (!mTmpRect2.isFinite()) {
+                return;
+            }
+        } else if (!MathUtil.isFinite(
+                originX, originY, blob.getCenterX(), blob.getCenterY()
+        )) {
             return;
         }
         onDrawTextBlob(blob, originX, originY, paint);
@@ -2166,8 +2171,8 @@ public class Canvas implements AutoCloseable {
 
     protected void onDrawGlyphRunList(@NonNull GlyphRunList glyphRunList, Paint paint) {
         var bounds = mTmpRect2;
-        glyphRunList.getSourceBoundsWithOrigin(bounds);
-        if (internalQuickReject(bounds, paint)) {
+        if (glyphRunList.getSourceBoundsWithOrigin(bounds) &&
+                internalQuickReject(bounds, paint)) {
             return;
         }
 

@@ -304,8 +304,8 @@ public class SubRunContainer {
                 glyphRunList.maxGlyphRunSize()
         );
 
-        float glyphRunListX = glyphRunList.getSourceBounds().centerX();
-        float glyphRunListY = glyphRunList.getSourceBounds().centerY();
+        float glyphRunListX = glyphRunList.mCenterX;
+        float glyphRunListY = glyphRunList.mCenterY;
 
         var strikeDesc = new StrikeDesc.Lookup();
 

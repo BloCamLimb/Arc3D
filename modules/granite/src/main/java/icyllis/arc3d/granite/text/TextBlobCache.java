@@ -106,8 +106,8 @@ public final class TextBlobCache {
 
             mHasDirectSubRuns = false;
             if (!positionMatrix.hasPerspective() && !SubRunControl.isHairline(paint)) {
-                float centerX = glyphRunList.getSourceBounds().centerX();
-                float centerY = glyphRunList.getSourceBounds().centerY();
+                float centerX = glyphRunList.mCenterX;
+                float centerY = glyphRunList.mCenterY;
                 for (int i = 0; i < glyphRunList.mGlyphRunCount; i++) {
                     var font = glyphRunList.mGlyphRuns[i].font();
                     if (font.isDistanceField()) {

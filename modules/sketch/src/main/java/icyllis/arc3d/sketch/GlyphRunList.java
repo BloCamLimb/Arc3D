@@ -43,31 +43,55 @@ public class GlyphRunList {
     public TextBlob mOriginalTextBlob;
 
     private final Rect2f mSourceBounds = new Rect2f();
+    private boolean mHasSourceBounds;
     public float mOriginX;
     public float mOriginY;
+    public float mCenterX;
+    public float mCenterY;
 
     public GlyphRunList() {
     }
 
     public void set(GlyphRun[] glyphRuns, int glyphRunCount,
                     @Nullable TextBlob blob,
-                    Rect2fc bounds, float originX, float originY) {
+                    @Nullable Rect2fc bounds, float originX, float originY) {
         mGlyphRuns = glyphRuns;
         mGlyphRunCount = glyphRunCount;
         mOriginalTextBlob = blob;
-        mSourceBounds.set(bounds);
+        if (bounds != null) {
+            mSourceBounds.set(bounds);
+            mHasSourceBounds = true;
+        } else {
+            mHasSourceBounds = false;
+        }
+        if (blob != null) {
+            mCenterX = blob.getCenterX();
+            mCenterY = blob.getCenterY();
+        } else {
+            assert glyphRunCount == 1;
+            var run = glyphRuns[0];
+            assert !mHasSourceBounds;
+            var posBounds = mSourceBounds;
+            posBounds.setBoundsNoCheck(run.mPositions, run.mPositionOffset, run.mGlyphCount);
+            mCenterX = posBounds.centerX();
+            mCenterY = posBounds.centerY();
+        }
         mOriginX = originX;
         mOriginY = originY;
     }
 
-    @NonNull
+    @Nullable
     public Rect2fc getSourceBounds() {
-        return mSourceBounds;
+        return mHasSourceBounds ? mSourceBounds : null;
     }
 
-    public void getSourceBoundsWithOrigin(@NonNull Rect2f bounds) {
-        mSourceBounds.store(bounds);
-        bounds.offset(mOriginX, mOriginY);
+    public boolean getSourceBoundsWithOrigin(@NonNull Rect2f bounds) {
+        if (mHasSourceBounds) {
+            mSourceBounds.store(bounds);
+            bounds.offset(mOriginX, mOriginY);
+            return true;
+        }
+        return false;
     }
 
     public int maxGlyphRunSize() {

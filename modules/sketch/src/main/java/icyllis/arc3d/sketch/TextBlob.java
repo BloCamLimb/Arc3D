@@ -110,8 +110,7 @@ public final class TextBlob {
         private int[] mCounts;
         private int mRunCount;
 
-        private Rect2f mBounds = new Rect2f();
-        private boolean mDeferredBounds = false;
+        private Rect2f mBounds = null;
 
         private final RunBuffer mCurrentRunBuffer = new RunBuffer();
 
@@ -133,7 +132,8 @@ public final class TextBlob {
          * <p>
          * <var>bounds</var> defines an optional bounding box, used to skip drawing
          * when TextBlob bounds does not intersect Canvas bounds. If bounds is null,
-         * TextBlob bounds is computed from positions, and glyphs metrics.
+         * TextBlob bounds is also null and the above operation is skipped. Mixing
+         * null and non-null bounds for different runs is not allowed.
          *
          * @param font   Font used for this run
          * @param count  number of glyphs
@@ -155,7 +155,6 @@ public final class TextBlob {
             }
 
             if (!mergeRun(font, count)) {
-                updateDeferredBounds();
 
                 if (mGlyphs != null) {
                     mGlyphOffset = mGlyphs.length;
@@ -172,12 +171,13 @@ public final class TextBlob {
                 mRunCount++;
             }
 
-            if (!mDeferredBounds) {
-                if (bounds != null) {
-                    mBounds.join(bounds);
-                } else {
-                    mDeferredBounds = true;
+            if (bounds != null) {
+                if (mBounds == null) {
+                    mBounds = new Rect2f();
                 }
+                mBounds.join(bounds);
+            } else if (mBounds != null) {
+                throw new IllegalStateException();
             }
 
             return mCurrentRunBuffer;
@@ -202,11 +202,9 @@ public final class TextBlob {
                 assert mPositionOffset == 0;
                 assert mFonts == null;
                 assert mCounts == null;
-                assert mBounds.isEmpty();
+                assert mBounds == null;
                 return null;
             }
-
-            updateDeferredBounds();
 
             assert validate();
 
@@ -221,7 +219,7 @@ public final class TextBlob {
             mFonts = null;
             mCounts = null;
             mRunCount = 0;
-            mBounds = new Rect2f();
+            mBounds = null;
             return blob;
         }
 
@@ -284,26 +282,6 @@ public final class TextBlob {
             }
         }
 
-        private void updateDeferredBounds() {
-            assert !mDeferredBounds || mRunCount > 0;
-
-            if (!mDeferredBounds) {
-                return;
-            }
-
-            int lastRun = mRunCount - 1;
-            Font lastRunFont = mFonts[lastRun];
-            int lastRunCount = mCounts[lastRun];
-
-            computeTightBounds(
-                    mGlyphs, mGlyphOffset - lastRunCount,
-                    mPositions, mPositionOffset - lastRunCount * 2,
-                    lastRunCount, lastRunFont,
-                    mBounds
-            );
-            mDeferredBounds = false;
-        }
-
         private boolean validate() {
             int count = 0;
             for (int i = 0; i < mRunCount; i++) {
@@ -325,44 +303,10 @@ public final class TextBlob {
     public static TextBlob makeNoCopy(int @NonNull[] glyphs, float @NonNull[] positions,
                                       @NonNull Font font, @Nullable Rect2fc bounds) {
         assert glyphs.length > 0 && positions.length == glyphs.length * 2;
-        final var finalBounds = new Rect2f();
-        if (bounds != null) {
-            bounds.store(finalBounds);
-        } else {
-            computeTightBounds(
-                    glyphs, 0,
-                    positions, 0,
-                    glyphs.length, font,
-                    finalBounds
-            );
-        }
         return new TextBlob(1,
                 new Font[]{font}, new int[]{glyphs.length},
-                glyphs, positions, finalBounds);
-    }
-
-    static void computeTightBounds(int[] glyphs, int glyphOffset,
-                                   float[] positions, int positionOffset,
-                                   int glyphCount, Font font,
-                                   Rect2f bounds) {
-        // compute exact bounds
-        var glyphPtrs = new Glyph[glyphCount];
-        var desc = new StrikeDesc.Lookup();
-        float strikeToSourceScale = desc.updateForCanonicalized(font, null);
-        var strike = desc.findOrCreateStrike();
-        strike.getMetrics(glyphs, glyphOffset, glyphCount, glyphPtrs);
-
-        for (int i = 0, j = positionOffset; i < glyphCount; i += 1, j += 2) {
-            var glyphPtr = glyphPtrs[i];
-            if (!glyphPtr.isEmpty()) {
-                // offset bounds by position x/y
-                float l = glyphPtr.getLeft() * strikeToSourceScale + positions[j];
-                float t = glyphPtr.getTop() * strikeToSourceScale + positions[j + 1];
-                float r = (glyphPtr.getLeft() + glyphPtr.getWidth()) * strikeToSourceScale + positions[j];
-                float b = (glyphPtr.getTop() + glyphPtr.getHeight()) * strikeToSourceScale + positions[j + 1];
-                bounds.join(l, t, r, b);
-            }
-        }
+                glyphs, positions,
+                bounds != null ? new Rect2f(bounds) : null);
     }
 
     // actual number of glyph runs
@@ -373,18 +317,29 @@ public final class TextBlob {
     // concatenated glyph buffer and position buffer
     private final int[] mGlyphs;
     private final float[] mPositions;
-    private final Rect2f mBounds;
+    private final @Nullable Rect2f mBounds;
+    private final float mCenterX;
+    private final float mCenterY;
 
     TextBlob(int runCount,
              Font[] fonts, int[] counts,
              int[] glyphs, float[] positions,
-             Rect2f bounds) {
+             @Nullable Rect2f bounds) {
         mRunCount = runCount;
         mFonts = fonts;
         mCounts = counts;
         mGlyphs = glyphs;
         mPositions = positions;
         mBounds = bounds;
+        if (bounds != null) {
+            mCenterX = bounds.centerX();
+            mCenterY = bounds.centerY();
+        } else {
+            Rect2f posBounds = new Rect2f();
+            posBounds.setBoundsNoCheck(positions, 0, positions.length / 2);
+            mCenterX = posBounds.centerX();
+            mCenterY = posBounds.centerY();
+        }
     }
 
     /**
@@ -393,13 +348,29 @@ public final class TextBlob {
      *
      * @return bounding box, may be conservative
      */
-    @NonNull
+    @Nullable
     public Rect2fc getBounds() {
         return mBounds;
     }
 
-    public void getBounds(@NonNull Rect2f bounds) {
-        mBounds.store(bounds);
+    public boolean getBounds(@NonNull Rect2f bounds) {
+        if (mBounds != null) {
+            mBounds.store(bounds);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * If bounds is not null, this is the center of bounds. Otherwise,
+     * this is center of positions.
+     */
+    public float getCenterX() {
+        return mCenterX;
+    }
+
+    public float getCenterY() {
+        return mCenterY;
     }
 
     // used internally

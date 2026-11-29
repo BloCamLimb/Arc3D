@@ -19,7 +19,6 @@
 
 package icyllis.arc3d.sketch;
 
-import icyllis.arc3d.core.Rect2f;
 import icyllis.arc3d.core.Rect2fc;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.NonNull;
@@ -38,18 +37,6 @@ public class GlyphRunBuilder {
     private GlyphRun[] mGlyphRuns = new GlyphRun[10];
     private int mGlyphRunCount;
 
-    // for bounds computation
-    private final Rect2f mTmpBounds = new Rect2f();
-    private final StrikeDesc.Lookup mTmpStrikeDesc = new StrikeDesc.Lookup();
-    private Glyph[] mTmpGlyphs = new Glyph[60];
-
-    private Glyph[] ensureGlyphs(int glyphCount) {
-        if (mTmpGlyphs.length < glyphCount) {
-            mTmpGlyphs = new Glyph[glyphCount];
-        }
-        return mTmpGlyphs;
-    }
-
     /**
      * Initializes and returns a read-only view.
      */
@@ -57,30 +44,10 @@ public class GlyphRunBuilder {
             int @NonNull[] glyphs, int glyphOffset,
             float @NonNull[] positions, int positionOffset,
             int glyphCount, @NonNull Font font,
-            @NonNull Paint paint,
             float originX, float originY
     ) {
-        // compute exact bounds
-        var glyphPtrs = ensureGlyphs(glyphCount);
-        float strikeToSourceScale = mTmpStrikeDesc.updateForCanonicalized(font, paint);
-        var strike = mTmpStrikeDesc.findOrCreateStrike();
-        strike.getMetrics(glyphs, glyphOffset, glyphCount, glyphPtrs);
-
-        var bounds = mTmpBounds;
-        bounds.setEmpty();
-        for (int i = 0, j = positionOffset; i < glyphCount; i += 1, j += 2) {
-            var glyphPtr = glyphPtrs[i];
-            if (!glyphPtr.isEmpty()) {
-                // offset bounds by position x/y
-                float l = glyphPtr.getLeft() * strikeToSourceScale + positions[j];
-                float t = glyphPtr.getTop() * strikeToSourceScale + positions[j + 1];
-                float r = (glyphPtr.getLeft() + glyphPtr.getWidth()) * strikeToSourceScale + positions[j];
-                float b = (glyphPtr.getTop() + glyphPtr.getHeight()) * strikeToSourceScale + positions[j + 1];
-                bounds.join(l, t, r, b);
-            }
-        }
         addGlyphRun(glyphs, glyphOffset, positions, positionOffset, glyphCount, font);
-        return setGlyphRunList(null, bounds, originX, originY);
+        return setGlyphRunList(null, null, originX, originY);
     }
 
     /**
@@ -114,7 +81,7 @@ public class GlyphRunBuilder {
     }
 
     private void addGlyphRun(int @NonNull[] glyphs, int glyphOffset,
-            float @NonNull[] positions, int positionOffset,
+                             float @NonNull[] positions, int positionOffset,
                              int glyphCount, @NonNull Font font) {
         if (glyphCount <= 0) {
             return;
@@ -134,7 +101,7 @@ public class GlyphRunBuilder {
         );
     }
 
-    private GlyphRunList setGlyphRunList(@Nullable TextBlob blob, Rect2fc bounds,
+    private GlyphRunList setGlyphRunList(@Nullable TextBlob blob, @Nullable Rect2fc bounds,
                                          float originX, float originY) {
         mGlyphRunList.set(mGlyphRuns, mGlyphRunCount, blob, bounds, originX, originY);
         return mGlyphRunList;
