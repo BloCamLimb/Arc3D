@@ -21,8 +21,6 @@ package icyllis.arc3d.sketch;
 
 import org.jspecify.annotations.NonNull;
 
-import java.util.Objects;
-
 /**
  * Typeface class specifies the typeface (font face) and intrinsic style of a font.
  * This is used in the paint, along with optionally algorithmic settings like
@@ -36,7 +34,7 @@ public abstract class Typeface {
     }
 
     @NonNull
-    protected abstract ScalerContext onCreateScalerContext(StrikeDesc desc);
+    protected abstract ScalerContext onCreateScalerContext(@NonNull StrikeDesc desc);
 
-    protected abstract void onFilterStrikeDesc(StrikeDesc.Lookup desc);
+    protected abstract void onFilterStrikeDesc(StrikeDesc.@NonNull Lookup desc);
 }

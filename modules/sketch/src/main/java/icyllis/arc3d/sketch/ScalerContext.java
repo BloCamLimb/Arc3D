@@ -24,6 +24,7 @@ import icyllis.arc3d.core.PixelUtils;
 import icyllis.arc3d.core.Rect2f;
 import icyllis.arc3d.sketch.j2d.RasterDraw;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.awt.geom.Area;
 import java.awt.geom.PathIterator;
@@ -38,16 +39,16 @@ import java.awt.image.DataBufferByte;
  */
 public abstract class ScalerContext {
 
-    protected final StrikeDesc mDesc;
+    protected final @NonNull StrikeDesc mDesc;
 
-    private final Typeface mTypeface;
+    private final @NonNull Typeface mTypeface;
 
     // if this is set, we draw the image from a path, rather than
     // calling generateImage.
     private final boolean mGenerateImageFromPath;
 
-    public ScalerContext(Typeface typeface,
-                         StrikeDesc desc) {
+    public ScalerContext(@NonNull Typeface typeface,
+                         @NonNull StrikeDesc desc) {
         mDesc = desc.immutable();
 
         mTypeface = typeface;
@@ -56,7 +57,7 @@ public abstract class ScalerContext {
                 mDesc.getMaskFormat() == Glyph.kSDF_Format;
     }
 
-    public final Typeface getTypeface() {
+    public final @NonNull Typeface getTypeface() {
         return mTypeface;
     }
 
@@ -116,6 +117,7 @@ public abstract class ScalerContext {
                         break;
                 }
 
+                //TODO use tight bounds? once we support
                 var bounds = new Rect2f();
                 devPath.getBounds(bounds);
                 if (!bounds.isEmpty() && glyph.getPathIsHairline()) {
@@ -155,7 +157,7 @@ public abstract class ScalerContext {
         return glyph;
     }
 
-    public final void getImage(Glyph glyph) {
+    public final void getImage(@NonNull Glyph glyph) {
         if (!mGenerateImageFromPath) {
             generateImage(glyph, glyph.getImageBase(), glyph.getImageAddress());
         } else {
@@ -170,8 +172,9 @@ public abstract class ScalerContext {
         }
     }
 
+    //TODO reuse buffered image and sdf generator instance?
     protected void generateImageFromPath(
-            Glyph glyph, Path path) {
+            @NonNull Glyph glyph, @NonNull Path path) {
         if (glyph.getMaskFormat() == Glyph.kSDF_Format) {
             var generator = new AnalyticSDFGenerator();
             generator.setDistanceFieldMagnitude(Glyph.kSDFPadding);
@@ -348,7 +351,7 @@ public abstract class ScalerContext {
         }
     }
 
-    protected abstract GlyphMetrics generateMetrics(Glyph glyph);
+    protected abstract @NonNull GlyphMetrics generateMetrics(@NonNull Glyph glyph);
 
     /**
      * Generates the contents of glyph.fImage.
@@ -359,7 +362,7 @@ public abstract class ScalerContext {
      * Because glyph.imageSize() will determine the size of fImage,
      * generateMetrics will be called before generateImage.
      */
-    protected abstract void generateImage(Glyph glyph, Object imageBase, long imageAddress);
+    protected abstract void generateImage(@NonNull Glyph glyph, @Nullable Object imageBase, long imageAddress);
 
     /**
      * Appends the glyph's outline to the path builder. The builder

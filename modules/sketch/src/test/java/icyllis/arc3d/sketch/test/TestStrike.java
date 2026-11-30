@@ -27,7 +27,7 @@ import icyllis.arc3d.sketch.Paint;
 import icyllis.arc3d.sketch.Strike;
 import icyllis.arc3d.sketch.StrikeCache;
 import icyllis.arc3d.sketch.StrikeDesc;
-import icyllis.arc3d.sketch.j2d.FreetypeTypeface;
+import icyllis.arc3d.sketch.FreetypeTypeface;
 import org.lwjgl.stb.STBImageWrite;
 import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;

@@ -1,7 +1,7 @@
 /*
  * This file is part of Arc3D.
  *
- * Copyright (C) 2024-2025 BloCamLimb <pocamelards@gmail.com>
+ * Copyright (C) 2024-2026 BloCamLimb <pocamelards@gmail.com>
  *
  * Arc3D is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -17,14 +17,11 @@
  * License along with Arc3D. If not, see <https://www.gnu.org/licenses/>.
  */
 
-package icyllis.arc3d.sketch.j2d;
+package icyllis.arc3d.sketch;
 
 import icyllis.arc3d.core.*;
-import icyllis.arc3d.sketch.Glyph;
-import icyllis.arc3d.sketch.PathBuilder;
-import icyllis.arc3d.sketch.ScalerContext;
-import icyllis.arc3d.sketch.StrikeDesc;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.awt.Color;
 import java.awt.Font;
@@ -44,13 +41,13 @@ import java.nio.ByteBuffer;
  */
 public class FreetypeScalerContext extends ScalerContext {
 
-    private final Font mFont;
-    private final FontRenderContext mFRC;
+    private final @NonNull Font mFont;
+    private final @NonNull FontRenderContext mFRC;
 
-    private final BufferedImage mBufferedImage;
-    private final Graphics2D mG2D;
+    private final @NonNull BufferedImage mBufferedImage;
+    private final @NonNull Graphics2D mG2D;
 
-    public FreetypeScalerContext(FreetypeTypeface typeface, StrikeDesc desc) {
+    public FreetypeScalerContext(@NonNull FreetypeTypeface typeface, @NonNull StrikeDesc desc) {
         super(typeface, desc);
         // init the device transform, AA hint, and FM hint
         var transform = new AffineTransform(
@@ -116,7 +113,7 @@ public class FreetypeScalerContext extends ScalerContext {
     }
 
     @Override
-    protected GlyphMetrics generateMetrics(Glyph glyph) {
+    protected @NonNull GlyphMetrics generateMetrics(@NonNull Glyph glyph) {
         GlyphMetrics metrics = new GlyphMetrics(glyph.getMaskFormat());
         GlyphVector gv = mFont.createGlyphVector(mFRC, new int[]{glyph.getGlyphID()});
         final boolean hinting = isHinting();
@@ -157,7 +154,7 @@ public class FreetypeScalerContext extends ScalerContext {
     }
 
     @Override
-    protected void generateImage(Glyph glyph, Object imageBase, long imageAddress) {
+    protected void generateImage(@NonNull Glyph glyph, @Nullable Object imageBase, long imageAddress) {
         GlyphVector gv = mFont.createGlyphVector(mFRC, new int[]{glyph.getGlyphID()});
         var g2d = mG2D;
         if (mFRC.getAntiAliasingHint() == RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB ||

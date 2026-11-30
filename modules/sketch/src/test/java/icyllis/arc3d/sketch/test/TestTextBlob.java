@@ -21,7 +21,7 @@ package icyllis.arc3d.sketch.test;
 
 import icyllis.arc3d.sketch.Font;
 import icyllis.arc3d.sketch.TextBlob;
-import icyllis.arc3d.sketch.j2d.FreetypeTypeface;
+import icyllis.arc3d.sketch.FreetypeTypeface;
 
 public class TestTextBlob {
 

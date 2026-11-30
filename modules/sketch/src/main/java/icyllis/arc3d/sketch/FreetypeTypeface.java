@@ -1,7 +1,7 @@
 /*
  * This file is part of Arc3D.
  *
- * Copyright (C) 2024-2025 BloCamLimb <pocamelards@gmail.com>
+ * Copyright (C) 2024-2026 BloCamLimb <pocamelards@gmail.com>
  *
  * Arc3D is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -17,12 +17,8 @@
  * License along with Arc3D. If not, see <https://www.gnu.org/licenses/>.
  */
 
-package icyllis.arc3d.sketch.j2d;
+package icyllis.arc3d.sketch;
 
-import icyllis.arc3d.sketch.Glyph;
-import icyllis.arc3d.sketch.ScalerContext;
-import icyllis.arc3d.sketch.StrikeDesc;
-import icyllis.arc3d.sketch.Typeface;
 import org.jspecify.annotations.NonNull;
 
 import java.awt.Font;
@@ -32,7 +28,7 @@ import java.awt.Font;
  */
 public class FreetypeTypeface extends Typeface {
 
-    private final Font mFont;
+    private final @NonNull Font mFont;
 
     /**
      * This method should take Font2D as input, but it's private.
@@ -40,22 +36,22 @@ public class FreetypeTypeface extends Typeface {
      * its size should be 1 by default. The font style may be algorithmic
      * that is provided by JDK.
      */
-    public FreetypeTypeface(Font font) {
+    public FreetypeTypeface(@NonNull Font font) {
         mFont = font;
     }
 
-    public Font getFont() {
+    public @NonNull Font getFont() {
         return mFont;
     }
 
     @NonNull
     @Override
-    protected ScalerContext onCreateScalerContext(StrikeDesc desc) {
+    protected ScalerContext onCreateScalerContext(@NonNull StrikeDesc desc) {
         return new FreetypeScalerContext(this, desc);
     }
 
     @Override
-    protected void onFilterStrikeDesc(StrikeDesc.Lookup desc) {
+    protected void onFilterStrikeDesc(StrikeDesc.@NonNull Lookup desc) {
         if (desc.getMaskFormat() == Glyph.kBW_Format) {
             desc.setFlags(desc.getFlags() & ~StrikeDesc.kSubpixel_Flag);
             desc.setFlags(desc.getFlags() | StrikeDesc.kHinting_Flag);
