@@ -33,6 +33,19 @@ public abstract class Typeface {
     public Typeface() {
     }
 
+    /**
+     * Indicates whether this typeface is bitmap-only, and has only fixed-size bitmaps.
+     * If returns true, {@link #getFixedSize()} must be also overridden to return
+     * the fixed font size. This base implementation returns false.
+     */
+    public boolean isFixedSize() {
+        return false;
+    }
+
+    public float getFixedSize() {
+        return Float.NaN;
+    }
+
     @NonNull
     protected abstract ScalerContext onCreateScalerContext(@NonNull StrikeDesc desc);
 

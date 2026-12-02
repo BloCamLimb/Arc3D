@@ -250,6 +250,11 @@ public sealed class StrikeDesc {
             mTypeface = font.getTypeface();
             mTextSize = font.getSize();
 
+            if (mTypeface.isFixedSize()) {
+                updateForFixedSize(mTypeface, mTextSize);
+                return this;
+            }
+
             int typeMask = deviceMatrix.getType();
             if ((typeMask & Matrixc.kScale_Mask) != 0) {
                 mPostScaleX = relax(deviceMatrix.getScaleX());
@@ -312,7 +317,7 @@ public sealed class StrikeDesc {
 
             mFlags = flags;
 
-            mPathEffect = paint != null ? paint.getPathEffect() : null;
+            mPathEffect = paint != null && mFrameWidth >= 0 ? paint.getPathEffect() : null;
 
             // Allow the typeface to adjust the rec.
             mTypeface.onFilterStrikeDesc(this);
@@ -326,14 +331,35 @@ public sealed class StrikeDesc {
         }
 
         // Create a strike spec for mask style cache entries.
-        public void updateForMask(Font font, Paint paint,
+        public void updateForMask(Font font, @Nullable Paint paint,
                                   Matrixc deviceMatrix) {
             update(font, paint, deviceMatrix);
         }
 
+        public void updateForFixedSize(Typeface typeface, float maskSize) {
+            if (!typeface.isFixedSize()) {
+                throw new IllegalArgumentException();
+            }
+            mTypeface = typeface;
+            mTextSize = maskSize;
+
+            // nothing special for bitmap font, it must be handled by glyph painter
+            mPostScaleX = mPostScaleY = 1;
+            mPostShearX = mPostShearY = 0;
+            mFrameWidth = -1;
+            mMiterLimit = 0;
+            mStrokeJoin = 0;
+            mMaskFormat = Glyph.kA8_Format;
+            mFlags = 0;
+            mPathEffect = null;
+        }
+
         public void updateForSDF(Typeface typeface, float dfMaskSize,
                                  float strikeToSourceScale,
-                                 Paint paint) {
+                                 @Nullable Paint paint) {
+            if (typeface.isFixedSize()) {
+                throw new IllegalArgumentException();
+            }
             mTypeface = typeface;
             mTextSize = dfMaskSize;
 
@@ -367,14 +393,10 @@ public sealed class StrikeDesc {
 
             mFlags = flags;
 
-            mPathEffect = paint != null ? paint.getPathEffect() : null;
+            mPathEffect = paint != null && mFrameWidth >= 0 ? paint.getPathEffect() : null;
 
             // Allow the typeface to adjust the rec.
             mTypeface.onFilterStrikeDesc(this);
-        }
-
-        public void setMaskFormat(byte maskFormat) {
-            mMaskFormat = maskFormat;
         }
 
         public void setFlags(int flags) {

@@ -23,6 +23,8 @@ import org.jspecify.annotations.NonNull;
 
 /**
  * Custom typeface that consists of user-supplied paths.
+ * <p>
+ * Font hinting is not supported, use {@link FreetypeTypeface} for that case.
  */
 public abstract class PathTypeface extends Typeface {
 
@@ -33,6 +35,10 @@ public abstract class PathTypeface extends Typeface {
      * Compute the path for the given glyph ID. Returns false
      * if the glyph does not have path data. Even if this method returns false,
      * the implementation can still modify dst.
+     * <p>
+     * The path must contain only closed contours, caller must manually close
+     * every contour. Self-intersection is allowed, both even-odd and non-zero
+     * winding are allowed.
      * <p>
      * This method should not throw an exception, but return false instead.
      */

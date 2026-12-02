@@ -25,6 +25,8 @@ import java.awt.Font;
 
 /**
  * Wraps a JDK Font2D.
+ * <p>
+ * Bitmap-only fonts are not supported, use {@link BitmapTypeface} instead.
  */
 public class FreetypeTypeface extends Typeface {
 

@@ -179,7 +179,7 @@ public final class Strike {
         if (glyph.setImage(mScalerContext)) {
             mMemoryIncrease += glyph.getImageSize() + 16;
         }
-        return glyph.getImageBase() != null;
+        return glyph.getImageBase() != null || glyph.getImageAddress() != 0;
     }
 
     /**
