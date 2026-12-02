@@ -20,28 +20,23 @@
 package icyllis.arc3d.sketch;
 
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
-
-import java.util.function.IntFunction;
 
 /**
  * Custom typeface that consists of user-supplied paths.
  */
-public class PathTypeface extends Typeface {
+public abstract class PathTypeface extends Typeface {
 
-    private final @NonNull IntFunction<@Nullable Path> mFactory;
+    public PathTypeface() {
+    }
 
     /**
-     * The factory is used to provide a path for a glyph ID, or null
-     * if the glyph does not have path data.
+     * Compute the path for the given glyph ID. Returns false
+     * if the glyph does not have path data. Even if this method returns false,
+     * the implementation can still modify dst.
+     * <p>
+     * This method should not throw an exception, but return false instead.
      */
-    public PathTypeface(@NonNull IntFunction<@Nullable Path> factory) {
-        mFactory = factory;
-    }
-
-    public @NonNull IntFunction<@Nullable Path> getFactory() {
-        return mFactory;
-    }
+    public abstract boolean getPath(int glyphID, @NonNull PathBuilder dst);
 
     @Override
     protected @NonNull ScalerContext onCreateScalerContext(@NonNull StrikeDesc desc) {

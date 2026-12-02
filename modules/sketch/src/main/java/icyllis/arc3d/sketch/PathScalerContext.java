@@ -51,12 +51,11 @@ public class PathScalerContext extends ScalerContext {
 
     @Override
     protected boolean generatePath(@NonNull Glyph glyph, @NonNull PathBuilder dst) {
-        Path path = ((PathTypeface) getTypeface()).getFactory()
-                .apply(glyph.getGlyphID());
-        if (path == null) {
-            return false;
+        boolean result = ((PathTypeface) getTypeface())
+                .getPath(glyph.getGlyphID(), dst);
+        if (result) {
+            dst.transform(mMatrix);
         }
-        dst.addPath(path, mMatrix, PathBuilder.ADD_PATH_APPEND);
-        return true;
+        return result;
     }
 }
