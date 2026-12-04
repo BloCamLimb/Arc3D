@@ -37,6 +37,7 @@ import icyllis.arc3d.engine.ImageProxyView;
 import icyllis.arc3d.engine.Swizzle;
 import icyllis.arc3d.granite.task.ImageUploadTask;
 import icyllis.arc3d.granite.task.RenderPassTask;
+import org.intellij.lang.annotations.MagicConstant;
 import org.jspecify.annotations.NonNull;
 import org.lwjgl.system.MemoryUtil;
 
@@ -777,6 +778,7 @@ public class DrawAtlas implements AutoCloseable {
      * otherwise the next call to addToAtlas might cause the previous data to be overwritten before
      * it has been read.
      */
+    @MagicConstant(intValues = {kSuccess_Result, kFailure_Result, kTryAgain_Result})
     public int addRect(@NonNull RecordingContext context,
                        int width, int height,
                        @NonNull AtlasLocator atlasLocator) {

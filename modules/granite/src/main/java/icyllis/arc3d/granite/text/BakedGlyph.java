@@ -22,23 +22,15 @@ package icyllis.arc3d.granite.text;
 import icyllis.arc3d.granite.DrawAtlas;
 import icyllis.arc3d.sketch.Glyph;
 import icyllis.arc3d.engine.Engine;
+import icyllis.arc3d.sketch.GlyphRunList;
+import icyllis.arc3d.sketch.Matrixc;
+import icyllis.arc3d.sketch.Paint;
 import org.jspecify.annotations.NonNull;
 
 /**
  * This class holds information for a glyph about its location in atlas.
  */
 public class BakedGlyph extends DrawAtlas.AtlasLocator {
-
-    /**
-     * Bilerp is unnecessary for most cases, but if required, the same packed glyph ID cannot distinguish
-     * between the two, even though the bilerp case doesn't use sub-pixel positioning.
-     * <p>
-     * CPU packed glyph ID uses [0,16) bits, kSubPixelY [20, 22) bits, kSubPixelX [22, 24) bits,
-     * [24,32) bits. We use one extra bit (19) to store whether the glyph has
-     * additional one-pixel border for bilinear interpolation, i.e. {@link Glyph#kBilerpGlyphBorder}.
-     */
-    public static final int kBilerpBorderShift = Glyph.kSubPixelYShift - 1;
-    public static final int kBilerpBorderMask = 1 << kBilerpBorderShift;
 
     public final int key;
 
@@ -47,15 +39,20 @@ public class BakedGlyph extends DrawAtlas.AtlasLocator {
     }
 
     public int getPackedID() {
-        return key & ~kBilerpBorderMask;
+        return key;
     }
 
-    public boolean hasBilerpBorder() {
-        return (key & kBilerpBorderMask) != 0;
-    }
-
-    public static int packKey(int packedGlyphID, boolean bilerpBorder) {
-        return packedGlyphID | (bilerpBorder ? kBilerpBorderMask : 0);
+    /**
+     * Note: Whether to add a 1px border for bilerp depends on the typeface used.
+     * Different typefaces produce different glyph strikes, so their BakedGlyph
+     * instances also differ. SDF also uses different strike instances. Therefore,
+     * neither maskFormat nor bilerpBorder needs to be part of the key: for a given
+     * strike and packedGlyphID, their values are always the same.
+     *
+     * @see SubRunContainer#make(GlyphRunList, Paint, Matrixc, SubRunControl, GlyphStrikeCache)
+     */
+    public static int packKey(int packedGlyphID) {
+        return packedGlyphID;
     }
 
     public static int chooseMaskFormat(byte mask) {

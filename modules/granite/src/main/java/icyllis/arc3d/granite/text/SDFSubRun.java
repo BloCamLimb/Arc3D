@@ -51,7 +51,7 @@ public final class SDFSubRun extends AtlasSubRun {
         super(strikeDesc, creationMatrix, creationBounds,
                 Engine.MASK_FORMAT_A8, acceptedGlyphs, acceptedGlyphOffset,
                 acceptedPositions, acceptedPositionOffset, acceptedGlyphCount,
-                false, false, true, strikeCache);
+                false, true, strikeCache);
         mMinScaleFactor = minScaleFactor;
         mMaxScaleFactor = maxScaleFactor;
     }

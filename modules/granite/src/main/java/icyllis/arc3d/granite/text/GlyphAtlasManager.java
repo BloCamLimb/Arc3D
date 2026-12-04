@@ -28,6 +28,7 @@ import icyllis.arc3d.granite.DrawAtlas;
 import icyllis.arc3d.granite.RecordingContext;
 import icyllis.arc3d.granite.SurfaceDrawContext;
 import icyllis.arc3d.sketch.Glyph;
+import org.intellij.lang.annotations.MagicConstant;
 import org.jspecify.annotations.NonNull;
 import org.lwjgl.system.MemoryUtil;
 
@@ -159,8 +160,13 @@ public class GlyphAtlasManager extends DrawAtlas.AtlasGenerationCounter
         }
     }
 
+    /**
+     * @see BakedGlyph#packKey(int)
+     */
+    @MagicConstant(intValues = {DrawAtlas.kSuccess_Result, DrawAtlas.kFailure_Result, DrawAtlas.kTryAgain_Result})
     public int addGlyphToAtlas(@NonNull Glyph glyph,
                                int maskFormat,
+                               boolean bilerpBorder,
                                @NonNull BakedGlyph bakedGlyph) {
         if (glyph.getImageBase() == null) {
             return DrawAtlas.kFailure_Result;
@@ -168,12 +174,11 @@ public class GlyphAtlasManager extends DrawAtlas.AtlasGenerationCounter
 
         assert maskFormat == BakedGlyph.chooseMaskFormat(glyph);
         int bytesPerPixel = Engine.maskFormatBytesPerPixel(maskFormat);
-        boolean bilerpBorder = bakedGlyph.hasBilerpBorder();
 
-        // always add 1px padding
         int width = glyph.getWidth();
         int height = glyph.getHeight();
         if (bilerpBorder) {
+            // add 1px padding for bitmap fonts, for bilinear sampling
             width += 2 * Glyph.kBilerpGlyphBorder;
             height += 2 * Glyph.kBilerpGlyphBorder;
         }

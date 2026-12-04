@@ -42,7 +42,7 @@ public abstract class AtlasSubRun extends SubRun {
     final StrikeDesc mStrikeDesc;
     final BakedGlyph[] mGlyphs;
     final int mMaskFormat;
-    final boolean mCanDrawDirect;
+    final boolean mIsDirect;
     final boolean mIsSDF;
     final Matrix mCreationMatrix;
     final Rect2f mCreationBounds;
@@ -67,13 +67,12 @@ public abstract class AtlasSubRun extends SubRun {
                 float[] acceptedPositions,
                 int acceptedPositionOffset,
                 int acceptedGlyphCount,
-                boolean canDrawDirect,
-                boolean bilerpBorder,
+                boolean isDirect,
                 boolean isSDF,
                 GlyphStrikeCache strikeCache) {
         assert !creationMatrix.hasPerspective();
         mMaskFormat = maskFormat;
-        mCanDrawDirect = canDrawDirect;
+        mIsDirect = isDirect;
         mIsSDF = isSDF;
         mCreationMatrix = new Matrix(creationMatrix);
         mCreationBounds = new Rect2f(creationBounds);
@@ -88,7 +87,7 @@ public abstract class AtlasSubRun extends SubRun {
         var bakedGlyphs = new BakedGlyph[acceptedGlyphCount];
         for (int i = 0; i < acceptedGlyphCount; ++i) {
             bakedGlyphs[i] = glyphStrike.getGlyph(
-                    acceptedGlyphs[acceptedGlyphOffset + i], bilerpBorder);
+                    acceptedGlyphs[acceptedGlyphOffset + i]);
         }
         mGlyphs = bakedGlyphs;
         mBulkUseUpdater = new DrawAtlas.PlotBulkUseUpdater();
@@ -118,6 +117,11 @@ public abstract class AtlasSubRun extends SubRun {
         return mIsSDF;
     }
 
+    public float getCreationScale() {
+        assert !mIsDirect;
+        return mCreationMatrix.getMaxScale();
+    }
+
     /**
      * Update atlas for glyphs in the given range if needed, returns the number
      * of glyphs that are updated (may less than end-start if atlas is full).
@@ -140,6 +144,9 @@ public abstract class AtlasSubRun extends SubRun {
             mBulkUseUpdater.clear();
 
             Strike strike = mStrikeDesc.findOrCreateStrike();
+            // add 1px border for transformed mask, and also,
+            // transformed mask is only used for bitmap fonts
+            boolean bilerpBorder = !mIsDirect && !mIsSDF;
 
             boolean success = true;
             int glyphsUpdated = 0;
@@ -157,7 +164,7 @@ public abstract class AtlasSubRun extends SubRun {
                         strike.unlock();
                     }
                     var res = atlasManager.addGlyphToAtlas(
-                            glyph, maskFormat, bakedGlyph
+                            glyph, maskFormat, bilerpBorder, bakedGlyph
                     );
                     if (res != DrawAtlas.kSuccess_Result) {
                         assert res == DrawAtlas.kFailure_Result ||
@@ -295,7 +302,7 @@ public abstract class AtlasSubRun extends SubRun {
             float offsetX = mappedOriginX - mCreationMatrix.getTranslateX();
             float offsetY = mappedOriginY - mCreationMatrix.getTranslateY();
             outSubRunToDevice.setTranslate(offsetX, offsetY);
-            if (mCanDrawDirect &&
+            if (mIsDirect &&
                     offsetX == (float) Math.floor(offsetX) &&
                     offsetY == (float) Math.floor(offsetY)) {
                 // integer translate in device space
@@ -305,7 +312,7 @@ public abstract class AtlasSubRun extends SubRun {
             outSubRunToDevice.set(localToDevice);
             outSubRunToDevice.preConcat(outSubRunToLocal);
         }
-        //assert !mCanDrawDirect; // should not happen
+        //assert !mIsDirect; // undefined behavior
         return SamplerDesc.FILTER_LINEAR;
     }
 

@@ -324,174 +324,37 @@ public class SubRunContainer {
 
             buffers.setSource(glyphRun);
 
-            // Atlas mask cases - SDF and direct mask
-            // Only consider using direct or SDF drawing if not drawing hairlines and not too big.
-            if (!SubRunControl.isHairline(paint) &&
-                    approximateDeviceFontSize < subRunControl.maxSize()) {
-                // SDF case
-                if (runFont.isDistanceField() || subRunControl.isSDF(
-                        approximateDeviceFontSize, positionMatrix
-                )) {
-                    float dfMaskScaleFloor;
-                    float dfMaskScaleCeil;
-                    float dfMaskSize;
-                    if (approximateDeviceFontSize <= SubRunControl.kSmallDFFontLimit) {
-                        dfMaskScaleFloor = subRunControl.minSize();
-                        dfMaskScaleCeil = SubRunControl.kSmallDFFontLimit;
-                        dfMaskSize = SubRunControl.kSmallDFFontLimit;
-                    } else if (approximateDeviceFontSize <= SubRunControl.kMediumDFFontLimit) {
-                        dfMaskScaleFloor = SubRunControl.kSmallDFFontLimit;
-                        dfMaskScaleCeil = SubRunControl.kMediumDFFontLimit;
-                        dfMaskSize = SubRunControl.kMediumDFFontLimit;
-                    } else {
-                        dfMaskScaleFloor = SubRunControl.kMediumDFFontLimit;
-                        dfMaskScaleCeil = subRunControl.maxSize();
-                        dfMaskSize = SubRunControl.kLargeDFFontLimit;
-                    }
-                    float strikeToSourceScale = runFont.getSize() / dfMaskSize;
-                    strikeDesc.updateForSDF(
-                            runFont.getTypeface(), dfMaskSize, strikeToSourceScale,
-                            paint
-                    );
-
-                    float creationScale = 1.f / strikeToSourceScale;
-                    Matrix creationMatrix = Matrix.makeScale(creationScale, creationScale);
-
-                    Strike strike = strikeDesc.findOrCreateStrike();
-
-                    var creationBounds = prepare_for_sdf_drawing(
-                            strike, creationMatrix, buffers
-                    );
-                    buffers.setSourceToRejected();
-
-                    if (buffers.mAcceptedGlyphCount > 0) {
-                        container.append(
-                                new SDFSubRun(
-                                        strikeDesc,
-                                        creationMatrix,
-                                        creationBounds,
-                                        buffers.mAcceptedGlyphs,
-                                        0,
-                                        buffers.mAcceptedPositions,
-                                        0,
-                                        buffers.mAcceptedGlyphCount,
-                                        dfMaskScaleFloor / runFont.getSize(),
-                                        dfMaskScaleCeil / runFont.getSize(),
-                                        strikeCache
-                                )
-                        );
-                    }
+            // Handle bitmap-only font.
+            // This scales out of the atlas to the screen, so quality will suffer.
+            if (runFont.getTypeface().isFixedSize()) {
+                if (!(approximateDeviceFontSize > MathUtil.PATH_TOLERANCE)) {
+                    continue;
                 }
+                // Our bitmap scaler can only generate mip chains at exact 0.5x downscaling
+                float fixedSize = runFont.getTypeface().getFixedSize();
+                assert fixedSize > 0;
 
-                // Direct Mask case
-                // Handle all the directly mapped mask subruns.
-                if (buffers.mSourceGlyphCount > 0 &&
-                        SubRunControl.isDirect(approximateDeviceFontSize, positionMatrix)) {
-                    strikeDesc.updateForMask(
-                            runFont, paint, positionMatrix
-                    );
-
-                    Strike strike = strikeDesc.findOrCreateStrike();
-
-                    var creationBounds = prepare_for_direct_mask_drawing(
-                            strike, positionMatrix, buffers
-                    );
-                    buffers.setSourceToRejected();
-
-                    if (buffers.mAcceptedGlyphCount > 0) {
-                        byte[] masks = buffers.mAcceptedFormats;
-                        int prevFormat = BakedGlyph.chooseMaskFormat(masks[0]);
-                        int prevIndex = 0;
-                        for (int index = 1; index <= buffers.mAcceptedGlyphCount; index++) {
-                            int format = index < buffers.mAcceptedGlyphCount
-                                    ? BakedGlyph.chooseMaskFormat(masks[index])
-                                    : -1; // invalid value as sentinel
-                            if (prevFormat != format) {
-                                container.append(
-                                        new DirectMaskSubRun(
-                                                strikeDesc,
-                                                positionMatrix,
-                                                creationBounds,
-                                                prevFormat,
-                                                buffers.mAcceptedGlyphs,
-                                                prevIndex,
-                                                buffers.mAcceptedPositions,
-                                                prevIndex * 2,
-                                                index - prevIndex,
-                                                strikeCache
-                                        )
-                                );
-                                prevFormat = format;
-                                prevIndex = index;
-                            }
-                        }
-                    }
-                }
-            }
-
-            //TODO path case
-
-            // Drawing of last resort case
-            // Draw all the rest of the rejected glyphs from above. This scales out of the atlas to
-            // the screen, so quality will suffer. This mainly handles large color or perspective
-            // color not handled by Drawables.
-            if (buffers.mSourceGlyphCount > 0 &&
-                    approximateDeviceFontSize > MathUtil.PATH_TOLERANCE) {
-                // Creation matrix will be changed below to meet the following criteria:
-                // * No perspective - the font scaler and the strikes can't handle perspective masks.
-                // * Fits atlas - creationMatrix will be conditioned so that the maximum glyph
-                //   dimension for this run will be < kMaxBilerpAtlasDimension.
-                Matrix creationMatrix = new Matrix(positionMatrix);
-                // We want to reuse the subrun that scales to the range 0.5 to 1.5 relative to the
-                // creation matrix.
+                float maskSize = fixedSize;
                 float minScaleFactor;
                 float maxScaleFactor;
-
-                if (creationMatrix.hasPerspective()) {
-                    float maxAreaScale = creationMatrix.differentialAreaScale(
-                            glyphRunListX, glyphRunListY
-                    );
-                    float perspectiveFactor = 1;
-                    if (Float.isFinite(maxAreaScale) && maxAreaScale > MathUtil.PATH_TOLERANCE) {
-                        perspectiveFactor = (float) Math.sqrt(maxAreaScale);
-                    }
-
-                    // Masks can not be created in perspective. Create a non-perspective font with a
-                    // scale that will support the perspective keystoning.
-                    creationMatrix.setScale(perspectiveFactor, perspectiveFactor);
-
-                    minScaleFactor = 0.5f * perspectiveFactor;
-                    maxScaleFactor = 1.5f * perspectiveFactor;
-                } else {
-                    float scale = creationMatrix.getMaxScale();
-
-                    minScaleFactor = 0.5f * scale;
-                    maxScaleFactor = 1.5f * scale;
-                }
-
-                // Condition the creationMatrix so that glyphs fit in the atlas.
-                // The number of iterations is limited to 2, then the font size is limited to 16,908,804.
-                int maxIter = 2;
-                while (maxIter-- != 0) {
-                    strikeDesc.updateForMask(
-                            runFont, paint, creationMatrix
-                    );
-                    Strike gaugingStrike = strikeDesc.findOrCreateStrike();
-                    float maxDimension = find_max_glyph_dimension(gaugingStrike,
-                            buffers.mSourceGlyphs, buffers.mSourceGlyphOffset, buffers.mSourceGlyphCount);
-                    if (maxDimension <= Glyph.kMaxBilerpAtlasDimension) {
-                        break;
-                    }
-                    float reductionFactor = Glyph.kMaxBilerpAtlasDimension / maxDimension;
-                    creationMatrix.postScale(reductionFactor, reductionFactor);
-                    // If the metric is too large, then we remove the upper limit,
-                    // because it will eventually fall back onto the same path
+                if (approximateDeviceFontSize >= fixedSize * 0.5f) {
+                    // If the metric is too large, then we remove the upper limit.
                     maxScaleFactor = Float.POSITIVE_INFINITY;
-                }
+                } else {
+                    // compute the downsampling factor, and guard not too small
+                    int scale = MathUtil.ceilLog2(maskSize /
+                            Math.max(approximateDeviceFontSize * 2.0f, 10.0f));
+                    maskSize = Math.scalb(maskSize, -scale);
 
-                // Draw using the creationMatrix.
-                strikeDesc.updateForMask(
-                        runFont, paint, creationMatrix
+                    maxScaleFactor = maskSize / runFont.getSize();
+                }
+                minScaleFactor = maskSize * 0.5f / runFont.getSize();
+
+                float creationScale = maskSize / runFont.getSize();
+                Matrix creationMatrix = Matrix.makeScale(creationScale, creationScale);
+
+                strikeDesc.updateForFixedSize(
+                        runFont.getTypeface(), maskSize
                 );
 
                 Strike strike = strikeDesc.findOrCreateStrike();
@@ -531,6 +394,115 @@ public class SubRunContainer {
                         }
                     }
                 }
+            } else {
+                // Handle outline font
+                // Atlas mask cases - SDF and direct mask
+                // Only consider using direct or SDF drawing if not drawing hairlines and not too big.
+                if (!SubRunControl.isHairline(paint) &&
+                        approximateDeviceFontSize < subRunControl.maxSize()) {
+                    // SDF case
+                    if (runFont.isDistanceField() || subRunControl.isSDF(
+                            approximateDeviceFontSize, positionMatrix
+                    )) {
+                        float dfMaskScaleFloor;
+                        float dfMaskScaleCeil;
+                        float dfMaskSize;
+                        if (approximateDeviceFontSize <= SubRunControl.kSmallDFFontLimit) {
+                            dfMaskScaleFloor = subRunControl.minSize();
+                            dfMaskScaleCeil = SubRunControl.kSmallDFFontLimit;
+                            dfMaskSize = SubRunControl.kSmallDFFontLimit;
+                        } else if (approximateDeviceFontSize <= SubRunControl.kMediumDFFontLimit) {
+                            dfMaskScaleFloor = SubRunControl.kSmallDFFontLimit;
+                            dfMaskScaleCeil = SubRunControl.kMediumDFFontLimit;
+                            dfMaskSize = SubRunControl.kMediumDFFontLimit;
+                        } else {
+                            dfMaskScaleFloor = SubRunControl.kMediumDFFontLimit;
+                            dfMaskScaleCeil = subRunControl.maxSize();
+                            dfMaskSize = SubRunControl.kLargeDFFontLimit;
+                        }
+                        float strikeToSourceScale = runFont.getSize() / dfMaskSize;
+                        strikeDesc.updateForSDF(
+                                runFont.getTypeface(), dfMaskSize, strikeToSourceScale,
+                                paint
+                        );
+
+                        float creationScale = 1.f / strikeToSourceScale;
+                        Matrix creationMatrix = Matrix.makeScale(creationScale, creationScale);
+
+                        Strike strike = strikeDesc.findOrCreateStrike();
+
+                        var creationBounds = prepare_for_sdf_drawing(
+                                strike, creationMatrix, buffers
+                        );
+                        buffers.setSourceToRejected();
+
+                        if (buffers.mAcceptedGlyphCount > 0) {
+                            container.append(
+                                    new SDFSubRun(
+                                            strikeDesc,
+                                            creationMatrix,
+                                            creationBounds,
+                                            buffers.mAcceptedGlyphs,
+                                            0,
+                                            buffers.mAcceptedPositions,
+                                            0,
+                                            buffers.mAcceptedGlyphCount,
+                                            dfMaskScaleFloor / runFont.getSize(),
+                                            dfMaskScaleCeil / runFont.getSize(),
+                                            strikeCache
+                                    )
+                            );
+                        }
+                    }
+
+                    // Direct Mask case
+                    // Handle all the directly mapped mask subruns.
+                    if (buffers.mSourceGlyphCount > 0 &&
+                            SubRunControl.isDirect(approximateDeviceFontSize, positionMatrix)) {
+                        strikeDesc.updateForMask(
+                                runFont, paint, positionMatrix
+                        );
+
+                        Strike strike = strikeDesc.findOrCreateStrike();
+
+                        var creationBounds = prepare_for_direct_mask_drawing(
+                                strike, positionMatrix, buffers
+                        );
+                        buffers.setSourceToRejected();
+
+                        if (buffers.mAcceptedGlyphCount > 0) {
+                            byte[] masks = buffers.mAcceptedFormats;
+                            int prevFormat = BakedGlyph.chooseMaskFormat(masks[0]);
+                            int prevIndex = 0;
+                            for (int index = 1; index <= buffers.mAcceptedGlyphCount; index++) {
+                                int format = index < buffers.mAcceptedGlyphCount
+                                        ? BakedGlyph.chooseMaskFormat(masks[index])
+                                        : -1; // invalid value as sentinel
+                                if (prevFormat != format) {
+                                    container.append(
+                                            new DirectMaskSubRun(
+                                                    strikeDesc,
+                                                    positionMatrix,
+                                                    creationBounds,
+                                                    prevFormat,
+                                                    buffers.mAcceptedGlyphs,
+                                                    prevIndex,
+                                                    buffers.mAcceptedPositions,
+                                                    prevIndex * 2,
+                                                    index - prevIndex,
+                                                    strikeCache
+                                            )
+                                    );
+                                    prevFormat = format;
+                                    prevIndex = index;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                //TODO Path case
+                // Handle path subruns. Mainly, large or large perspective glyphs with no color.
             }
         }
 

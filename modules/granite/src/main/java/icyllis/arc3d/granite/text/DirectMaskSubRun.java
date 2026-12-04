@@ -45,9 +45,12 @@ public final class DirectMaskSubRun extends AtlasSubRun {
         super(strikeDesc, creationMatrix, creationBounds,
                 maskFormat, acceptedGlyphs, acceptedGlyphOffset,
                 acceptedPositions, acceptedPositionOffset, acceptedGlyphCount,
-                true, false, false, strikeCache);
+                true, false, strikeCache);
     }
 
+    /**
+     * @see TextBlobCache.FeatureKey
+     */
     @Override
     public boolean canReuse(@NonNull Paint paint, @NonNull Matrixc positionMatrix,
                             float glyphRunListX, float glyphRunListY) {

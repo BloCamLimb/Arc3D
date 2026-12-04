@@ -409,7 +409,6 @@ public class GraphicsPipelineBuilder {
                         outputColor, "outputCoverage");
             }
         } else {
-            mDesc.geomStep().emitFragmentCoverageCode(fs, null);
             fs.format("%s = %s;\n", PRIMARY_COLOR_OUTPUT_NAME, outputColor);
             mBlendInfo = getSimpleBlendInfo(blendMode);
             if (mBlendInfo == null) {

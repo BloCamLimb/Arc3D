@@ -45,8 +45,8 @@ public final class GlyphStrike {
     /**
      * Find or create Glyph and returns a pointer to it.
      */
-    public @NonNull BakedGlyph getGlyph(int packedGlyphID, boolean bilerpBorder) {
-        int key = BakedGlyph.packKey(packedGlyphID, bilerpBorder);
+    public @NonNull BakedGlyph getGlyph(int packedGlyphID) {
+        int key = BakedGlyph.packKey(packedGlyphID);
         return mGlyphs.computeIfAbsent(key, BakedGlyph::new);
     }
 
