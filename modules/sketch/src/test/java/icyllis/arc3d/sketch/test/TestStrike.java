@@ -82,12 +82,12 @@ public class TestStrike {
                 long dst = MemoryUtil.nmemAlloc(size);
                 if (glyph.getMaskFormat() == Glyph.kBW_Format) {
                     PixelUtils.unpackBWToA8(
-                            glyph.getImageBase(), glyph.getImageAddress(), glyph.getRowBytes(),
+                            glyph.getImage(), glyph.getImageOffset(), glyph.getRowBytes(),
                             null, dst, glyph.getWidth(), glyph.getWidth(), glyph.getHeight()
                     );
                 } else {
                     PixelUtils.copyImage(
-                            glyph.getImageBase(), glyph.getImageAddress(), glyph.getRowBytes(),
+                            glyph.getImage(), glyph.getImageOffset(), glyph.getRowBytes(),
                             null, dst, glyph.getWidth(), glyph.getWidth(), glyph.getHeight()
                     );
                 }

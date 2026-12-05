@@ -139,8 +139,8 @@ public class GlyphAtlasManager extends DrawAtlas.AtlasGenerationCounter
     ) {
         int width = src.getWidth();
         int height = src.getHeight();
-        Object srcBase = src.getImageBase();
-        long srcAddr = src.getImageAddress();
+        byte[] srcBase = src.getImage();
+        int srcAddr = src.getImageOffset();
 
         int srcRB = src.getRowBytes();
         // Notice this comparison is with the glyphs raw mask format, and not its GPU MaskFormat.
@@ -168,7 +168,7 @@ public class GlyphAtlasManager extends DrawAtlas.AtlasGenerationCounter
                                int maskFormat,
                                boolean bilerpBorder,
                                @NonNull BakedGlyph bakedGlyph) {
-        if (glyph.getImageBase() == null) {
+        if (glyph.getImage() == null) {
             return DrawAtlas.kFailure_Result;
         }
 

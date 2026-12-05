@@ -24,7 +24,6 @@ import icyllis.arc3d.core.PixelUtils;
 import icyllis.arc3d.core.Rect2f;
 import icyllis.arc3d.sketch.j2d.RasterDraw;
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 
 import java.awt.geom.Area;
 import java.awt.geom.PathIterator;
@@ -159,12 +158,12 @@ public abstract class ScalerContext {
 
     public final void getImage(@NonNull Glyph glyph) {
         if (!mGenerateImageFromPath) {
-            generateImage(glyph, glyph.getImageBase(), glyph.getImageAddress());
+            generateImage(glyph, glyph.getImage(), glyph.getImageOffset());
         } else {
             assert glyph.setPathHasBeenCalled();
             Path devPath = glyph.getPath();
             if (devPath == null) {
-                generateImage(glyph, glyph.getImageBase(), glyph.getImageAddress());
+                generateImage(glyph, glyph.getImage(), glyph.getImageOffset());
             } else {
                 assert glyph.getMaskFormat() != Glyph.kARGB32_Format;
                 generateImageFromPath(glyph, devPath);
@@ -192,8 +191,8 @@ public abstract class ScalerContext {
                     simplifiedPath, false,
                     -glyph.getLeft(), -glyph.getTop(),
                     glyph.getWidth(), glyph.getHeight(),
-                    (byte[]) glyph.getImageBase(),
-                    glyph.getImageAddress(),
+                    glyph.getImage(),
+                    glyph.getImageOffset(),
                     glyph.getRowBytes()
             );
         } else {
@@ -227,8 +226,8 @@ public abstract class ScalerContext {
                             data,
                             0,
                             glyph.getWidth(),
-                            glyph.getImageBase(),
-                            glyph.getImageAddress(),
+                            glyph.getImage(),
+                            glyph.getImageOffset(),
                             glyph.getRowBytes(),
                             glyph.getWidth(),
                             glyph.getHeight()
@@ -239,8 +238,8 @@ public abstract class ScalerContext {
                             data,
                             0,
                             glyph.getWidth(),
-                            glyph.getImageBase(),
-                            glyph.getImageAddress(),
+                            glyph.getImage(),
+                            glyph.getImageOffset(),
                             glyph.getRowBytes(),
                             glyph.getWidth(),
                             glyph.getHeight()
@@ -362,7 +361,7 @@ public abstract class ScalerContext {
      * Because glyph.imageSize() will determine the size of fImage,
      * generateMetrics will be called before generateImage.
      */
-    protected abstract void generateImage(@NonNull Glyph glyph, @Nullable Object imageBase, long imageAddress);
+    protected abstract void generateImage(@NonNull Glyph glyph, byte @NonNull [] image, int imageOffset);
 
     /**
      * Appends the glyph's outline to the path builder. The builder

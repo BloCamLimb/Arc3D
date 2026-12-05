@@ -33,7 +33,6 @@ import icyllis.arc3d.sketch.Matrix;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import java.nio.ByteOrder;
 import java.util.Formatter;
 
 /**
@@ -62,14 +61,12 @@ public class RasterTextStep extends GeometryStep {
         super("RasterTextStep",
                 switch (maskFormat) {
                     case Engine.MASK_FORMAT_A8 -> "alpha";
-                    case Engine.MASK_FORMAT_A565 -> "lcd";
                     case Engine.MASK_FORMAT_ARGB -> "color";
                     default -> throw new AssertionError();
                 },
                 null, INSTANCE_ATTRIBS,
                 switch (maskFormat) {
-                    case Engine.MASK_FORMAT_A8,
-                            Engine.MASK_FORMAT_A565 -> FLAG_PERFORM_SHADING | FLAG_HAS_TEXTURES | FLAG_EMIT_COVERAGE;
+                    case Engine.MASK_FORMAT_A8 -> FLAG_PERFORM_SHADING | FLAG_HAS_TEXTURES | FLAG_EMIT_COVERAGE;
                     case Engine.MASK_FORMAT_ARGB ->
                             FLAG_PERFORM_SHADING | FLAG_HAS_TEXTURES | FLAG_EMIT_PRIMITIVE_COLOR;
                     default -> throw new AssertionError();
@@ -77,8 +74,6 @@ public class RasterTextStep extends GeometryStep {
                 PrimitiveType.kTriangleStrip,
                 CommonDepthStencilSettings.kDirectDepthGEqualPass);
         mMaskFormat = maskFormat;
-        // there's no LCD support atm, changes are needed to support
-        assert maskFormat != Engine.MASK_FORMAT_A565;
         assert instanceStride() == 20;
     }
 
@@ -143,9 +138,8 @@ public class RasterTextStep extends GeometryStep {
     @Override
     public void emitFragmentColorCode(Formatter fs, String outputColor) {
         assert mMaskFormat == Engine.MASK_FORMAT_ARGB;
-        assert ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN;
-        // ARGB is always backed by RGBA texture, mask colors are premultiplied
-        fs.format("%s = texture(%s, %s).bgra;\n", outputColor, "u_GlyphAtlas", "f_TexCoords");
+        // mask colors are premultiplied
+        fs.format("%s = texture(%s, %s);\n", outputColor, "u_GlyphAtlas", "f_TexCoords");
     }
 
     /**
@@ -156,19 +150,18 @@ public class RasterTextStep extends GeometryStep {
      */
     @Override
     public void emitFragmentCoverageCode(Formatter fs, String outputCoverage) {
-        // A8 and LCD only
-        if (mMaskFormat == Engine.MASK_FORMAT_A8) {
-            // A8 is always backed by R8 texture, paint colors are premultiplied
-            fs.format("%s = texture(%s, %s).rrrr;\n", outputCoverage, "u_GlyphAtlas", "f_TexCoords");
-        } else {
-            assert mMaskFormat == Engine.MASK_FORMAT_A565;
-            fs.format("%s = texture(%s, %s);\n", outputCoverage, "u_GlyphAtlas", "f_TexCoords");
-        }
+        assert mMaskFormat == Engine.MASK_FORMAT_A8;
+        // A8 is always backed by R8 texture, paint colors are premultiplied
+        fs.format("""
+                float a = texture(u_GlyphAtlas, f_TexCoords).r;
+                //a = 1 - pow(1-a,1+0.65);
+                """);
+        fs.format("%s = float4(a);", outputCoverage);
     }
 
     @Override
     public void writeMesh(MeshDrawWriter writer, Draw draw,
-            float @Nullable[] solidColor,
+                          float @Nullable[] solidColor,
                           boolean mayRequireLocalCoords) {
         assert solidColor == null;
         var subRunData = (SubRunData) draw.mGeometry;

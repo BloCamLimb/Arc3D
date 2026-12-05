@@ -54,8 +54,8 @@ public final class Glyph {
     public static final byte
             kBW_Format = 0, // 1bit per pixel mask (e.g. monochrome)
             kA8_Format = 1, // 8bits per pixel mask (e.g. antialiasing)
-            kARGB32_Format = 3, // 0xAARRGGBB, premultiplied color, sRGB color space
-            kSDF_Format = 4; // 8bits representing signed distance field
+            kSDF_Format = 2, // 8bits representing signed distance field
+            kARGB32_Format = 3; // RGBA_8888, premultiplied color, sRGB color space
 
     // we have 3 sub-pixel positions, use two bits
     // 0.0~0.33, 0.33~0.67, 0.67~1.0
@@ -135,7 +135,7 @@ public final class Glyph {
 
     // This array contains raw memory of image data.
     // mImage must remain null if the glyph is empty or if width > kMaxGlyphWidth.
-    Object mImage;
+    byte[] mImage;
 
     Path mPath;
     boolean mPathIsHairline;
@@ -250,16 +250,14 @@ public final class Glyph {
         if (!setImageHasBeenCalled()) {
             int size = getImageSize();
             assert size > 0;
-            // use corresponding array type to ensure the alignment
             if (mMaskFormat == kARGB32_Format) {
                 assert MathUtil.isAlign4(size);
-                mImage = new int[size >> 2];
             } else {
                 assert mMaskFormat == kBW_Format ||
                         mMaskFormat == kA8_Format ||
                         mMaskFormat == kSDF_Format;
-                mImage = new byte[size];
             }
+            mImage = new byte[size];
             scalerContext.getImage(this);
             return true;
         }
@@ -272,13 +270,13 @@ public final class Glyph {
     }
 
     // Return a reference to the array if the image exists, otherwise return null.
-    public Object getImageBase() {
+    public byte[] getImage() {
         assert setImageHasBeenCalled();
         return mImage;
     }
 
-    // Return an address to the array if the image exists, otherwise return null.
-    public long getImageAddress() {
+    // Return an offset to the array if the image exists, otherwise return null.
+    public int getImageOffset() {
         assert setImageHasBeenCalled();
         {
             return 0;

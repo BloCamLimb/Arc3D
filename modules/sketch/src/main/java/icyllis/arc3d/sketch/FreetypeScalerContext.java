@@ -21,7 +21,6 @@ package icyllis.arc3d.sketch;
 
 import icyllis.arc3d.core.PixelUtils;
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 
 import java.awt.AlphaComposite;
 import java.awt.Color;
@@ -35,7 +34,6 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
-import java.nio.ByteBuffer;
 
 /**
  * Wraps Java2D's freetype scaler.
@@ -157,7 +155,7 @@ public class FreetypeScalerContext extends ScalerContext {
     }
 
     @Override
-    protected void generateImage(@NonNull Glyph glyph, @Nullable Object imageBase, long imageAddress) {
+    protected void generateImage(@NonNull Glyph glyph, byte @NonNull [] image, int imageOffset) {
         GlyphVector gv = mFont.createGlyphVector(mFRC, new int[]{glyph.getGlyphID()});
         var g2d = mG2D;
         if (mFRC.getAntiAliasingHint() == RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB ||
@@ -193,11 +191,10 @@ public class FreetypeScalerContext extends ScalerContext {
                 }
             }
 
-            ByteBuffer dst = PixelUtils.toByteBufferUncapped(imageBase, imageAddress);
-            int dstOffset = offsetY * glyph.getRowBytes() + offsetX;
+            int dstOffset = imageOffset + offsetY * glyph.getRowBytes() + offsetX;
             for (int y = 0; y < glyph.getHeight() - offsetY; y++) {
                 for (int x = 0; x < glyph.getWidth() - offsetX; x++) {
-                    dst.put(dstOffset + x, (byte) ((mBufferedImage.getRGB(x, y) >> shift) & 0xFF));
+                    image[dstOffset + x] = (byte) ((mBufferedImage.getRGB(x, y) >> shift) & 0xFF);
                 }
                 dstOffset += glyph.getRowBytes();
             }
@@ -228,8 +225,8 @@ public class FreetypeScalerContext extends ScalerContext {
                             data,
                             0,
                             mBufferedImage.getWidth(),
-                            imageBase,
-                            imageAddress,
+                            image,
+                            imageOffset,
                             glyph.getRowBytes(),
                             glyph.getWidth(),
                             glyph.getHeight()
@@ -240,8 +237,8 @@ public class FreetypeScalerContext extends ScalerContext {
                             data,
                             0,
                             mBufferedImage.getWidth(),
-                            imageBase,
-                            imageAddress,
+                            image,
+                            imageOffset,
                             glyph.getRowBytes(),
                             glyph.getWidth(),
                             glyph.getHeight()

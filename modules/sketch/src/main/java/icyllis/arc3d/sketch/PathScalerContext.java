@@ -20,7 +20,6 @@
 package icyllis.arc3d.sketch;
 
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 
 public class PathScalerContext extends ScalerContext {
 
@@ -42,7 +41,7 @@ public class PathScalerContext extends ScalerContext {
     }
 
     @Override
-    protected void generateImage(@NonNull Glyph glyph, @Nullable Object imageBase, long imageAddress) {
+    protected void generateImage(@NonNull Glyph glyph, byte @NonNull [] image, int imageOffset) {
         assert glyph.setPathHasBeenCalled();
         Path path = glyph.getPath();
         assert path != null;
