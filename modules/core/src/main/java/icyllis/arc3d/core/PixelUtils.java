@@ -223,8 +223,8 @@ public class PixelUtils {
     /**
      * Pack Alpha8 format to B/W format.
      */
-    public static void packA8ToBW(Object srcBase, long srcAddr, int srcRowBytes,
-                                  Object dstBase, long dstAddr, int dstRowBytes,
+    public static void packA8ToBW(byte[] srcBase, long srcAddr, int srcRowBytes,
+                                  byte[] dstBase, long dstAddr, int dstRowBytes,
                                   int width, int height) {
         int octets = width >> 3;
         int leftover = width & 7;
@@ -268,8 +268,8 @@ public class PixelUtils {
     /**
      * Unpack B/W format to Alpha8 format.
      */
-    public static void unpackBWToA8(Object srcBase, long srcAddr, int srcRowBytes,
-                                    Object dstBase, long dstAddr, int dstRowBytes,
+    public static void unpackBWToA8(byte[] srcBase, long srcAddr, int srcRowBytes,
+                                    byte[] dstBase, long dstAddr, int dstRowBytes,
                                     int width, int height) {
         assert (srcRowBytes >= ((width + 7) >> 3));
         assert (dstRowBytes >= width);
@@ -297,13 +297,13 @@ public class PixelUtils {
         }
     }
 
-    public static ByteBuffer toByteBufferUncapped(Object base, long addr) {
+    public static ByteBuffer toByteBufferUncapped(byte[] base, long addr) {
         if (base == null) {
             return MemoryUtil.memByteBuffer(addr, MAX_BUFFER_SIZE);
         } else {
-            byte[] hb = (byte[]) base;
             int index = (int) addr;
-            return ByteBuffer.wrap(hb, index, hb.length - index)
+            return ByteBuffer.wrap(base, index, base.length - index)
+                    .slice()
                     .order(ByteOrder.nativeOrder());
         }
     }
