@@ -29,6 +29,7 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 import java.nio.ShortBuffer;
 import java.nio.charset.Charset;
@@ -1106,7 +1107,6 @@ public class PNGDecoder extends Decoder {
 
         ByteBuffer bdst = null;
         ShortBuffer sdst = null;
-        IntBuffer idst = null;
         long dstAddr = dst.getAddress(0, dstRowNum);
         int minRB = dst.getInfo().minRowBytes();
         int dstCT = dst.getColorType();
@@ -1119,7 +1119,9 @@ public class PNGDecoder extends Decoder {
                 if (dstBase == null) {
                     bdst = MemoryUtil.memByteBuffer(dstAddr, minRB);
                 } else {
-                    bdst = ByteBuffer.wrap((byte[]) dstBase, (int) dstAddr, minRB);
+                    bdst = ByteBuffer.wrap((byte[]) dstBase, (int) dstAddr, minRB)
+                            .slice()
+                            .order(ByteOrder.nativeOrder());
                 }
                 break;
             }
@@ -1129,9 +1131,11 @@ public class PNGDecoder extends Decoder {
             case ColorInfo.CT_RGBA_16161616: {
                 Object dstBase = dst.getBase();
                 if (dstBase == null) {
-                    sdst = MemoryUtil.memByteBuffer(dstAddr, minRB).asShortBuffer();
+                    sdst = MemoryUtil.memByteBuffer(dstAddr, minRB)
+                            .asShortBuffer();
                 } else {
-                    sdst = ShortBuffer.wrap((short[]) dstBase, (int) (dstAddr>>1), minRB>>1);
+                    sdst = ShortBuffer.wrap((short[]) dstBase, (int) (dstAddr>>1), minRB>>1)
+                            .slice();
                 }
                 break;
             }
@@ -1231,10 +1235,10 @@ public class PNGDecoder extends Decoder {
                         a = scanline.get(i * 4 + 2) & 0xFFFF;
                         break;
                     case COLOR_TYPE_RGB_ALPHA:
-                        r = scanline.get(i * 8 + 0) & 0xFFFF;
-                        g = scanline.get(i * 8 + 2) & 0xFFFF;
-                        b = scanline.get(i * 8 + 4) & 0xFFFF;
-                        a = scanline.get(i * 8 + 6) & 0xFFFF;
+                        r = scanline.getShort(i * 8 + 0) & 0xFFFF;
+                        g = scanline.getShort(i * 8 + 2) & 0xFFFF;
+                        b = scanline.getShort(i * 8 + 4) & 0xFFFF;
+                        a = scanline.getShort(i * 8 + 6) & 0xFFFF;
                         break;
                     default:
                         throw new IllegalStateException("Unknown color type");

@@ -42,7 +42,7 @@ import java.nio.channels.SeekableByteChannel;
  * <p>
  * Decoder instance can be reused for decoding multiple inputs for performance.
  */
-//PNG/JPEG/GIF/TIFF/Radiance/OpenEXR/KTX2/PNM/PAM/PFM
+//PNG, JPEG, GIF, TIFF, Radiance, OpenEXR, JPEG XL, Netpbm
 public abstract class Decoder implements AutoCloseable {
 
     // either
