@@ -55,7 +55,6 @@ public final class ResourceCache {
             (lhs, rhs) -> Integer.compareUnsigned(lhs.mTimestamp, rhs.mTimestamp);
 
     private ImageProxyCache mImageProxyCache = null;
-    private ThreadSafeCache mThreadSafeCache = null;
 
     final Context mContext;
 
@@ -98,7 +97,8 @@ public final class ResourceCache {
     /**
      * Created by {@link ResourceProvider}.
      */
-    ResourceCache(Context context, long maxBytes) {
+    ResourceCache(Context context, long maxBytes,
+                  boolean createProxyCache) {
         mContext = context;
         mMaxBytes = maxBytes;
 
@@ -107,6 +107,10 @@ public final class ResourceCache {
         mNonPurgeableList = new Resource[10];
         mReturnQueue = new Resource[10];
         mReturnQueueRefTypes = new int[10];
+
+        if (createProxyCache) {
+            mImageProxyCache = new ImageProxyCache(context);
+        }
 
         mResourceMap = new LinkedListMultimap<>();
     }
@@ -252,12 +256,8 @@ public final class ResourceCache {
         return resource;
     }
 
-    public void setSurfaceProvider(ImageProxyCache imageProxyCache) {
-        mImageProxyCache = imageProxyCache;
-    }
-
-    public void setThreadSafeCache(ThreadSafeCache threadSafeCache) {
-        mThreadSafeCache = threadSafeCache;
+    public ImageProxyCache getImageProxyCache() {
+        return mImageProxyCache;
     }
 
     /**

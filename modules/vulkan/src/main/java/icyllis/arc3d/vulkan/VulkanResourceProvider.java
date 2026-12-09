@@ -36,8 +36,8 @@ public final class VulkanResourceProvider extends ResourceProvider {
     private final VulkanDescriptorPool.ResourceKey mDescriptorPoolKey = new VulkanDescriptorPool.ResourceKey();
 
     VulkanResourceProvider(VulkanDevice device, Context context,
-                                     long maxResourceBudget) {
-        super(device, context, maxResourceBudget);
+                           long maxResourceBudget, boolean createProxyCache) {
+        super(device, context, maxResourceBudget, createProxyCache);
         mDevice = device;
     }
 

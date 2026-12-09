@@ -130,7 +130,7 @@ public final class ImmediateContext extends Context {
         }
 
         //mContextInfo.init(mDevice);
-        mResourceProvider = mDevice.makeResourceProvider(this, mDevice.getOptions().mMaxResourceBudget);
+        mResourceProvider = mDevice.makeResourceProvider(this, mDevice.getOptions().mMaxResourceBudget, false);
         if (!mDevice.isValid()) {
             return false;
         }

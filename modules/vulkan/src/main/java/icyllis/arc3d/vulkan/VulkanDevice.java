@@ -298,8 +298,8 @@ public final class VulkanDevice extends Device {
     }
 
     @Override
-    public ResourceProvider makeResourceProvider(Context context, long maxResourceBudget) {
-        return new VulkanResourceProvider(this, context, maxResourceBudget);
+    public ResourceProvider makeResourceProvider(Context context, long maxResourceBudget, boolean createProxyCache) {
+        return new VulkanResourceProvider(this, context, maxResourceBudget, createProxyCache);
     }
 
     @Nullable

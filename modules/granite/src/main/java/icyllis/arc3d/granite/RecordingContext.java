@@ -293,7 +293,7 @@ public final class RecordingContext extends Context {
     }
 
     public boolean init(Options options) {
-        mResourceProvider = mDevice.makeResourceProvider(this, options.mMaxResourceBudget);
+        mResourceProvider = mDevice.makeResourceProvider(this, options.mMaxResourceBudget, true);
         if (!mDevice.isValid()) {
             return false;
         }

@@ -51,10 +51,10 @@ public abstract class ResourceProvider {
     private final Buffer.ResourceKey mBufferKey = new Buffer.ResourceKey();
 
     protected ResourceProvider(Device device, Context context,
-                               long maxResourceBudget) {
+                               long maxResourceBudget, boolean createProxyCache) {
         mDevice = device;
         mContext = context;
-        mResourceCache = new ResourceCache(context, maxResourceBudget);
+        mResourceCache = new ResourceCache(context, maxResourceBudget, createProxyCache);
     }
 
     protected void destroy() {
@@ -913,6 +913,10 @@ public abstract class ResourceProvider {
      */
     public void purgeResourcesNotUsedSince(long timeMillis) {
         mResourceCache.purgeResourcesNotUsedSince(timeMillis);
+    }
+
+    public ImageProxyCache getImageProxyCache() {
+        return mResourceCache.getImageProxyCache();
     }
 
     @VisibleForTesting

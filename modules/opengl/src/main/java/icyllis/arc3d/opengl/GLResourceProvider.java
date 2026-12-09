@@ -34,8 +34,8 @@ public final class GLResourceProvider extends ResourceProvider {
     private final GLDevice mDevice;
 
     GLResourceProvider(GLDevice device, Context context,
-                       long maxResourceBudget) {
-        super(device, context, maxResourceBudget);
+                       long maxResourceBudget, boolean createProxyCache) {
+        super(device, context, maxResourceBudget, createProxyCache);
         mDevice = device;
     }
 

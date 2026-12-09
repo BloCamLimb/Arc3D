@@ -19,13 +19,16 @@
 
 package icyllis.arc3d.engine;
 
+import icyllis.arc3d.core.ImageGenerator;
 import icyllis.arc3d.core.Pixels;
 import icyllis.arc3d.core.RefCnt;
 import icyllis.arc3d.core.SharedPtr;
 import icyllis.arc3d.fastutil.objects.Object2ObjectOpenHashMap;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * A factory for creating {@link SurfaceProxy}-derived objects. This class may be used on
@@ -49,6 +52,31 @@ public final class ImageProxyCache {
         }*/
 
         mUniquelyKeyedProxies = new Object2ObjectOpenHashMap<>();
+    }
+
+    @Nullable
+    @SharedPtr
+    public ImageProxy findOrCreateCachedProxy(@NonNull IUniqueKey key,
+                                              @NonNull Function<String, @Nullable @SharedPtr ImageProxy> create,
+                                              @Nullable String label) {
+
+        var cached = mUniquelyKeyedProxies.get(key);
+        if (cached != null) {
+            var res = cached.getImage();
+            if (res != null) {
+                res.setLastUsedTime();
+            }
+            cached.ref();
+            return cached;
+        }
+
+        @SharedPtr
+        var newEntry = create.apply(label == null ? key.toString() : label);
+        if (newEntry != null) {
+            mUniquelyKeyedProxies.put(key, newEntry); // move
+            newEntry.ref();
+        }
+        return newEntry;
     }
 
     /**

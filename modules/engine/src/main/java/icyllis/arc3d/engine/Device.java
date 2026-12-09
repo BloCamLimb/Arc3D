@@ -234,7 +234,7 @@ public abstract class Device implements Engine {
         return mCompiler;
     }
 
-    public abstract ResourceProvider makeResourceProvider(Context context, long maxResourceBudget);
+    public abstract ResourceProvider makeResourceProvider(Context context, long maxResourceBudget, boolean createProxyCache);
 
     public final DeviceBoundCache getDeviceBoundCache() {
         return mDeviceBoundCache;

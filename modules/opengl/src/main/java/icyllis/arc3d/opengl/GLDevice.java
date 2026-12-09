@@ -293,8 +293,8 @@ public final class GLDevice extends Device {
     }
 
     @Override
-    public GLResourceProvider makeResourceProvider(Context context, long maxResourceBudget) {
-        return new GLResourceProvider(this, context, maxResourceBudget);
+    public GLResourceProvider makeResourceProvider(Context context, long maxResourceBudget, boolean createProxyCache) {
+        return new GLResourceProvider(this, context, maxResourceBudget, createProxyCache);
     }
 
     @Override
