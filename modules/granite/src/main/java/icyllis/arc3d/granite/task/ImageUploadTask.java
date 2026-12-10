@@ -113,6 +113,95 @@ public class ImageUploadTask extends Task {
 
     @Nullable
     @SharedPtr
+    public static ImageUploadTask make(RecordingContext recCtx,
+                                       @SharedPtr ImageProxy imageProxy,
+                                       ImageGenerator imageGenerator,
+                                       int dstColorType,
+                                       int dstAlphaType,
+                                       ColorSpace dstColorSpace,
+                                       Rect2ic dstRect,
+                                       UploadCondition condition) {
+        assert imageProxy != null;
+
+        if (dstRect.isEmpty()) {
+            imageProxy.unref();
+            return null;
+        }
+
+        if (dstColorType == ColorInfo.CT_UNKNOWN) {
+            imageProxy.unref();
+            return null;
+        }
+
+        @ColorInfo.ColorType
+        int actualColorType = recCtx.getCaps().getSupportedWriteColorType(
+                dstColorType,
+                imageProxy.getDesc()
+        );
+        if (actualColorType == ColorInfo.CT_UNKNOWN) {
+            return null;
+        }
+
+        int bpp = ColorInfo.bytesPerPixel(actualColorType);
+
+        long[] mipOffsetsAndRowBytes = new long[2 + 2];
+        long combinedBufferSize = DataUtils.computeCombinedBufferSize(
+                recCtx.getCaps(),
+                1,
+                bpp,
+                dstRect.width(),
+                dstRect.height(),
+                ColorInfo.COMPRESSION_NONE,
+                mipOffsetsAndRowBytes);
+        long minTransferBufferAlignment = mipOffsetsAndRowBytes[2 + 1];
+
+        BufferSliceInfo bufferInfo = new BufferSliceInfo();
+        long writer = recCtx.getUploadBufferManager().getUploadPointer(
+                combinedBufferSize,
+                minTransferBufferAlignment,
+                bufferInfo
+        );
+        if (writer == MemoryUtil.NULL) {
+            recCtx.getLogger().warn(GraniteUtil.MARKER, "Failed to get write-mapped buffer for pixel upload of size {}",
+                    combinedBufferSize);
+            imageProxy.unref();
+            return null;
+        }
+
+        int width = dstRect.width();
+        int height = dstRect.height();
+
+        long mipOffset = mipOffsetsAndRowBytes[0];
+        long dstRowBytes = mipOffsetsAndRowBytes[1];
+
+        ImageInfo dstImageInfo = ImageInfo.make(width, height, actualColorType, dstAlphaType, dstColorSpace);
+        Pixmap dst = new Pixmap(
+                dstImageInfo, null, writer + mipOffset, (int) dstRowBytes
+        );
+        if (!imageGenerator.getPixels(dst)) {
+            imageProxy.unref();
+            return null;
+        }
+
+        var copyData = new BufferImageCopyData(
+                bufferInfo.mOffset + mipOffset,
+                dstRowBytes,
+                0,
+                0, 1,
+                dstRect.x(), dstRect.y(), 0,
+                width, height, 1
+        );
+
+        return new ImageUploadTask(
+                bufferInfo.mBuffer,
+                imageProxy, // move
+                List.of(copyData),
+                condition
+        );
+    }
+
+    @Nullable
+    @SharedPtr
     public static ImageUploadTask make(RecordingContext context,
                                        @SharedPtr ImageProxy imageProxy,
                                        int srcColorType,

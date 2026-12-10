@@ -27,6 +27,96 @@ import org.jspecify.annotations.Nullable;
 public class TextureUtils {
 
     @Nullable
+    public static @SharedPtr ImageProxyView makeGeneratorProxyView(
+            RecordingContext context,
+            ImageGenerator generator,
+            boolean budgeted,
+            String label
+    ) {
+        ImageInfo imageInfo = generator.getInfo();
+        if (!imageInfo.isValid()) {
+            return null;
+        }
+
+        ColorSpace colorSpace = imageInfo.colorSpace();
+        if (colorSpace != null) {
+            if (colorSpace.getModel() != ColorSpace.MODEL_RGB && colorSpace.getModel() != ColorSpace.MODEL_XYZ) {
+                return null;
+            }
+            if (colorSpace instanceof RGBColorSpace rgbColorSpace && rgbColorSpace.getTransferFunction() == null) {
+                return null;
+            }
+        }
+
+        Caps caps = context.getCaps();
+        @ColorInfo.ColorType
+        int dstCT = imageInfo.colorType();
+
+        var desc = caps.getDefaultColorImageDesc(
+                Engine.ImageType.k2D,
+                dstCT,
+                imageInfo.width(),
+                imageInfo.height(),
+                1,
+                ISurface.FLAG_SAMPLED_IMAGE
+        );
+        if (desc == null) {
+            //TODO better handling fallback: such as UNORM16 to F16 first
+            dstCT = ColorInfo.CT_RGBA_8888;
+            desc = caps.getDefaultColorImageDesc(
+                    Engine.ImageType.k2D,
+                    dstCT,
+                    imageInfo.width(),
+                    imageInfo.height(),
+                    1,
+                    ISurface.FLAG_SAMPLED_IMAGE
+            );
+        }
+        assert desc != null;
+
+        short readSwizzle = caps.getReadSwizzle(dstCT, desc);
+        // If the color type is alpha-only, propagate the alpha value to the other channels.
+        if (ColorInfo.colorTypeIsAlphaOnly(dstCT)) {
+            readSwizzle = Swizzle.concat(readSwizzle, Swizzle.AAAA);
+        }
+
+        @SharedPtr
+        ImageProxy proxy = ImageProxy.make(
+                context,
+                desc,
+                budgeted,
+                label
+        );
+
+        if (proxy == null) {
+            return null;
+        }
+
+        @SharedPtr
+        var task = ImageUploadTask.make(
+                context,
+                proxy,  // move
+                generator,
+                dstCT,
+                imageInfo.alphaType(),
+                imageInfo.colorSpace(),
+                new Rect2i(0, 0, imageInfo.width(), imageInfo.height()),
+                ImageUploadTask.uploadOnce()
+        );
+        if (task == null) {
+            context.getLogger().error(GraniteUtil.MARKER, "ImageUtils.makeGeneratorProxyView: Could not create ImageUploadTask");
+            return null;
+        }
+
+        context.addTask(task); // move
+
+        proxy.ref();
+        return new ImageProxyView(proxy, // move
+                Engine.SurfaceOrigin.kUpperLeft,
+                readSwizzle); // move
+    }
+
+    @Nullable
     public static @SharedPtr ImageProxyView makePixmapProxyView(
             RecordingContext context,
             Pixmap pixmap,
@@ -117,7 +207,7 @@ public class TextureUtils {
                 ImageUploadTask.uploadOnce()
         );
         if (task == null) {
-            context.getLogger().error(GraniteUtil.MARKER, "ImageUtils.makePixmapViewProxy: Could not create ImageUploadTask");
+            context.getLogger().error(GraniteUtil.MARKER, "ImageUtils.makePixmapProxyView: Could not create ImageUploadTask");
             return null;
         }
 
