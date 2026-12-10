@@ -426,7 +426,7 @@ public final class GLCaps_GL extends GLCaps {
             info.mExternalTexImageFormat = GL_BGRA;
             info.mExternalReadFormat = GL_BGRA;
 
-            info.mDefaultColorType = ColorInfo.CT_BGRA_8888;
+            info.mDefaultColorType = ColorInfo.CT_RGBA_8888;
             info.mFlags = FormatInfo.TEXTURABLE_FLAG | FormatInfo.TRANSFERS_FLAG;
             info.mFlags |= msaaRenderFlags;
             if (mTexStorageSupport) {
@@ -438,7 +438,7 @@ public final class GLCaps_GL extends GLCaps {
             // Format: BGRA8, Surface: kBGRA_8888
             {
                 ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_BGRA_8888;
+                ctInfo.mColorType = ColorInfo.CT_RGBA_8888;
                 ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
             }
         }
@@ -502,7 +502,7 @@ public final class GLCaps_GL extends GLCaps {
             info.mExternalTexImageFormat = GL_BGRA;
             info.mExternalReadFormat = GL_BGRA;
 
-            info.mDefaultColorType = ColorInfo.CT_BGRA_1010102;
+            info.mDefaultColorType = ColorInfo.CT_RGBA_1010102;
             info.mFlags = FormatInfo.TEXTURABLE_FLAG | FormatInfo.TRANSFERS_FLAG;
             info.mFlags |= msaaRenderFlags;
             if (mTexStorageSupport) {
@@ -514,7 +514,7 @@ public final class GLCaps_GL extends GLCaps {
             // Format: RGB10_A2, Surface: kBGRA_1010102
             {
                 ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_BGRA_1010102;
+                ctInfo.mColorType = ColorInfo.CT_RGBA_1010102;
                 ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
             }
         }

@@ -149,6 +149,8 @@ public class TestColorSpace {
         testMult(new float[]{1, 0, 0}, new float[]{0, 0, 1}, displayP3,
                 ColorSpaces.ACESCG);
 
+        LOGGER.info("{}", ColorSpaces.ACESCG.fromXYZ(1, 0, 0));
+
         assert ColorSpaces.SRGB.isSRGB();
         assert ColorSpaces.SRGB.isExtendedSRGB();
         assert !ColorSpaces.EXTENDED_SRGB.isSRGB();

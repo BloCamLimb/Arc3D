@@ -671,41 +671,6 @@ public class Pixmap {
                     } else {
                         break vectorized;
                     }
-                } else if (ct == ColorInfo.CT_RGB_888) {
-                    // RGB_888 is a type where bpp is not a power of 2
-                    assert bpp == 3;
-                    if (base != null) {
-                        break vectorized;
-                    }
-                    byte v1 = MemoryUtil.memGetByte(dst + 1);
-                    byte v2 = MemoryUtil.memGetByte(dst + 2);
-                    for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                        long addr = getAddress(clip.x(), y);
-                        for (int i = 0, e = clip.width(); i < e; ++i) {
-                            MemoryUtil.memPutByte(addr, v0);
-                            MemoryUtil.memPutByte(addr + 1, v1);
-                            MemoryUtil.memPutByte(addr + 2, v2);
-                            addr += 3;
-                        }
-                    }
-                } else if (ct == ColorInfo.CT_RGB_161616) {
-                    // RGB_161616 is a type where bpp is not a power of 2
-                    assert bpp == 6;
-                    if (base != null) {
-                        break vectorized;
-                    }
-                    short vv = MemoryUtil.memGetShort(dst);
-                    short v1 = MemoryUtil.memGetShort(dst + 2);
-                    short v2 = MemoryUtil.memGetShort(dst + 4);
-                    for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                        long addr = getAddress(clip.x(), y);
-                        for (int i = 0, e = clip.width(); i < e; ++i) {
-                            MemoryUtil.memPutShort(addr, vv);
-                            MemoryUtil.memPutShort(addr + 2, v1);
-                            MemoryUtil.memPutShort(addr + 4, v2);
-                            addr += 6;
-                        }
-                    }
                 } else {
                     assert false;
                 }

@@ -275,17 +275,11 @@ public class PNMReader extends Decoder {
                     case ColorInfo.CT_BGRA_5551:
                         dstMax = 31; is16 = false; hasAlpha = true;
                         break;
-                    case ColorInfo.CT_RGB_888:
-                        dstMax = 255; is16 = false; hasAlpha = false;
-                        break;
                     case ColorInfo.CT_RGBA_8888:
                         dstMax = 255; is16 = false; hasAlpha = true;
                         break;
                     case ColorInfo.CT_RGBA_1010102:
                         dstMax = 1023; is16 = false; hasAlpha = true;
-                        break;
-                    case ColorInfo.CT_RGB_161616:
-                        dstMax = 65535; is16 = true; hasAlpha = false;
                         break;
                     case ColorInfo.CT_RGBA_16161616:
                         dstMax = 65535; is16 = true; hasAlpha = true;
@@ -349,11 +343,11 @@ public class PNMReader extends Decoder {
                         ShortBuffer dstBuffer;
                         if (base != null) {
                             dstBuffer = ShortBuffer.wrap(
-                                    (short[]) base, (int) (addr >> 1), width * (hasAlpha ? 4 : 3)
+                                    (short[]) base, (int) (addr >> 1), width * 4
                             );
                         } else {
                             dstBuffer = MemoryUtil.memShortBuffer(
-                                    addr, width * (hasAlpha ? 4 : 3)
+                                    addr, width * 4
                             );
                         }
                         readRowRGB16(dstBuffer, hasAlpha);
@@ -366,14 +360,14 @@ public class PNMReader extends Decoder {
                         ByteBuffer dstBuffer;
                         if (base != null) {
                             dstBuffer = ByteBuffer.wrap(
-                                    (byte[]) base, (int) addr, width * (hasAlpha ? 4 : 3)
+                                    (byte[]) base, (int) addr, width * 4
                             );
                         } else {
                             dstBuffer = MemoryUtil.memByteBuffer(
-                                    addr, width * (hasAlpha ? 4 : 3)
+                                    addr, width * 4
                             );
                         }
-                        readRowRGB8(dstBuffer, hasAlpha);
+                        readRowRGB8(dstBuffer, true);
 
                         addr += dst.getRowBytes();
                     }
@@ -865,13 +859,11 @@ public class PNMReader extends Decoder {
                 if (allowCompact && maxVal <= 31) {
                     return ColorInfo.CT_BGRA_5551;
                 } else if (maxVal <= 255) {
-                    return allow3Channel ? ColorInfo.CT_RGB_888
-                            : ColorInfo.CT_RGBA_8888;
+                    return ColorInfo.CT_RGBA_8888;
                 } else if (allowCompact && maxVal <= 1023) {
                     return ColorInfo.CT_RGBA_1010102;
                 } else {
-                    return allow3Channel ? ColorInfo.CT_RGB_161616
-                            : ColorInfo.CT_RGBA_16161616;
+                    return ColorInfo.CT_RGBA_16161616;
                 }
         }
         return ColorInfo.CT_UNKNOWN;

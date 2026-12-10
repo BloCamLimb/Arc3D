@@ -220,7 +220,7 @@ public class VulkanCaps extends Caps {
         }
 
         // Format: VK_FORMAT_R8G8B8_UNORM
-        {
+        /*{
             FormatInfo info = getFormatInfo(ImageFormat.kRGB8);
             info.init(logger, physDev, physProps, VK_FORMAT_R8G8B8_UNORM, stack);
             if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
@@ -234,14 +234,14 @@ public class VulkanCaps extends Caps {
                     ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
                 }
             }
-        }
+        }*/
 
         // Format: VK_FORMAT_R8G8B8A8_UNORM
         {
             FormatInfo info = getFormatInfo(ImageFormat.kRGBA8);
             info.init(logger, physDev, physProps, VK_FORMAT_R8G8B8A8_UNORM, stack);
             if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[2];
+                info.mColorTypeInfos = new ColorTypeInfo[1];
                 // Format: VK_FORMAT_R8G8B8A8_UNORM, Surface: kRGBA_8888
                 {
                     ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
@@ -250,13 +250,13 @@ public class VulkanCaps extends Caps {
                     ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
                 }
                 // Format: VK_FORMAT_R8G8B8A8_UNORM, Surface: kRGBX_8888
-                {
+                /*{
                     ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
                     ctInfo.mColorType = ColorInfo.CT_RGBX_8888;
                     ctInfo.mTransferColorType = ColorInfo.CT_RGBX_8888;
                     ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
                     ctInfo.mReadSwizzle = Swizzle.RGB1;
-                }
+                }*/
             }
         }
 
@@ -322,7 +322,7 @@ public class VulkanCaps extends Caps {
         }
 
         // Format: VK_FORMAT_R16G16B16_UNORM
-        {
+        /*{
             FormatInfo info = getFormatInfo(ImageFormat.kRGB16);
             info.init(logger, physDev, physProps, VK_FORMAT_R16G16B16_UNORM, stack);
             if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
@@ -336,7 +336,7 @@ public class VulkanCaps extends Caps {
                     ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
                 }
             }
-        }
+        }*/
 
         // Format: VK_FORMAT_R16G16B16_UNORM
         {
@@ -412,7 +412,7 @@ public class VulkanCaps extends Caps {
         }
 
         // Format: VK_FORMAT_B8G8R8A8_UNORM
-        {
+        /*{
             FormatInfo info = getFormatInfo(Engine.ImageFormat.kBGRA8);
             info.init(logger, physDev, physProps, VK_FORMAT_B8G8R8A8_UNORM, stack);
             if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
@@ -425,7 +425,7 @@ public class VulkanCaps extends Caps {
                     ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
                 }
             }
-        }
+        }*/
 
         // Format: VK_FORMAT_R5G6B5_UNORM_PACK16
         {
@@ -475,7 +475,7 @@ public class VulkanCaps extends Caps {
         }
 
         // Format: VK_FORMAT_A2R10G10B10_UNORM_PACK32
-        {
+        /*{
             FormatInfo info = getFormatInfo(ImageFormat.kBGR10_A2);
             info.init(logger, physDev, physProps, VK_FORMAT_A2R10G10B10_UNORM_PACK32, stack);
             if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
@@ -488,7 +488,7 @@ public class VulkanCaps extends Caps {
                     ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
                 }
             }
-        }
+        }*/
 
         // Format: VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK
         {
@@ -513,25 +513,25 @@ public class VulkanCaps extends Caps {
         setColorTypeFormat(ColorInfo.CT_ALPHA_8, ImageFormat.kR8);
         setColorTypeFormat(ColorInfo.CT_RG_88, ImageFormat.kRG8);
         setColorTypeFormat(ColorInfo.CT_GRAY_ALPHA_88, ImageFormat.kRG8);
-        setColorTypeFormat(ColorInfo.CT_RGB_888, ImageFormat.kRGB8);
+        //setColorTypeFormat(ColorInfo.CT_RGB_888, ImageFormat.kRGB8);
         setColorTypeFormat(ColorInfo.CT_RGBA_8888, ImageFormat.kRGBA8);
-        setColorTypeFormat(ColorInfo.CT_RGBX_8888, ImageFormat.kRGBA8);
+        //setColorTypeFormat(ColorInfo.CT_RGBX_8888, ImageFormat.kRGBA8);
         setColorTypeFormat(ColorInfo.CT_R_16, ImageFormat.kR16);
         setColorTypeFormat(ColorInfo.CT_ALPHA_16, ImageFormat.kR16);
         setColorTypeFormat(ColorInfo.CT_GRAY_16, ImageFormat.kR16);
         setColorTypeFormat(ColorInfo.CT_RG_1616, ImageFormat.kRG16);
         setColorTypeFormat(ColorInfo.CT_GRAY_ALPHA_1616, ImageFormat.kRG16);
-        setColorTypeFormat(ColorInfo.CT_RGB_161616, ImageFormat.kRGB16);
+        //setColorTypeFormat(ColorInfo.CT_RGB_161616, ImageFormat.kRGB16);
         setColorTypeFormat(ColorInfo.CT_RGBA_16161616, ImageFormat.kRGBA16);
         setColorTypeFormat(ColorInfo.CT_R_F16, ImageFormat.kR16F);
         setColorTypeFormat(ColorInfo.CT_ALPHA_F16, ImageFormat.kR16F);
         setColorTypeFormat(ColorInfo.CT_RG_F16, ImageFormat.kRG16F);
         setColorTypeFormat(ColorInfo.CT_RGBA_F16, ImageFormat.kRGBA16F);
-        setColorTypeFormat(ColorInfo.CT_BGRA_8888, ImageFormat.kBGRA8);
+        //setColorTypeFormat(ColorInfo.CT_BGRA_8888, ImageFormat.kBGRA8);
         setColorTypeFormat(ColorInfo.CT_BGR_565, ImageFormat.kB5_G6_R5);
         setColorTypeFormat(ColorInfo.CT_BGRA_5551, ImageFormat.kBGR5_A1);
         setColorTypeFormat(ColorInfo.CT_RGBA_1010102, ImageFormat.kRGB10_A2);
-        setColorTypeFormat(ColorInfo.CT_BGRA_1010102, ImageFormat.kBGR10_A2);
+        //setColorTypeFormat(ColorInfo.CT_BGRA_1010102, ImageFormat.kBGR10_A2);
     }
 
     private void initGLSL(VkPhysicalDeviceFeatures2 deviceFeatures2,

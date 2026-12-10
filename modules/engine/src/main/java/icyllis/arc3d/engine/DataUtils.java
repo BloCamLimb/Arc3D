@@ -106,17 +106,10 @@ public final class DataUtils {
         assert mipLevelCount >= 1;
         assert mipOffsetsAndRowBytes.length >= (mipLevelCount + 1) * 2;
 
-        long minTransferBufferAlignment;
-        // 1) if there's alignment requirement for the whole pixel / compressed block, use that;
-        // 2) otherwise (should only for RGB8 and RGB16) it means GPU can read any data if it's optimal,
-        // but we still align to at least 2 as it's required by PixelUtils for RGB16 conversion
-        // The following is a very conservative strategy to ensure that both our CPU code and GPU support it.
-        minTransferBufferAlignment = MathUtil.isPow2(bytesPerBlock)
-                ? Math.max(bytesPerBlock, caps.optimalBufferCopyOffsetAlignment())
-                : MathUtil.lcm(bytesPerBlock, caps.optimalBufferCopyOffsetAlignment());
-        long minRowBytesAlignment = MathUtil.isPow2(bytesPerBlock)
-                ? Math.max(bytesPerBlock, caps.optimalBufferCopyRowBytesAlignment())
-                : MathUtil.lcm(bytesPerBlock, caps.optimalBufferCopyRowBytesAlignment());
+        assert MathUtil.isPow2(bytesPerBlock);
+
+        long minTransferBufferAlignment = Math.max(bytesPerBlock, caps.optimalBufferCopyOffsetAlignment());
+        long minRowBytesAlignment = Math.max(bytesPerBlock, caps.optimalBufferCopyRowBytesAlignment());
 
         long combinedBufferSize = 0;
 

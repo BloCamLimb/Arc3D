@@ -311,7 +311,7 @@ public final class GLCaps_GLES extends GLCaps {
             info.mExternalReadFormat = GL_BGRA_EXT;
             info.mRequiresImplementationReadQuery = !caps.GL_EXT_read_format_bgra;
 
-            info.mDefaultColorType = ColorInfo.CT_BGRA_8888;
+            info.mDefaultColorType = ColorInfo.CT_RGBA_8888;
             info.mFlags = FormatInfo.TEXTURABLE_FLAG | FormatInfo.TRANSFERS_FLAG;
             info.mFlags |= msaaRenderFlags;
             info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
@@ -321,7 +321,7 @@ public final class GLCaps_GLES extends GLCaps {
             // Format: BGRA8, Surface: kBGRA_8888
             {
                 ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_BGRA_8888;
+                ctInfo.mColorType = ColorInfo.CT_RGBA_8888;
                 ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
             }
         }

@@ -534,19 +534,14 @@ public class PixelUtils {
                 case ColorInfo.CT_BGR_565         -> PixelUtils::load_BGR_565_u;
                 case ColorInfo.CT_BGRA_5551       -> PixelUtils::load_BGRA_5551_u;
                 case ColorInfo.CT_RGBA_1010102    -> PixelUtils::load_RGBA_1010102_u;
-                case ColorInfo.CT_BGRA_1010102    -> PixelUtils::load_BGRA_1010102_u;
                 case ColorInfo.CT_R_8             -> PixelUtils::load_R_8_u;
                 case ColorInfo.CT_RG_88           -> PixelUtils::load_RG_88_u;
-                case ColorInfo.CT_RGB_888         -> PixelUtils::load_RGB_888_u;
-                case ColorInfo.CT_RGBX_8888       -> PixelUtils::load_RGBX_8888_u;
                 case ColorInfo.CT_RGBA_8888       -> PixelUtils::load_RGBA_8888_u;
-                case ColorInfo.CT_BGRA_8888       -> PixelUtils::load_BGRA_8888_u;
                 case ColorInfo.CT_GRAY_8          -> PixelUtils::load_GRAY_8_u;
                 case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::load_GRAY_ALPHA_88_u;
                 case ColorInfo.CT_ALPHA_8         -> PixelUtils::load_ALPHA_8_u;
                 case ColorInfo.CT_R_16,
                      ColorInfo.CT_RG_1616,
-                     ColorInfo.CT_RGB_161616,
                      ColorInfo.CT_RGBA_16161616,
                      ColorInfo.CT_GRAY_16,
                      ColorInfo.CT_GRAY_ALPHA_1616,
@@ -566,19 +561,14 @@ public class PixelUtils {
                 case ColorInfo.CT_BGR_565         -> PixelUtils::load_BGR_565_hb;
                 case ColorInfo.CT_BGRA_5551       -> PixelUtils::load_BGRA_5551_hb;
                 case ColorInfo.CT_RGBA_1010102    -> PixelUtils::load_RGBA_1010102_hb;
-                case ColorInfo.CT_BGRA_1010102    -> PixelUtils::load_BGRA_1010102_hb;
                 case ColorInfo.CT_R_8             -> PixelUtils::load_R_8_hb;
                 case ColorInfo.CT_RG_88           -> PixelUtils::load_RG_88_hb;
-                case ColorInfo.CT_RGB_888         -> PixelUtils::load_RGB_888_hb;
-                case ColorInfo.CT_RGBX_8888       -> PixelUtils::load_RGBX_8888_hb;
                 case ColorInfo.CT_RGBA_8888       -> PixelUtils::load_RGBA_8888_hb;
-                case ColorInfo.CT_BGRA_8888       -> PixelUtils::load_BGRA_8888_hb;
                 case ColorInfo.CT_GRAY_8          -> PixelUtils::load_GRAY_8_hb;
                 case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::load_GRAY_ALPHA_88_hb;
                 case ColorInfo.CT_ALPHA_8         -> PixelUtils::load_ALPHA_8_hb;
                 case ColorInfo.CT_R_16,
                      ColorInfo.CT_RG_1616,
-                     ColorInfo.CT_RGB_161616,
                      ColorInfo.CT_RGBA_16161616,
                      ColorInfo.CT_GRAY_16,
                      ColorInfo.CT_GRAY_ALPHA_1616,
@@ -830,19 +820,14 @@ public class PixelUtils {
                 case ColorInfo.CT_BGR_565       -> PixelUtils::store_BGR_565_u;
                 case ColorInfo.CT_BGRA_5551     -> PixelUtils::store_BGRA_5551_u;
                 case ColorInfo.CT_RGBA_1010102  -> PixelUtils::store_RGBA_1010102_u;
-                case ColorInfo.CT_BGRA_1010102  -> PixelUtils::store_BGRA_1010102_u;
                 case ColorInfo.CT_R_8           -> PixelUtils::store_R_8_u;
                 case ColorInfo.CT_RG_88         -> PixelUtils::store_RG_88_u;
-                case ColorInfo.CT_RGB_888       -> PixelUtils::store_RGB_888_u;
-                case ColorInfo.CT_RGBX_8888     -> PixelUtils::store_RGBX_8888_u;
                 case ColorInfo.CT_RGBA_8888     -> PixelUtils::store_RGBA_8888_u;
-                case ColorInfo.CT_BGRA_8888     -> PixelUtils::store_BGRA_8888_u;
                 case ColorInfo.CT_GRAY_8        -> PixelUtils::store_GRAY_8_u;
                 case ColorInfo.CT_GRAY_ALPHA_88 -> PixelUtils::store_GRAY_ALPHA_88_u;
                 case ColorInfo.CT_ALPHA_8       -> PixelUtils::store_ALPHA_8_u;
                 case ColorInfo.CT_R_16,
                      ColorInfo.CT_RG_1616,
-                     ColorInfo.CT_RGB_161616,
                      ColorInfo.CT_RGBA_16161616,
                      ColorInfo.CT_GRAY_16,
                      ColorInfo.CT_GRAY_ALPHA_1616,
@@ -861,19 +846,14 @@ public class PixelUtils {
                 case ColorInfo.CT_BGR_565       -> PixelUtils::store_BGR_565_hb;
                 case ColorInfo.CT_BGRA_5551     -> PixelUtils::store_BGRA_5551_hb;
                 case ColorInfo.CT_RGBA_1010102  -> PixelUtils::store_RGBA_1010102_hb;
-                case ColorInfo.CT_BGRA_1010102  -> PixelUtils::store_BGRA_1010102_hb;
                 case ColorInfo.CT_R_8           -> PixelUtils::store_R_8_hb;
                 case ColorInfo.CT_RG_88         -> PixelUtils::store_RG_88_hb;
-                case ColorInfo.CT_RGB_888       -> PixelUtils::store_RGB_888_hb;
-                case ColorInfo.CT_RGBX_8888     -> PixelUtils::store_RGBX_8888_hb;
                 case ColorInfo.CT_RGBA_8888     -> PixelUtils::store_RGBA_8888_hb;
-                case ColorInfo.CT_BGRA_8888     -> PixelUtils::store_BGRA_8888_hb;
                 case ColorInfo.CT_GRAY_8        -> PixelUtils::store_GRAY_8_hb;
                 case ColorInfo.CT_GRAY_ALPHA_88 -> PixelUtils::store_GRAY_ALPHA_88_hb;
                 case ColorInfo.CT_ALPHA_8       -> PixelUtils::store_ALPHA_8_hb;
                 case ColorInfo.CT_R_16,
                      ColorInfo.CT_RG_1616,
-                     ColorInfo.CT_RGB_161616,
                      ColorInfo.CT_RGBA_16161616,
                      ColorInfo.CT_GRAY_16,
                      ColorInfo.CT_GRAY_ALPHA_1616,
@@ -1393,19 +1373,14 @@ public class PixelUtils {
                 case ColorInfo.CT_BGR_565         -> PixelUtils::load_BGR_565_u;
                 case ColorInfo.CT_BGRA_5551       -> PixelUtils::load_BGRA_5551_u;
                 case ColorInfo.CT_RGBA_1010102    -> PixelUtils::load_RGBA_1010102_u;
-                case ColorInfo.CT_BGRA_1010102    -> PixelUtils::load_BGRA_1010102_u;
                 case ColorInfo.CT_R_8             -> PixelUtils::load_R_8_u;
                 case ColorInfo.CT_RG_88           -> PixelUtils::load_RG_88_u;
-                case ColorInfo.CT_RGB_888         -> PixelUtils::load_RGB_888_u;
-                case ColorInfo.CT_RGBX_8888       -> PixelUtils::load_RGBX_8888_u;
                 case ColorInfo.CT_RGBA_8888       -> PixelUtils::load_RGBA_8888_u;
-                case ColorInfo.CT_BGRA_8888       -> PixelUtils::load_BGRA_8888_u;
                 case ColorInfo.CT_GRAY_8          -> PixelUtils::load_GRAY_8_u;
                 case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::load_GRAY_ALPHA_88_u;
                 case ColorInfo.CT_ALPHA_8         -> PixelUtils::load_ALPHA_8_u;
                 case ColorInfo.CT_R_16            -> PixelUtils::load_R_16_u;
                 case ColorInfo.CT_RG_1616         -> PixelUtils::load_RG_1616_u;
-                case ColorInfo.CT_RGB_161616      -> PixelUtils::load_RGB_161616_u;
                 case ColorInfo.CT_RGBA_16161616   -> PixelUtils::load_RGBA_16161616_u;
                 case ColorInfo.CT_GRAY_16         -> PixelUtils::load_GRAY_16_u;
                 case ColorInfo.CT_GRAY_ALPHA_1616 -> PixelUtils::load_GRAY_ALPHA_1616_u;
@@ -1425,19 +1400,14 @@ public class PixelUtils {
                 case ColorInfo.CT_BGR_565         -> PixelUtils::load_BGR_565_hb;
                 case ColorInfo.CT_BGRA_5551       -> PixelUtils::load_BGRA_5551_hb;
                 case ColorInfo.CT_RGBA_1010102    -> PixelUtils::load_RGBA_1010102_hb;
-                case ColorInfo.CT_BGRA_1010102    -> PixelUtils::load_BGRA_1010102_hb;
                 case ColorInfo.CT_R_8             -> PixelUtils::load_R_8_hb;
                 case ColorInfo.CT_RG_88           -> PixelUtils::load_RG_88_hb;
-                case ColorInfo.CT_RGB_888         -> PixelUtils::load_RGB_888_hb;
-                case ColorInfo.CT_RGBX_8888       -> PixelUtils::load_RGBX_8888_hb;
                 case ColorInfo.CT_RGBA_8888       -> PixelUtils::load_RGBA_8888_hb;
-                case ColorInfo.CT_BGRA_8888       -> PixelUtils::load_BGRA_8888_hb;
                 case ColorInfo.CT_GRAY_8          -> PixelUtils::load_GRAY_8_hb;
                 case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::load_GRAY_ALPHA_88_hb;
                 case ColorInfo.CT_ALPHA_8         -> PixelUtils::load_ALPHA_8_hb;
                 case ColorInfo.CT_R_16            -> PixelUtils::load_R_16_hb;
                 case ColorInfo.CT_RG_1616         -> PixelUtils::load_RG_1616_hb;
-                case ColorInfo.CT_RGB_161616      -> PixelUtils::load_RGB_161616_hb;
                 case ColorInfo.CT_RGBA_16161616   -> PixelUtils::load_RGBA_16161616_hb;
                 case ColorInfo.CT_GRAY_16         -> PixelUtils::load_GRAY_16_hb;
                 case ColorInfo.CT_GRAY_ALPHA_1616 -> PixelUtils::load_GRAY_ALPHA_1616_hb;
@@ -1949,19 +1919,14 @@ public class PixelUtils {
                 case ColorInfo.CT_BGR_565         -> PixelUtils::store_BGR_565_u;
                 case ColorInfo.CT_BGRA_5551       -> PixelUtils::store_BGRA_5551_u;
                 case ColorInfo.CT_RGBA_1010102    -> PixelUtils::store_RGBA_1010102_u;
-                case ColorInfo.CT_BGRA_1010102    -> PixelUtils::store_BGRA_1010102_u;
                 case ColorInfo.CT_R_8             -> PixelUtils::store_R_8_u;
                 case ColorInfo.CT_RG_88           -> PixelUtils::store_RG_88_u;
-                case ColorInfo.CT_RGB_888         -> PixelUtils::store_RGB_888_u;
-                case ColorInfo.CT_RGBX_8888       -> PixelUtils::store_RGBX_8888_u;
                 case ColorInfo.CT_RGBA_8888       -> PixelUtils::store_RGBA_8888_u;
-                case ColorInfo.CT_BGRA_8888       -> PixelUtils::store_BGRA_8888_u;
                 case ColorInfo.CT_GRAY_8          -> PixelUtils::store_GRAY_8_u;
                 case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::store_GRAY_ALPHA_88_u;
                 case ColorInfo.CT_ALPHA_8         -> PixelUtils::store_ALPHA_8_u;
                 case ColorInfo.CT_R_16            -> PixelUtils::store_R_16_u;
                 case ColorInfo.CT_RG_1616         -> PixelUtils::store_RG_1616_u;
-                case ColorInfo.CT_RGB_161616      -> PixelUtils::store_RGB_161616_u;
                 case ColorInfo.CT_RGBA_16161616   -> PixelUtils::store_RGBA_16161616_u;
                 case ColorInfo.CT_GRAY_16         -> PixelUtils::store_GRAY_16_u;
                 case ColorInfo.CT_GRAY_ALPHA_1616 -> PixelUtils::store_GRAY_ALPHA_1616_u;
@@ -1981,19 +1946,14 @@ public class PixelUtils {
                 case ColorInfo.CT_BGR_565         -> PixelUtils::store_BGR_565_hb;
                 case ColorInfo.CT_BGRA_5551       -> PixelUtils::store_BGRA_5551_hb;
                 case ColorInfo.CT_RGBA_1010102    -> PixelUtils::store_RGBA_1010102_hb;
-                case ColorInfo.CT_BGRA_1010102    -> PixelUtils::store_BGRA_1010102_hb;
                 case ColorInfo.CT_R_8             -> PixelUtils::store_R_8_hb;
                 case ColorInfo.CT_RG_88           -> PixelUtils::store_RG_88_hb;
-                case ColorInfo.CT_RGB_888         -> PixelUtils::store_RGB_888_hb;
-                case ColorInfo.CT_RGBX_8888       -> PixelUtils::store_RGBX_8888_hb;
                 case ColorInfo.CT_RGBA_8888       -> PixelUtils::store_RGBA_8888_hb;
-                case ColorInfo.CT_BGRA_8888       -> PixelUtils::store_BGRA_8888_hb;
                 case ColorInfo.CT_GRAY_8          -> PixelUtils::store_GRAY_8_hb;
                 case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::store_GRAY_ALPHA_88_hb;
                 case ColorInfo.CT_ALPHA_8         -> PixelUtils::store_ALPHA_8_hb;
                 case ColorInfo.CT_R_16            -> PixelUtils::store_R_16_hb;
                 case ColorInfo.CT_RG_1616         -> PixelUtils::store_RG_1616_hb;
-                case ColorInfo.CT_RGB_161616      -> PixelUtils::store_RGB_161616_hb;
                 case ColorInfo.CT_RGBA_16161616   -> PixelUtils::store_RGBA_16161616_hb;
                 case ColorInfo.CT_GRAY_16         -> PixelUtils::store_GRAY_16_hb;
                 case ColorInfo.CT_GRAY_ALPHA_1616 -> PixelUtils::store_GRAY_ALPHA_1616_hb;

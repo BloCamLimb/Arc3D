@@ -443,11 +443,6 @@ public abstract class Caps {
         int colorType = (int) (read & 0xFFFFFFFFL);
         long transferOffsetAlignment = read >>> 32;
 
-        // There are known problems with 24 vs 32 bit BPP with this color type. Just fail for now if
-        // using a transfer buffer.
-        if (colorType == ColorInfo.CT_RGBX_8888) {
-            transferOffsetAlignment = 0;
-        }
         // It's very convenient to access 1 byte-per-channel 32-bit color types as uint32_t on the CPU.
         // Make those aligned reads out of the buffer even if the underlying API doesn't require it.
         int channelFlags = ColorInfo.colorTypeChannelFlags(colorType);
@@ -630,9 +625,10 @@ public abstract class Caps {
         }
         int compression = Engine.ImageFormat.compressionType(format);
         if (compression != ColorInfo.COMPRESSION_NONE) {
-            return colorType == (DataUtils.compressionTypeIsOpaque(compression) ?
+            /*return colorType == (DataUtils.compressionTypeIsOpaque(compression) ?
                     ColorInfo.CT_RGBX_8888 :
-                    ColorInfo.CT_RGBA_8888);
+                    ColorInfo.CT_RGBA_8888);*/
+            return false;
         }
         ColorTypeInfo ctInfo = getColorTypeInfo(colorType, format);
         return ctInfo != null;
@@ -761,7 +757,7 @@ public abstract class Caps {
     public final short getReadSwizzle(int colorType, @NonNull ImageDesc desc) {
         int compression = desc.getCompressionType();
         if (compression != ColorInfo.COMPRESSION_NONE) {
-            if (colorType == ColorInfo.CT_RGBX_8888 || colorType == ColorInfo.CT_RGBA_8888) {
+            if (colorType == ColorInfo.CT_RGBA_8888) {
                 return Swizzle.RGBA;
             }
             assert false;

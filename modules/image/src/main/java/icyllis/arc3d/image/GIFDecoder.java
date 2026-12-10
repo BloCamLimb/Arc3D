@@ -145,7 +145,7 @@ public class GIFDecoder extends Decoder {
         }
 
         return ImageInfo.make(mScreenWidth, mScreenHeight,
-                isTransparent ? ColorInfo.CT_RGBA_8888 : ColorInfo.CT_RGB_888,
+                ColorInfo.CT_RGBA_8888,
                 isTransparent ? ColorInfo.AT_UNPREMUL : ColorInfo.AT_OPAQUE, colorSpace);
     }
 

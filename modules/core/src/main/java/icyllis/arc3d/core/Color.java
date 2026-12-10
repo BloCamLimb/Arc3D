@@ -297,6 +297,16 @@ public final class Color {
             COLOR_CHANNEL_FLAGS_RGB = COLOR_CHANNEL_FLAGS_RG | COLOR_CHANNEL_FLAG_BLUE,
             COLOR_CHANNEL_FLAGS_RGBA = COLOR_CHANNEL_FLAGS_RGB | COLOR_CHANNEL_FLAG_ALPHA;
 
+    /**
+     * Describes the encoding of channel data in a ColorType.
+     */
+    public static final int
+            COLOR_ENCODING_UNORM = 0,
+            COLOR_ENCODING_UNORM_PACK16 = 1,
+            COLOR_ENCODING_UNORM_PACK32 = 2,
+            COLOR_ENCODING_SFLOAT = 3,
+            COLOR_ENCODING_UFLOAT_PACK32 = 4;
+
     private Color() {
     }
 

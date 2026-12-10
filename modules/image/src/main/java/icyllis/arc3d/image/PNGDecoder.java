@@ -217,30 +217,27 @@ public class PNGDecoder extends Decoder {
             }
             case COLOR_TYPE_RGB -> {
                 if (bitDepth == 8) {
+                    colorType = ColorInfo.CT_RGBA_8888;
                     if (tRNS) {
-                        colorType = ColorInfo.CT_RGBA_8888;
                         alphaType = ColorInfo.AT_UNPREMUL;
                     } else {
-                        colorType = ColorInfo.CT_RGB_888;
                         alphaType = ColorInfo.AT_OPAQUE;
                     }
                 } else {
                     assert bitDepth == 16;
+                    colorType = ColorInfo.CT_RGBA_16161616;
                     if (tRNS) {
-                        colorType = ColorInfo.CT_RGBA_16161616;
                         alphaType = ColorInfo.AT_UNPREMUL;
                     } else {
-                        colorType = ColorInfo.CT_RGB_161616;
                         alphaType = ColorInfo.AT_OPAQUE;
                     }
                 }
             }
             case COLOR_TYPE_PALETTE -> {
+                colorType = ColorInfo.CT_RGBA_8888;
                 if (tRNS) {
-                    colorType = ColorInfo.CT_RGBA_8888;
                     alphaType = ColorInfo.AT_UNPREMUL;
                 } else {
-                    colorType = ColorInfo.CT_RGB_888;
                     alphaType = ColorInfo.AT_OPAQUE;
                 }
             }
@@ -825,16 +822,7 @@ public class PNGDecoder extends Decoder {
                         yield false;
                     }
                 }
-                case COLOR_TYPE_RGB -> {
-                    if (bitDepth == 8) {
-                        yield dstCT == ColorInfo.CT_RGB_888;
-                    } else if (bitDepth == 16) {
-                        yield dstCT == ColorInfo.CT_RGB_161616;
-                    } else {
-                        yield false;
-                    }
-                }
-                case COLOR_TYPE_PALETTE -> false;
+                case COLOR_TYPE_RGB, COLOR_TYPE_PALETTE -> false;
                 case COLOR_TYPE_GRAY_ALPHA -> {
                     if (bitDepth == 8) {
                         yield dstCT == ColorInfo.CT_GRAY_ALPHA_88;
@@ -1113,7 +1101,6 @@ public class PNGDecoder extends Decoder {
         switch (dstCT) {
             case ColorInfo.CT_GRAY_8:
             case ColorInfo.CT_GRAY_ALPHA_88:
-            case ColorInfo.CT_RGB_888:
             case ColorInfo.CT_RGBA_8888: {
                 Object dstBase = dst.getBase();
                 if (dstBase == null) {
@@ -1127,7 +1114,6 @@ public class PNGDecoder extends Decoder {
             }
             case ColorInfo.CT_GRAY_16:
             case ColorInfo.CT_GRAY_ALPHA_1616:
-            case ColorInfo.CT_RGB_161616:
             case ColorInfo.CT_RGBA_16161616: {
                 Object dstBase = dst.getBase();
                 if (dstBase == null) {
@@ -1265,11 +1251,6 @@ public class PNGDecoder extends Decoder {
                     bdst.put(j*2+0, (byte) r);
                     bdst.put(j*2+1, (byte) a);
                 }
-                case ColorInfo.CT_RGB_888 -> {
-                    bdst.put(j*3+0, (byte) r);
-                    bdst.put(j*3+1, (byte) g);
-                    bdst.put(j*3+2, (byte) b);
-                }
                 case ColorInfo.CT_RGBA_8888 -> {
                     bdst.put(j*4+0, (byte) r);
                     bdst.put(j*4+1, (byte) g);
@@ -1282,11 +1263,6 @@ public class PNGDecoder extends Decoder {
                 case ColorInfo.CT_GRAY_ALPHA_1616 -> {
                     sdst.put(j*2+0, (short) r);
                     sdst.put(j*2+1, (short) a);
-                }
-                case ColorInfo.CT_RGB_161616 -> {
-                    sdst.put(j*3+0, (short) r);
-                    sdst.put(j*3+1, (short) g);
-                    sdst.put(j*3+2, (short) b);
                 }
                 case ColorInfo.CT_RGBA_16161616 -> {
                     sdst.put(j*4+0, (short) r);

@@ -209,7 +209,7 @@ public abstract class GLCaps extends Caps {
             // Not guaranteed by ES
             info.mRequiresImplementationReadQuery = isGLES;
 
-            info.mDefaultColorType = ColorInfo.CT_RGB_888;
+            info.mDefaultColorType = ColorInfo.CT_UNKNOWN;
             info.mFlags = FormatInfo.TEXTURABLE_FLAG | FormatInfo.TRANSFERS_FLAG;
             // OpenGL ES requires RGB8 to be a color-renderable format,
             // but OpenGL does not require it to be a renderbuffer-compatible format
@@ -224,14 +224,14 @@ public abstract class GLCaps extends Caps {
             }
             info.mInternalFormatForTexture = GL_RGB8;
 
-            info.mColorTypeInfos = new ColorTypeInfo[1];
+            /*info.mColorTypeInfos = new ColorTypeInfo[1];
             // Format: RGB8, Surface: kRGB_888
             {
                 ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
                 ctInfo.mColorType = ColorInfo.CT_RGB_888;
                 // disallow rendering to this format
                 ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-            }
+            }*/
         }
 
         // Format: RGBA8
@@ -254,7 +254,7 @@ public abstract class GLCaps extends Caps {
             }
             info.mInternalFormatForTexture = GL_RGBA8;
 
-            info.mColorTypeInfos = new ColorTypeInfo[2];
+            info.mColorTypeInfos = new ColorTypeInfo[1];
             // Format: RGBA8, Surface: kRGBA_8888
             {
                 ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
@@ -262,14 +262,14 @@ public abstract class GLCaps extends Caps {
                 ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
             }
 
-            // Format: RGBA8, Surface: kRGBX_8888
+            /*// Format: RGBA8, Surface: kRGBX_8888
             {
                 ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
                 ctInfo.mColorType = ColorInfo.CT_RGBX_8888;
                 // disallow rendering to this format
                 ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
                 ctInfo.mReadSwizzle = Swizzle.RGB1;
-            }
+            }*/
         }
 
         // Format: R16
@@ -380,7 +380,7 @@ public abstract class GLCaps extends Caps {
             // Not guaranteed by ES
             info.mRequiresImplementationReadQuery = isGLES;
 
-            info.mDefaultColorType = ColorInfo.CT_RGB_161616;
+            info.mDefaultColorType = ColorInfo.CT_UNKNOWN;
             if (EXT_texture_norm16) {
                 info.mFlags = FormatInfo.TEXTURABLE_FLAG | FormatInfo.TRANSFERS_FLAG;
                 // Neither OpenGL nor OpenGL ES guarantees compatibility with the renderbuffer,
@@ -392,7 +392,7 @@ public abstract class GLCaps extends Caps {
             }
             info.mInternalFormatForTexture = GL_RGB16;
 
-            if ((info.mFlags & FormatInfo.TEXTURABLE_FLAG) != 0) {
+            /*if ((info.mFlags & FormatInfo.TEXTURABLE_FLAG) != 0) {
                 info.mColorTypeInfos = new ColorTypeInfo[1];
                 // Format: RGB16, Surface: kRGB_161616
                 {
@@ -401,7 +401,7 @@ public abstract class GLCaps extends Caps {
                     // disallow rendering to this format
                     ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
                 }
-            }
+            }*/
         }
 
         // Format: RGBA16
@@ -647,25 +647,20 @@ public abstract class GLCaps extends Caps {
         setColorTypeFormat(ColorInfo.CT_ALPHA_8, ImageFormat.kR8);
         setColorTypeFormat(ColorInfo.CT_RG_88, ImageFormat.kRG8);
         setColorTypeFormat(ColorInfo.CT_GRAY_ALPHA_88, ImageFormat.kRG8);
-        setColorTypeFormat(ColorInfo.CT_RGB_888, ImageFormat.kRGB8);
         setColorTypeFormat(ColorInfo.CT_RGBA_8888, ImageFormat.kRGBA8);
-        setColorTypeFormat(ColorInfo.CT_RGBX_8888, ImageFormat.kRGBA8);
         setColorTypeFormat(ColorInfo.CT_R_16, ImageFormat.kR16);
         setColorTypeFormat(ColorInfo.CT_ALPHA_16, ImageFormat.kR16);
         setColorTypeFormat(ColorInfo.CT_GRAY_16, ImageFormat.kR16);
         setColorTypeFormat(ColorInfo.CT_RG_1616, ImageFormat.kRG16);
         setColorTypeFormat(ColorInfo.CT_GRAY_ALPHA_1616, ImageFormat.kRG16);
-        setColorTypeFormat(ColorInfo.CT_RGB_161616, ImageFormat.kRGB16);
         setColorTypeFormat(ColorInfo.CT_RGBA_16161616, ImageFormat.kRGBA16);
         setColorTypeFormat(ColorInfo.CT_R_F16, ImageFormat.kR16F);
         setColorTypeFormat(ColorInfo.CT_ALPHA_F16, ImageFormat.kR16F);
         setColorTypeFormat(ColorInfo.CT_RG_F16, ImageFormat.kRG16F);
         setColorTypeFormat(ColorInfo.CT_RGBA_F16, ImageFormat.kRGBA16F);
-        setColorTypeFormat(ColorInfo.CT_BGRA_8888, ImageFormat.kBGRA8);
         setColorTypeFormat(ColorInfo.CT_BGR_565, ImageFormat.kB5_G6_R5);
         setColorTypeFormat(ColorInfo.CT_BGRA_5551, ImageFormat.kBGR5_A1);
         setColorTypeFormat(ColorInfo.CT_RGBA_1010102, ImageFormat.kRGB10_A2);
-        setColorTypeFormat(ColorInfo.CT_BGRA_1010102, ImageFormat.kBGR10_A2);
 
         //TODO F32 RGBE
     }
@@ -1163,9 +1158,10 @@ public abstract class GLCaps extends Caps {
     protected long onSupportedReadColorType(int srcColorType, BackendFormat srcFormat, int dstColorType) {
         int compression = srcFormat.getCompressionType();
         if (compression != ColorInfo.COMPRESSION_NONE) {
-            return (DataUtils.compressionTypeIsOpaque(compression) ?
+            return ColorInfo.CT_RGBA_8888;
+            /*return (DataUtils.compressionTypeIsOpaque(compression) ?
                     ColorInfo.CT_RGBX_8888 :
-                    ColorInfo.CT_RGBA_8888); // alignment = 0
+                    ColorInfo.CT_RGBA_8888); // alignment = 0*/
         }
 
         // We first try to find a supported read pixels ColorType that matches the requested
