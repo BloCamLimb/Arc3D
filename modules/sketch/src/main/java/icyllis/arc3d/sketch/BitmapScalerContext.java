@@ -26,6 +26,8 @@ import icyllis.arc3d.core.PixelUtils;
 import icyllis.arc3d.core.Pixmap;
 import icyllis.arc3d.core.Rect2i;
 import org.jspecify.annotations.NonNull;
+import org.lwjgl.system.MemoryUtil;
+import org.lwjgl.system.jni.JNINativeInterface;
 
 import java.util.Arrays;
 
@@ -94,12 +96,20 @@ public class BitmapScalerContext extends ScalerContext {
                     glyph.getMaskFormat() == Glyph.kA8_Format
                             ? null
                             : ColorSpaces.SRGB);
-            Pixmap pixels = new Pixmap(
-                    info,
-                    image, imageOffset,
-                    glyph.getRowBytes()
-            );
-            ((BitmapTypeface) getTypeface()).getImage(glyph.getGlyphID(), pixels);
+            // this method is generally slower than malloc
+            long buf = JNINativeInterface.nGetByteArrayElements(image, MemoryUtil.NULL);
+            if (buf != MemoryUtil.NULL) {
+                try {
+                    Pixmap pixels = new Pixmap(
+                            info,
+                            buf + imageOffset,
+                            glyph.getRowBytes()
+                    );
+                    ((BitmapTypeface) getTypeface()).getImage(glyph.getGlyphID(), pixels);
+                } finally {
+                    JNINativeInterface.nReleaseByteArrayElements(image, buf, 0);
+                }
+            }
         } else {
             // Request image from the base scaler
             Strike strike = mBaseDesc.findOrCreateStrike();

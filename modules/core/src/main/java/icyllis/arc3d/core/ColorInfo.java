@@ -21,7 +21,6 @@ package icyllis.arc3d.core;
 
 import org.intellij.lang.annotations.MagicConstant;
 import org.jetbrains.annotations.ApiStatus;
-import org.jspecify.annotations.Nullable;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -46,8 +45,8 @@ import java.nio.ByteOrder;
  * {@link #CT_BGR_565} means that each pixel is packed as {@code (b << 0) | (g << 5) | (r << 11)},
  * an uint16 value. This is in the reverse order of Vulkan's naming convention.
  * <p>
- * Note that bytes-per-pixel of a color can only be 1, 2, 4, 8, or 16. Arc3D requires pixel memory
- * to be aligned to bytes-per-pixel.
+ * Note that bytes-per-pixel of a color can be 1, 2, 4, 8, or 16. Arc3D requires pixel memory
+ * to be aligned to bytes-per-pixel, except for RGBA_F32. See {@link #validAlignment(int, long)}.
  * <h2>
  * Alpha types.
  * </h2>
@@ -145,6 +144,16 @@ public final class ColorInfo {
             AT_OPAQUE   = 1, // pixel is opaque
             AT_PREMUL   = 2, // pixel components are premultiplied by alpha
             AT_UNPREMUL = 3; // pixel components are unassociated with alpha
+
+    public static String alphaTypeToString(@AlphaType int at) {
+        return switch (at) {
+            case AT_UNKNOWN     -> "UNKNOWN";
+            case AT_OPAQUE      -> "OPAQUE";
+            case AT_PREMUL      -> "PREMUL";
+            case AT_UNPREMUL    -> "UNPREMUL";
+            default -> throw new AssertionError(at);
+        };
+    }
 
     static {
         // the following color types assume little-endian machines,
@@ -351,12 +360,12 @@ public final class ColorInfo {
     // This must be interpreted as a LE 32-bit word.
     //  Bits: [B:31..22 G:21..11 R:10..0]
     public static final int
-            CT_RGB_111110       = 28; // TODO not supported on CPU yet
+            CT_RGB_111110       = 28;
     // Three channel RGB data (9 bits per color mantissa, 5 bits for shared exponent).
     // This must be interpreted as a LE 32-bit word.
     //  Bits: [E:31..27 B:26..18 G:17..9 R:8..0]
     public static final int
-            CT_RGBE_9995        = 29; // TODO not supported on CPU yet
+            CT_RGBE_9995        = 29;
 
     /**
      * Aliases.
@@ -533,89 +542,40 @@ public final class ColorInfo {
     }
 
     /**
-     * Check the array type is valid for ct, and address is aligned for ct, for pixel operations.
+     * Check the address is aligned for ct, for pixel operations.
      */
-    public static boolean validMemoryAddress(@ColorType int ct, @Nullable Object base, long address) {
-        if (base != null) {
-            // heap array is limited
-            if (address < 0 || address > Integer.MAX_VALUE) {
-                return false;
-            }
-        }
+    public static boolean validAlignment(@ColorType int ct, long address) {
         return switch (ct) {
-            case CT_UNKNOWN -> true;
-            case CT_R_8,
+            case CT_UNKNOWN,
+                 CT_R_8,
                  CT_ALPHA_8,
-                 CT_GRAY_8 -> {
-                if (base != null &&
-                        !(base instanceof byte[])) {
-                    yield false;
-                }
-                yield true;
-            }
-            case CT_RG_88,
-                 CT_GRAY_ALPHA_88 -> {
-                if (base != null &&
-                        !(base instanceof byte[])) {
-                    yield false;
-                }
-                yield MathUtil.isAlign2(address);
-            }
-            case CT_RGBA_8888 -> {
-                if (base != null &&
-                        !(base instanceof byte[])) {
-                    yield false;
-                }
-                yield MathUtil.isAlign4(address);
-            }
+                 CT_GRAY_8 -> true;
             case CT_BGR_565,
                  CT_BGRA_5551,
+                 CT_RG_88,
+                 CT_GRAY_ALPHA_88,
                  CT_R_16,
                  CT_R_F16,
                  CT_ALPHA_16,
                  CT_ALPHA_F16,
-                 CT_GRAY_16 -> {
-                if (base != null &&
-                        !(base instanceof short[])) {
-                    yield false;
-                }
-                yield MathUtil.isAlign2(address);
-            }
-            case CT_RG_1616,
-                 CT_RG_F16,
-                 CT_GRAY_ALPHA_1616 -> {
-                if (base != null &&
-                        !(base instanceof short[])) {
-                    yield false;
-                }
-                yield MathUtil.isAlign4(address);
-            }
-            case CT_RGBA_16161616,
-                 CT_RGBA_F16 -> {
-                if (base != null &&
-                        !(base instanceof short[])) {
-                    yield false;
-                }
-                yield MathUtil.isAlign8(address);
-            }
-            case CT_RGBA_1010102,
+                 CT_GRAY_16,
+                 CT_GRAY_F16 -> MathUtil.isAlign2(address);
+            case CT_RGBA_8888,
+                 CT_RGBA_1010102,
                  CT_RGB_111110,
-                 CT_RGBE_9995 -> {
-                if (base != null &&
-                        !(base instanceof int[])) {
-                    yield false;
-                }
-                yield MathUtil.isAlign4(address);
-            }
-            case CT_R_F32,
+                 CT_RGBE_9995,
+                 CT_RG_1616,
+                 CT_RG_F16,
+                 CT_GRAY_ALPHA_1616,
+                 CT_GRAY_ALPHA_F16,
+                 CT_R_F32,
+                 CT_ALPHA_F32,
+                 CT_GRAY_F32 -> MathUtil.isAlign4(address);
+            case CT_RGBA_16161616,
+                 CT_RGBA_F16,
                  CT_RG_F32,
-                 CT_RGBA_F32 -> {
-                if (base != null &&
-                        !(base instanceof float[])) {
-                    yield false;
-                }
-                yield MathUtil.isAlign4(address);
-            }
+                 CT_GRAY_ALPHA_F32,
+                 CT_RGBA_F32 -> MathUtil.isAlign8(address);
             default -> throw new AssertionError(ct);
         };
     }

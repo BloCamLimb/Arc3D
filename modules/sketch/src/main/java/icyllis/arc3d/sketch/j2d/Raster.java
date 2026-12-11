@@ -93,8 +93,8 @@ public class Raster implements AutoCloseable {
     public Raster(@Nullable BufferedImage bufImg, @NonNull ImageInfo info,
                   @Nullable Object data, int rowBytes) {
         mBufImg = bufImg;
-        mPixmap = new Pixmap(info, data, 0, rowBytes);
-        mPixels = new Pixels(info.width(), info.height(), data, 0, rowBytes, /*freeFn*/ null);
+        //mPixmap = new Pixmap(info, data, 0, rowBytes);
+        //mPixels = new Pixels(info.width(), info.height(), data, 0, rowBytes, /*freeFn*/ null);
     }
 
     @NonNull

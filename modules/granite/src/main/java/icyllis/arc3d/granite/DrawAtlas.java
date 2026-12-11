@@ -901,7 +901,7 @@ public class DrawAtlas implements AutoCloseable {
                     }
 
                     var levels = new ImageUploadTask.MipLevel[]{
-                            new ImageUploadTask.MipLevel(null, dataPtr, mBytesPerPixel * mPlotWidth)
+                            new ImageUploadTask.MipLevel(dataPtr, mBytesPerPixel * mPlotWidth)
                     };
 
                     // This is step one in fixing the below bug. Part of the solution is not updating the

@@ -344,7 +344,7 @@ public final class ImageInfo {
         return '{' +
                 "dimensions=" + width + "x" + height +
                 ", colorType=" + ColorInfo.colorTypeToString(colorType) +
-                ", alphaType=" + alphaType +
+                ", alphaType=" + ColorInfo.alphaTypeToString(alphaType) +
                 ", colorSpace=" + colorSpace +
                 '}';
     }

@@ -45,7 +45,7 @@ public class TestDither {
 
         for (int i = 0; i < ColorInfo.CT_COUNT; i++) {
             int bpp = ColorInfo.bytesPerPixel(i);
-            if (!ColorInfo.validMemoryAddress(i, null, bpp * 7)) {
+            if (!ColorInfo.validAlignment(i, bpp * 7)) {
                 throw new AssertionError(i);
             }
         }
@@ -53,7 +53,7 @@ public class TestDither {
         long addr = MemoryUtil.nmemAlloc(16);
         float[] col = new float[4];
         for (int i = 0; i < 100000; i++) {
-            PixelUtils.load_RGBA_F32_u(null, addr, col);
+            PixelUtils.load_RGBA_F32(addr, col);
         }
         MemoryUtil.nmemFree(addr);
     }

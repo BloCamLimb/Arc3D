@@ -33,24 +33,18 @@ import java.nio.IntBuffer;
 import java.nio.ShortBuffer;
 
 /**
- * Utilities to access and convert pixels, heap and native.
+ * Utilities to access and convert pixels, native memory only.
  */
 public class PixelUtils {
-
-    // we assume little-endian and do conversion if we're on big-endian machines
-    public static final boolean NATIVE_BIG_ENDIAN =
-            (false);
 
     static {
         // our engine assumes little host endianness everywhere,
         // in addition, lwjgl does not support big endian machines at all
-        if ((ByteOrder.nativeOrder() == ByteOrder.BIG_ENDIAN)) {
-            throw new UnsupportedOperationException("Not built for BIG_ENDIAN");
+        if ((ByteOrder.nativeOrder() != ByteOrder.LITTLE_ENDIAN)) {
+            throw new RuntimeException("Pixel engine requires little-endian");
         }
     }
 
-    public static final VarHandle BYTE_ARRAY_AS_SHORT =
-            MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.nativeOrder());
     public static final VarHandle BYTE_ARRAY_AS_INT =
             MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.nativeOrder());
 
@@ -314,212 +308,102 @@ public class PixelUtils {
     @FunctionalInterface
     public interface PixelLoad {
         @ColorInt
-        int load(Object base, long addr);
+        int load(long addr);
     }
 
     //@formatter:off
-    public static int load_BGR_565_u(Object base, long addr) {
+    public static int load_BGR_565(long addr) {
         int val = MemoryUtil.memGetShort(addr);
         int b = (((val       ) & 31) * 527 + 23) >> 6;
         int g = (((val >>>  5) & 63) * 259 + 33) >> 6;
         int r = (((val >>> 11) & 31) * 527 + 23) >> 6;
         return b | g << 8 | r << 16 | 0xff000000;
     }
-    public static int load_BGRA_5551_u(Object base, long addr) {
+
+    public static int load_BGRA_5551(long addr) {
         int val = MemoryUtil.memGetShort(addr);
         int b = (((val       ) & 31) * 527 + 23) >> 6;
         int g = (((val >>>  5) & 31) * 527 + 23) >> 6;
         int r = (((val >>> 10) & 31) * 527 + 23) >> 6;
-        int a = (val & (1 << 15)) != 0 ? 255 : 0;
-        return b | g << 8 | r << 16 | a << 24;
+        return b | g << 8 | r << 16 | ((val << 9) & 0xff000000);
     }
-    public static int load_RGBA_1010102_u(Object base, long addr) {
+
+    public static int load_RGBA_1010102(long addr) {
         int val = MemoryUtil.memGetInt(addr);
-        int r = (((val       ) & 0x3ff) * 255 + 511) / 1023;
-        int g = (((val >>> 10) & 0x3ff) * 255 + 511) / 1023;
-        int b = (((val >>> 20) & 0x3ff) * 255 + 511) / 1023;
-        int a = (val >>> 30) * 85;
-        return b | g << 8 | r << 16 | a << 24;
+        // (x*255+511)/1023 == (x*1021+2047)>>12
+        int r = ((val          & 0x3ff) * 1021 + 2047) >> 12;
+        int g = (((val >>> 10) & 0x3ff) * 1021 + 2047) >> 12;
+        int b = (((val >>> 20) & 0x3ff) * 1021 + 2047) >> 12;
+        return b | g << 8 | r << 16 | (val >>> 30) * 0x55000000;
     }
-    public static int load_BGRA_1010102_u(Object base, long addr) {
-        int val = MemoryUtil.memGetInt(addr);
-        int r = (((val >>> 20) & 0x3ff) * 255 + 511) / 1023;
-        int g = (((val >>> 10) & 0x3ff) * 255 + 511) / 1023;
-        int b = (((val       ) & 0x3ff) * 255 + 511) / 1023;
-        int a = (val >>> 30) * 85;
-        return b | g << 8 | r << 16 | a << 24;
-    }
-    public static int load_R_8_u(Object base, long addr) {
+
+    public static int load_R_8(long addr) {
         int val = MemoryUtil.memGetByte(addr);
         return val << 16 | 0xff000000;
     }
-    public static int load_RG_88_u(Object base, long addr) {
+
+    public static int load_RG_88(long addr) {
         int val = MemoryUtil.memGetShort(addr);
-        if (NATIVE_BIG_ENDIAN) {
-            return val << 8 | 0xff000000;
-        } else {
-            return (val & 0xff00) | (val & 0xff) << 16 | 0xff000000;
-        }
+        return (val & 0xff00) | (val & 0xff) << 16 | 0xff000000;
     }
-    @SuppressWarnings("PointlessArithmeticExpression")
-    public static int load_RGB_888_u(Object base, long addr) {
-        int r = MemoryUtil.memGetByte(addr+0) & 0xff;
-        int g = MemoryUtil.memGetByte(addr+1) & 0xff;
-        int b = MemoryUtil.memGetByte(addr+2) & 0xff;
-        return b | g << 8 | r << 16 | 0xff000000;
-    }
-    public static int load_RGBX_8888_u(Object base, long addr) {
+
+    public static int load_RGBA_8888(long addr) {
         int val = MemoryUtil.memGetInt(addr);
-        if (NATIVE_BIG_ENDIAN) {
-            return val >>> 8 | 0xff000000;
-        } else {
-            return (val & 0xff00) | (val & 0xff) << 16 | ((val >>> 16) & 0xff) | 0xff000000;
-        }
+        return Integer.rotateRight(Integer.reverseBytes(val), 8);
     }
-    public static int load_RGBA_8888_u(Object base, long addr) {
-        int val = MemoryUtil.memGetInt(addr);
-        if (NATIVE_BIG_ENDIAN) {
-            return val >>> 8 | val << 24;
-        } else {
-            return (val & 0xff00ff00) | (val & 0xff) << 16 | ((val >>> 16) & 0xff);
-        }
-    }
-    public static int load_BGRA_8888_u(Object base, long addr) {
-        int val = MemoryUtil.memGetInt(addr);
-        if (NATIVE_BIG_ENDIAN) {
-            return Integer.reverseBytes(val);
-        } else {
-            return val;
-        }
-    }
-    public static int load_GRAY_8_u(Object base, long addr) {
+
+    public static int load_GRAY_8(long addr) {
         int val = MemoryUtil.memGetByte(addr) & 0xff;
-        return val | val << 8 | val << 16 | 0xff000000;
+        return val * 0x010101 | 0xff000000;
     }
-    public static int load_GRAY_ALPHA_88_u(Object base, long addr) {
+
+    public static int load_GRAY_ALPHA_88(long addr) {
         int val = MemoryUtil.memGetShort(addr);
-        if (NATIVE_BIG_ENDIAN) {
-            int lum = val & 0xff00;
-            return lum << 8 | lum | lum >>> 8 | (val & 0xff) << 24;
-        } else {
-            int lum = val & 0xff;
-            return (val << 16) | (lum << 8) | lum;
-        }
-    }
-    public static int load_ALPHA_8_u(Object base, long addr) {
-        int val = MemoryUtil.memGetByte(addr);
-        return val << 24;
+        return (val << 16) | (val & 0xff) * 0x0101;
     }
 
-    //----heap----
+    public static int load_ALPHA_8(long addr) {
+        return MemoryUtil.memGetByte(addr) << 24;
+    }
 
-    public static int load_BGR_565_hb(Object base, long addr) {
-        int val = ((short[]) base)[(int) (addr>>1)];
-        int b = (((val       ) & 31) * 527 + 23) >> 6;
-        int g = (((val >>>  5) & 63) * 259 + 33) >> 6;
-        int r = (((val >>> 11) & 31) * 527 + 23) >> 6;
-        return b | g << 8 | r << 16 | 0xff000000;
+    public static int load_R_16(long addr) {
+        int val = MemoryUtil.memGetShort(addr) & 0xffff;
+        return (val * 255 + 32895) & 0xff0000 | 0xff000000;
     }
-    public static int load_BGRA_5551_hb(Object base, long addr) {
-        int val = ((short[]) base)[(int) (addr>>1)];
-        int b = (((val       ) & 31) * 527 + 23) >> 6;
-        int g = (((val >>>  5) & 31) * 527 + 23) >> 6;
-        int r = (((val >>> 10) & 31) * 527 + 23) >> 6;
-        int a = (val & (1 << 15)) != 0 ? 255 : 0;
-        return b | g << 8 | r << 16 | a << 24;
+
+    public static int load_RG_1616(long addr) {
+        int val = MemoryUtil.memGetInt(addr);
+        int r = (val & 0xffff) * 255 + 32895;
+        int g = (val >>> 16)   * 255 + 32895;
+        return (r & 0xff0000) | ((g >>> 8) & 0xff00) | 0xff000000;
     }
-    public static int load_RGBA_1010102_hb(Object base, long addr) {
-        int val = ((int[]) base)[(int) (addr>>2)];
-        int r = (((val       ) & 0x3ff) * 255 + 511) / 1023;
-        int g = (((val >>> 10) & 0x3ff) * 255 + 511) / 1023;
-        int b = (((val >>> 20) & 0x3ff) * 255 + 511) / 1023;
-        int a = (val>>> 30) * 85;
-        return b | g << 8 | r << 16 | a << 24;
+
+    public static int load_RGBA_16161616(long addr) {
+        long val = MemoryUtil.memGetLong(addr);
+        int lo = (int) val, hi = (int) (val >>> 32);
+        int r = (lo & 0xffff) * 255 + 32895;
+        int g = (lo >>> 16)   * 255 + 32895;
+        int b = (hi & 0xffff) * 255 + 32895;
+        int a = (hi >>> 16)   * 255 + 32895;
+        return ((a << 8) & 0xff000000) | (r & 0xff0000) | ((g >>> 8) & 0xff00) | (b >>> 16);
     }
-    public static int load_BGRA_1010102_hb(Object base, long addr) {
-        int val = ((int[]) base)[(int) (addr>>2)];
-        int r = (((val >>> 20) & 0x3ff) * 255 + 511) / 1023;
-        int g = (((val >>> 10) & 0x3ff) * 255 + 511) / 1023;
-        int b = (((val       ) & 0x3ff) * 255 + 511) / 1023;
-        int a = (val>>> 30) * 85;
-        return b | g << 8 | r << 16 | a << 24;
+
+    public static int load_GRAY_16(long addr) {
+        int val = MemoryUtil.memGetShort(addr) & 0xffff;
+        int lum = (val * 255 + 32895) >>> 16;
+        return lum * 0x010101 | 0xff000000;
     }
-    public static int load_R_8_hb(Object base, long addr) {
-        int val = ((byte[]) base)[(int) addr];
-        return val << 16 | 0xff000000;
+
+    public static int load_GRAY_ALPHA_1616(long addr) {
+        int val = MemoryUtil.memGetInt(addr);
+        int lum = ((val & 0xffff) * 255 + 32895) >>> 16;
+        int a   = (val >>> 16) * 255 + 32895;
+        return ((a << 8) & 0xff000000) | lum * 0x010101;
     }
-    public static int load_RG_88_hb(Object base, long addr) {
-        int val = (short) BYTE_ARRAY_AS_SHORT.get((byte[]) base, (int) addr);
-        if (NATIVE_BIG_ENDIAN) {
-            return val << 8 | 0xff000000;
-        } else {
-            return (val & 0xff00) | (val & 0xff) << 16 | 0xff000000;
-        }
-    }
-    public static int load_RGB_888_hb(Object base, long addr) {
-        byte[] hb = (byte[]) base;
-        int index = (int) (addr);
-        int r = hb[index] & 0xff;
-        int g = hb[index+1] & 0xff;
-        int b = hb[index+2] & 0xff;
-        return b | g << 8 | r << 16 | 0xff000000;
-    }
-    public static int load_RGBX_8888_hb(Object base, long addr) {
-        int val;
-        if (base instanceof byte[]) {
-            val = (int) BYTE_ARRAY_AS_INT.get((byte[]) base, (int) addr);
-        } else {
-            val = ((int[]) base)[(int) (addr>>2)];
-        }
-        if (NATIVE_BIG_ENDIAN) {
-            return val >>> 8 | 0xff000000;
-        } else {
-            return (val & 0xff00) | (val & 0xff) << 16 | ((val >>> 16) & 0xff) | 0xff000000;
-        }
-    }
-    public static int load_RGBA_8888_hb(Object base, long addr) {
-        int val;
-        if (base instanceof byte[]) {
-            val = (int) BYTE_ARRAY_AS_INT.get((byte[]) base, (int) addr);
-        } else {
-            val = ((int[]) base)[(int) (addr>>2)];
-        }
-        if (NATIVE_BIG_ENDIAN) {
-            return val >>> 8 | val << 24;
-        } else {
-            return (val & 0xff00ff00) | (val & 0xff) << 16 | ((val >>> 16) & 0xff);
-        }
-    }
-    public static int load_BGRA_8888_hb(Object base, long addr) {
-        int val;
-        if (base instanceof byte[]) {
-            val = (int) BYTE_ARRAY_AS_INT.get((byte[]) base, (int) addr);
-        } else {
-            val = ((int[]) base)[(int) (addr>>2)];
-        }
-        if (NATIVE_BIG_ENDIAN) {
-            return Integer.reverseBytes(val);
-        } else {
-            return val;
-        }
-    }
-    public static int load_GRAY_8_hb(Object base, long addr) {
-        int val = ((byte[]) base)[(int) addr] & 0xff;
-        return val | val << 8 | val << 16 | 0xff000000;
-    }
-    public static int load_GRAY_ALPHA_88_hb(Object base, long addr) {
-        int val = (short) BYTE_ARRAY_AS_SHORT.get((byte[]) base, (int) addr);
-        if (NATIVE_BIG_ENDIAN) {
-            int lum = val & 0xff00;
-            return lum << 8 | lum | lum >>> 8 | (val & 0xff) << 24;
-        } else {
-            int lum = val & 0xff;
-            return (val << 16) | (lum << 8) | lum;
-        }
-    }
-    public static int load_ALPHA_8_hb(Object base, long addr) {
-        int val = ((byte[]) base)[(int) addr];
-        return val << 24;
+
+    public static int load_ALPHA_16(long addr) {
+        int val = MemoryUtil.memGetShort(addr) & 0xffff;
+        return ((val * 255 + 32895) << 8) & 0xff000000;
     }
 
     /**
@@ -527,62 +411,40 @@ public class PixelUtils {
      */
     @NonNull
     @Contract(pure = true)
-    public static PixelLoad load(@ColorInfo.ColorType int ct, boolean isU) {
-        if (isU) {
-            // off heap
-            return switch (ct) {
-                case ColorInfo.CT_BGR_565         -> PixelUtils::load_BGR_565_u;
-                case ColorInfo.CT_BGRA_5551       -> PixelUtils::load_BGRA_5551_u;
-                case ColorInfo.CT_RGBA_1010102    -> PixelUtils::load_RGBA_1010102_u;
-                case ColorInfo.CT_R_8             -> PixelUtils::load_R_8_u;
-                case ColorInfo.CT_RG_88           -> PixelUtils::load_RG_88_u;
-                case ColorInfo.CT_RGBA_8888       -> PixelUtils::load_RGBA_8888_u;
-                case ColorInfo.CT_GRAY_8          -> PixelUtils::load_GRAY_8_u;
-                case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::load_GRAY_ALPHA_88_u;
-                case ColorInfo.CT_ALPHA_8         -> PixelUtils::load_ALPHA_8_u;
-                case ColorInfo.CT_R_16,
-                     ColorInfo.CT_RG_1616,
-                     ColorInfo.CT_RGBA_16161616,
-                     ColorInfo.CT_GRAY_16,
-                     ColorInfo.CT_GRAY_ALPHA_1616,
-                     ColorInfo.CT_ALPHA_16,
-                     ColorInfo.CT_R_F16,
-                     ColorInfo.CT_RG_F16,
-                     ColorInfo.CT_RGBA_F16,
-                     ColorInfo.CT_ALPHA_F16,
-                     ColorInfo.CT_R_F32,
-                     ColorInfo.CT_RG_F32,
-                     ColorInfo.CT_RGBA_F32 -> throw new UnsupportedOperationException();
-                default -> throw new AssertionError(ct);
-            };
-        } else {
-            // heap
-            return switch (ct) {
-                case ColorInfo.CT_BGR_565         -> PixelUtils::load_BGR_565_hb;
-                case ColorInfo.CT_BGRA_5551       -> PixelUtils::load_BGRA_5551_hb;
-                case ColorInfo.CT_RGBA_1010102    -> PixelUtils::load_RGBA_1010102_hb;
-                case ColorInfo.CT_R_8             -> PixelUtils::load_R_8_hb;
-                case ColorInfo.CT_RG_88           -> PixelUtils::load_RG_88_hb;
-                case ColorInfo.CT_RGBA_8888       -> PixelUtils::load_RGBA_8888_hb;
-                case ColorInfo.CT_GRAY_8          -> PixelUtils::load_GRAY_8_hb;
-                case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::load_GRAY_ALPHA_88_hb;
-                case ColorInfo.CT_ALPHA_8         -> PixelUtils::load_ALPHA_8_hb;
-                case ColorInfo.CT_R_16,
-                     ColorInfo.CT_RG_1616,
-                     ColorInfo.CT_RGBA_16161616,
-                     ColorInfo.CT_GRAY_16,
-                     ColorInfo.CT_GRAY_ALPHA_1616,
-                     ColorInfo.CT_ALPHA_16,
-                     ColorInfo.CT_R_F16,
-                     ColorInfo.CT_RG_F16,
-                     ColorInfo.CT_RGBA_F16,
-                     ColorInfo.CT_ALPHA_F16,
-                     ColorInfo.CT_R_F32,
-                     ColorInfo.CT_RG_F32,
-                     ColorInfo.CT_RGBA_F32 -> throw new UnsupportedOperationException();
-                default -> throw new AssertionError(ct);
-            };
-        }
+    public static PixelLoad load(@ColorInfo.ColorType int ct) {
+        return switch (ct) {
+            case ColorInfo.CT_BGR_565         -> PixelUtils::load_BGR_565         ;
+            case ColorInfo.CT_BGRA_5551       -> PixelUtils::load_BGRA_5551       ;
+            case ColorInfo.CT_RGBA_1010102    -> PixelUtils::load_RGBA_1010102    ;
+            case ColorInfo.CT_R_8             -> PixelUtils::load_R_8             ;
+            case ColorInfo.CT_RG_88           -> PixelUtils::load_RG_88           ;
+            case ColorInfo.CT_RGBA_8888       -> PixelUtils::load_RGBA_8888       ;
+            case ColorInfo.CT_GRAY_8          -> PixelUtils::load_GRAY_8          ;
+            case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::load_GRAY_ALPHA_88   ;
+            case ColorInfo.CT_ALPHA_8         -> PixelUtils::load_ALPHA_8         ;
+            case ColorInfo.CT_R_16            -> PixelUtils::load_R_16            ;
+            case ColorInfo.CT_RG_1616         -> PixelUtils::load_RG_1616         ;
+            case ColorInfo.CT_RGBA_16161616   -> PixelUtils::load_RGBA_16161616   ;
+            case ColorInfo.CT_GRAY_16         -> PixelUtils::load_GRAY_16         ;
+            case ColorInfo.CT_GRAY_ALPHA_1616 -> PixelUtils::load_GRAY_ALPHA_1616 ;
+            case ColorInfo.CT_ALPHA_16        -> PixelUtils::load_ALPHA_16        ;
+            case ColorInfo.CT_R_F16,
+                 ColorInfo.CT_RG_F16,
+                 ColorInfo.CT_RGBA_F16,
+                 ColorInfo.CT_GRAY_F16,
+                 ColorInfo.CT_GRAY_ALPHA_F16,
+                 ColorInfo.CT_ALPHA_F16,
+                 ColorInfo.CT_R_F32,
+                 ColorInfo.CT_RG_F32,
+                 ColorInfo.CT_RGBA_F32,
+                 ColorInfo.CT_GRAY_F32,
+                 ColorInfo.CT_GRAY_ALPHA_F32,
+                 ColorInfo.CT_ALPHA_F32,
+                 ColorInfo.CT_RGB_111110,
+                 ColorInfo.CT_RGBE_9995 -> throw new UnsupportedOperationException(
+                         ColorInfo.colorTypeToString(ct) + " is not supported by low precision load");
+            default -> throw new AssertionError(ct);
+        };
     }
     //@formatter:on
 
@@ -591,11 +453,11 @@ public class PixelUtils {
      */
     @FunctionalInterface
     public interface PixelStore {
-        void store(Object base, long addr, @ColorInt int src);
+        void store(long addr, @ColorInt int src);
     }
 
     //@formatter:off
-    public static void store_BGR_565_u(Object base, long addr, int src) {
+    public static void store_BGR_565(long addr, int src) {
         int r = (src >>> 16) & 0xff;
         int g = (src >>>  8) & 0xff;
         int b = (src       ) & 0xff;
@@ -607,7 +469,8 @@ public class PixelUtils {
         b = (b *  9 + 36) / 74;
         MemoryUtil.memPutShort(addr, (short) (b | g << 5 | r << 11));
     }
-    public static void store_BGRA_5551_u(Object base, long addr, int src) {
+
+    public static void store_BGRA_5551(long addr, int src) {
         int r = (src >>> 16) & 0xff;
         int g = (src >>>  8) & 0xff;
         int b = (src       ) & 0xff;
@@ -616,197 +479,88 @@ public class PixelUtils {
         b = (b * 9 + 36) / 74;
         MemoryUtil.memPutShort(addr, (short) (b | g << 5 | r << 10 | ((src >>> 16) & (1 << 15))));
     }
-    public static void store_RGBA_1010102_u(Object base, long addr, int src) {
-        int r = (((src >> 16) & 0xff) * 1023 + 127) / 255;
-        int g = (((src >> 8) & 0xff) * 1023 + 127) / 255;
-        int b = ((src & 0xff) * 1023 + 127) / 255;
-        int a = ((src >>> 24) * 3 + 511) / 1023;
+
+    public static void store_RGBA_1010102(long addr, int src) {
+        int r = (((src >>> 16) & 0xff) * 1027 + 129) >> 8;
+        int g = (((src >>> 8) & 0xff) * 1027 + 129) >> 8;
+        int b = ((src & 0xff) * 1027 + 129) >> 8;
+        int a = ((src >>> 24) + 42) / 85;
         MemoryUtil.memPutInt(addr, r | g << 10 | b << 20 | a << 30);
     }
-    public static void store_BGRA_1010102_u(Object base, long addr, int src) {
-        int r = (((src >> 16) & 0xff) * 1023 + 127) / 255;
-        int g = (((src >> 8) & 0xff) * 1023 + 127) / 255;
-        int b = ((src & 0xff) * 1023 + 127) / 255;
-        int a = ((src >>> 24) * 3 + 511) / 1023;
-        MemoryUtil.memPutInt(addr, b | g << 10 | r << 20 | a << 30);
-    }
-    public static void store_R_8_u(Object base, long addr, int src) {
+
+    public static void store_R_8(long addr, int src) {
         MemoryUtil.memPutByte(addr, (byte) (src >>> 16));
     }
-    public static void store_RG_88_u(Object base, long addr, int src) {
-        if (NATIVE_BIG_ENDIAN) {
-            // ARGB -> RG
-            MemoryUtil.memPutShort(addr, (short) (src >>> 8));
-        } else {
-            // ARGB -> GR
-            MemoryUtil.memPutShort(addr, (short) (((src >>> 16) & 0xff) | (src & 0xff00)));
-        }
+
+    public static void store_RG_88(long addr, int src) {
+        // ARGB -> GR
+        MemoryUtil.memPutShort(addr, (short) (((src >>> 16) & 0xff) | (src & 0xff00)));
     }
-    @SuppressWarnings("PointlessArithmeticExpression")
-    public static void store_RGB_888_u(Object base, long addr, int src) {
-        MemoryUtil.memPutByte(addr+0, (byte) (src >>> 16));
-        MemoryUtil.memPutByte(addr+1, (byte) (src >>>  8));
-        MemoryUtil.memPutByte(addr+2, (byte) (src       ));
+
+    public static void store_RGBA_8888(long addr, int src) {
+        // ARGB -> ABGR
+        MemoryUtil.memPutInt(addr, Integer.reverseBytes(Integer.rotateLeft(src, 8)));
     }
-    public static void store_RGBX_8888_u(Object base, long addr, int src) {
-        if (NATIVE_BIG_ENDIAN) {
-            // ARGB -> RGBX
-            MemoryUtil.memPutInt(addr, src << 8 | 0xff);
-        } else {
-            // ARGB -> XBGR
-            MemoryUtil.memPutInt(addr, (src & 0xff00) | (src & 0xff) << 16 | ((src >>> 16) & 0xff) | 0xff000000);
-        }
+
+    public static void store_GRAY_8(long addr, int src) {
+        int g = (src >>> 8) & 0xff;
+        MemoryUtil.memPutByte(addr, (byte) g);
     }
-    public static void store_RGBA_8888_u(Object base, long addr, int src) {
-        if (NATIVE_BIG_ENDIAN) {
-            // ARGB -> RGBA
-            MemoryUtil.memPutInt(addr, src << 8 | src >>> 24);
-        } else {
-            // ARGB -> ABGR
-            MemoryUtil.memPutInt(addr, (src & 0xff00ff00) | (src & 0xff) << 16 | ((src >>> 16) & 0xff));
-        }
+
+    public static void store_GRAY_ALPHA_88(long addr, int src) {
+        int g = (src >>> 8) & 0xff;
+        MemoryUtil.memPutShort(addr, (short) (g | ((src >>> 16) & 0xff00)));
     }
-    public static void store_BGRA_8888_u(Object base, long addr, int src) {
-        if (NATIVE_BIG_ENDIAN) {
-            MemoryUtil.memPutInt(addr, Integer.reverseBytes(src));
-        } else {
-            MemoryUtil.memPutInt(addr, src);
-        }
-    }
-    public static void store_GRAY_8_u(Object base, long addr, int src) {
-        float y = ((src >>> 16) & 0xff) * 0.2126f +
-                  ((src >>>  8) & 0xff) * 0.7152f +
-                  ((src       ) & 0xff) * 0.0722f;
-        MemoryUtil.memPutByte(addr, (byte) (y + .5f));
-    }
-    public static void store_GRAY_ALPHA_88_u(Object base, long addr, int src) {
-        float y = ((src >>> 16) & 0xff) * 0.2126f +
-                  ((src >>>  8) & 0xff) * 0.7152f +
-                  ((src       ) & 0xff) * 0.0722f;
-        if (NATIVE_BIG_ENDIAN) {
-            MemoryUtil.memPutShort(addr, (short) ((int) (y + .5f) << 8 | src >>> 24));
-        } else {
-            MemoryUtil.memPutShort(addr, (short) ((int) (y + .5f) | ((src >>> 16) & 0xff00)));
-        }
-    }
-    public static void store_ALPHA_8_u(Object base, long addr, int src) {
+
+    public static void store_ALPHA_8(long addr, int src) {
         MemoryUtil.memPutByte(addr, (byte) (src >>> 24));
     }
 
-    //----heap----
+    public static void store_R_16(long addr, int src) {
+        int r = (src >>> 16) & 0xff;
+        int val = (r << 8) | r;
+        MemoryUtil.memPutShort(addr, (short) val);
+    }
 
-    public static void store_BGR_565_hb(Object base, long addr, int src) {
+    public static void store_RG_1616(long addr, int src) {
         int r = (src >>> 16) & 0xff;
-        int g = (src >>>  8) & 0xff;
-        int b = (src       ) & 0xff;
-        r = (r *  9 + 36) / 74;
-        g = (g * 21 + 42) / 85;
-        b = (b *  9 + 36) / 74;
-        ((short[]) base)[(int) (addr>>1)] = (short) (b | g << 5 | r << 11);
+        int g = (src >>> 8) & 0xff;
+        int rr = (r << 8) | r;
+        int gg = (g << 8) | g;
+        MemoryUtil.memPutInt(addr, gg << 16 | rr);
     }
-    public static void store_BGRA_5551_hb(Object base, long addr, int src) {
+
+    public static void store_RGBA_16161616(long addr, int src) {
         int r = (src >>> 16) & 0xff;
-        int g = (src >>>  8) & 0xff;
-        int b = (src       ) & 0xff;
-        r = (r * 9 + 36) / 74;
-        g = (g * 9 + 36) / 74;
-        b = (b * 9 + 36) / 74;
-        ((short[]) base)[(int) (addr>>1)] = (short) (b | g << 5 | r << 10 | ((src >>> 16) & (1 << 15)));
+        int g = (src >>> 8) & 0xff;
+        int b = src & 0xff;
+        int a = (src >>> 24) & 0xff;
+        int rr = (r << 8) | r;
+        int gg = (g << 8) | g;
+        int bb = (b << 8) | b;
+        int aa = (a << 8) | a;
+        MemoryUtil.memPutLong(addr,
+                (long) aa << 48 | (long) bb << 32 | (long) gg << 16 | rr);
     }
-    public static void store_RGBA_1010102_hb(Object base, long addr, int src) {
-        int r = (((src >> 16) & 0xff) * 1023 + 127) / 255;
-        int g = (((src >> 8) & 0xff) * 1023 + 127) / 255;
-        int b = ((src & 0xff) * 1023 + 127) / 255;
-        int a = ((src >>> 24) * 3 + 511) / 1023;
-        ((int[]) base)[(int) (addr>>2)] = r | g << 10 | b << 20 | a << 30;
+
+    public static void store_GRAY_16(long addr, int src) {
+        int g = (src >>> 8) & 0xff;
+        int val = (g << 8) | g;
+        MemoryUtil.memPutShort(addr, (short) val);
     }
-    public static void store_BGRA_1010102_hb(Object base, long addr, int src) {
-        int r = (((src >> 16) & 0xff) * 1023 + 127) / 255;
-        int g = (((src >> 8) & 0xff) * 1023 + 127) / 255;
-        int b = ((src & 0xff) * 1023 + 127) / 255;
-        int a = ((src >>> 24) * 3 + 511) / 1023;
-        ((int[]) base)[(int) (addr>>2)] = b | g << 10 | r << 20 | a << 30;
+
+    public static void store_GRAY_ALPHA_1616(long addr, int src) {
+        int g = (src >>> 8) & 0xff;
+        int a = (src >>> 24) & 0xff;
+        int gg = (g << 8) | g;
+        int aa = (a << 8) | a;
+        MemoryUtil.memPutInt(addr, aa << 16 | gg);
     }
-    public static void store_R_8_hb(Object base, long addr, int src) {
-        ((byte[]) base)[(int) addr] = (byte) (src >>> 16);
-    }
-    public static void store_RG_88_hb(Object base, long addr, int src) {
-        if (NATIVE_BIG_ENDIAN) {
-            // ARGB -> RG
-            BYTE_ARRAY_AS_SHORT.set((byte[]) base, (int) addr, (short) (src >>> 8));
-        } else {
-            // ARGB -> GR
-            BYTE_ARRAY_AS_SHORT.set((byte[]) base, (int) addr, (short) (((src >>> 16) & 0xff) | (src & 0xff00)));
-        }
-    }
-    public static void store_RGB_888_hb(Object base, long addr, int src) {
-        byte[] hb = (byte[]) base;
-        int index = (int) (addr);
-        hb[index] = (byte) (src >>> 16);
-        hb[index+1] = (byte) (src >>>  8);
-        hb[index+2] = (byte) (src       );
-    }
-    public static void store_RGBX_8888_hb(Object base, long addr, int src) {
-        int val;
-        if (NATIVE_BIG_ENDIAN) {
-            // ARGB -> RGBX
-            val = src << 8 | 0xff;
-        } else {
-            // ARGB -> XBGR
-            val = (src & 0xff00) | (src & 0xff) << 16 | ((src >>> 16) & 0xff) | 0xff000000;
-        }
-        if (base instanceof byte[]) {
-            BYTE_ARRAY_AS_INT.set((byte[]) base, (int) addr, val);
-        } else {
-            ((int[]) base)[(int) (addr>>2)] = val;
-        }
-    }
-    public static void store_RGBA_8888_hb(Object base, long addr, int src) {
-        int val;
-        if (NATIVE_BIG_ENDIAN) {
-            // ARGB -> RGBA
-            val = src << 8 | src >>> 24;
-        } else {
-            // ARGB -> ABGR
-            val = (src & 0xff00ff00) | (src & 0xff) << 16 | ((src >>> 16) & 0xff);
-        }
-        if (base instanceof byte[]) {
-            BYTE_ARRAY_AS_INT.set((byte[]) base, (int) addr, val);
-        } else {
-            ((int[]) base)[(int) (addr>>2)] = val;
-        }
-    }
-    public static void store_BGRA_8888_hb(Object base, long addr, int src) {
-        int val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = Integer.reverseBytes(src);
-        } else {
-            val = src;
-        }
-        if (base instanceof byte[]) {
-            BYTE_ARRAY_AS_INT.set((byte[]) base, (int) addr, val);
-        } else {
-            ((int[]) base)[(int) (addr>>2)] = val;
-        }
-    }
-    public static void store_GRAY_8_hb(Object base, long addr, int src) {
-        float y = ((src >>> 16) & 0xff) * 0.2126f +
-                  ((src >>>  8) & 0xff) * 0.7152f +
-                  ((src       ) & 0xff) * 0.0722f;
-        ((byte[]) base)[(int) addr] = (byte) (y + .5f);
-    }
-    public static void store_GRAY_ALPHA_88_hb(Object base, long addr, int src) {
-        float y = ((src >>> 16) & 0xff) * 0.2126f +
-                  ((src >>>  8) & 0xff) * 0.7152f +
-                  ((src       ) & 0xff) * 0.0722f;
-        if (NATIVE_BIG_ENDIAN) {
-            BYTE_ARRAY_AS_SHORT.set((byte[]) base, (int) addr, (short) ((int) (y + .5f) << 8 | src >>> 24));
-        } else {
-            BYTE_ARRAY_AS_SHORT.set((byte[]) base, (int) addr, (short) ((int) (y + .5f) | ((src >>> 16) & 0xff00)));
-        }
-    }
-    public static void store_ALPHA_8_hb(Object base, long addr, int src) {
-        ((byte[]) base)[(int) addr] = (byte) (src >>> 24);
+
+    public static void store_ALPHA_16(long addr, int src) {
+        int a = (src >>> 24) & 0xff;
+        int val = (a << 8) | a;
+        MemoryUtil.memPutShort(addr, (short) val);
     }
 
     /**
@@ -814,60 +568,40 @@ public class PixelUtils {
      */
     @NonNull
     @Contract(pure = true)
-    public static PixelStore store(@ColorInfo.ColorType int ct, boolean isU) {
-        if (isU) {
-            return switch (ct) {
-                case ColorInfo.CT_BGR_565       -> PixelUtils::store_BGR_565_u;
-                case ColorInfo.CT_BGRA_5551     -> PixelUtils::store_BGRA_5551_u;
-                case ColorInfo.CT_RGBA_1010102  -> PixelUtils::store_RGBA_1010102_u;
-                case ColorInfo.CT_R_8           -> PixelUtils::store_R_8_u;
-                case ColorInfo.CT_RG_88         -> PixelUtils::store_RG_88_u;
-                case ColorInfo.CT_RGBA_8888     -> PixelUtils::store_RGBA_8888_u;
-                case ColorInfo.CT_GRAY_8        -> PixelUtils::store_GRAY_8_u;
-                case ColorInfo.CT_GRAY_ALPHA_88 -> PixelUtils::store_GRAY_ALPHA_88_u;
-                case ColorInfo.CT_ALPHA_8       -> PixelUtils::store_ALPHA_8_u;
-                case ColorInfo.CT_R_16,
-                     ColorInfo.CT_RG_1616,
-                     ColorInfo.CT_RGBA_16161616,
-                     ColorInfo.CT_GRAY_16,
-                     ColorInfo.CT_GRAY_ALPHA_1616,
-                     ColorInfo.CT_ALPHA_16,
-                     ColorInfo.CT_R_F16,
-                     ColorInfo.CT_RG_F16,
-                     ColorInfo.CT_RGBA_F16,
-                     ColorInfo.CT_ALPHA_F16,
-                     ColorInfo.CT_R_F32,
-                     ColorInfo.CT_RG_F32,
-                     ColorInfo.CT_RGBA_F32 -> throw new UnsupportedOperationException();
-                default -> throw new AssertionError(ct);
-            };
-        } else {
-            return switch (ct) {
-                case ColorInfo.CT_BGR_565       -> PixelUtils::store_BGR_565_hb;
-                case ColorInfo.CT_BGRA_5551     -> PixelUtils::store_BGRA_5551_hb;
-                case ColorInfo.CT_RGBA_1010102  -> PixelUtils::store_RGBA_1010102_hb;
-                case ColorInfo.CT_R_8           -> PixelUtils::store_R_8_hb;
-                case ColorInfo.CT_RG_88         -> PixelUtils::store_RG_88_hb;
-                case ColorInfo.CT_RGBA_8888     -> PixelUtils::store_RGBA_8888_hb;
-                case ColorInfo.CT_GRAY_8        -> PixelUtils::store_GRAY_8_hb;
-                case ColorInfo.CT_GRAY_ALPHA_88 -> PixelUtils::store_GRAY_ALPHA_88_hb;
-                case ColorInfo.CT_ALPHA_8       -> PixelUtils::store_ALPHA_8_hb;
-                case ColorInfo.CT_R_16,
-                     ColorInfo.CT_RG_1616,
-                     ColorInfo.CT_RGBA_16161616,
-                     ColorInfo.CT_GRAY_16,
-                     ColorInfo.CT_GRAY_ALPHA_1616,
-                     ColorInfo.CT_ALPHA_16,
-                     ColorInfo.CT_R_F16,
-                     ColorInfo.CT_RG_F16,
-                     ColorInfo.CT_RGBA_F16,
-                     ColorInfo.CT_ALPHA_F16,
-                     ColorInfo.CT_R_F32,
-                     ColorInfo.CT_RG_F32,
-                     ColorInfo.CT_RGBA_F32 -> throw new UnsupportedOperationException();
-                default -> throw new AssertionError(ct);
-            };
-        }
+    public static PixelStore store(@ColorInfo.ColorType int ct) {
+        return switch (ct) {
+            case ColorInfo.CT_BGR_565         -> PixelUtils::store_BGR_565         ;
+            case ColorInfo.CT_BGRA_5551       -> PixelUtils::store_BGRA_5551       ;
+            case ColorInfo.CT_RGBA_1010102    -> PixelUtils::store_RGBA_1010102    ;
+            case ColorInfo.CT_R_8             -> PixelUtils::store_R_8             ;
+            case ColorInfo.CT_RG_88           -> PixelUtils::store_RG_88           ;
+            case ColorInfo.CT_RGBA_8888       -> PixelUtils::store_RGBA_8888       ;
+            case ColorInfo.CT_GRAY_8          -> PixelUtils::store_GRAY_8          ;
+            case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::store_GRAY_ALPHA_88   ;
+            case ColorInfo.CT_ALPHA_8         -> PixelUtils::store_ALPHA_8         ;
+            case ColorInfo.CT_R_16            -> PixelUtils::store_R_16            ;
+            case ColorInfo.CT_RG_1616         -> PixelUtils::store_RG_1616         ;
+            case ColorInfo.CT_RGBA_16161616   -> PixelUtils::store_RGBA_16161616   ;
+            case ColorInfo.CT_GRAY_16         -> PixelUtils::store_GRAY_16         ;
+            case ColorInfo.CT_GRAY_ALPHA_1616 -> PixelUtils::store_GRAY_ALPHA_1616 ;
+            case ColorInfo.CT_ALPHA_16        -> PixelUtils::store_ALPHA_16        ;
+            case ColorInfo.CT_R_F16,
+                 ColorInfo.CT_RG_F16,
+                 ColorInfo.CT_RGBA_F16,
+                 ColorInfo.CT_GRAY_F16,
+                 ColorInfo.CT_GRAY_ALPHA_F16,
+                 ColorInfo.CT_ALPHA_F16,
+                 ColorInfo.CT_R_F32,
+                 ColorInfo.CT_RG_F32,
+                 ColorInfo.CT_RGBA_F32,
+                 ColorInfo.CT_GRAY_F32,
+                 ColorInfo.CT_GRAY_ALPHA_F32,
+                 ColorInfo.CT_ALPHA_F32,
+                 ColorInfo.CT_RGB_111110,
+                 ColorInfo.CT_RGBE_9995 -> throw new UnsupportedOperationException(
+                    ColorInfo.colorTypeToString(ct) + " is not supported by low precision store");
+            default -> throw new AssertionError(ct);
+        };
     }
     //@formatter:on
 
@@ -876,16 +610,14 @@ public class PixelUtils {
      */
     @FunctionalInterface
     public interface PixelOp {
-        void op(Object base, long addr, /*Color4f*/ float[/*4*/] col);
+        void op(long addr, /*Color4f*/ float[/*4*/] col);
     }
 
     //---- load ops ----
 
     //@formatter:off
 
-    //---- off heap ----
-
-    public static void load_BGR_565_u(Object base, long addr, float[] dst) {
+    public static void load_BGR_565(long addr, float[] dst) {
         int val = MemoryUtil.memGetShort(addr);
         dst[0] = (val & (31<<11)) * (1.0f / (31<<11));
         dst[1] = (val & (63<< 5)) * (1.0f / (63<< 5));
@@ -893,7 +625,7 @@ public class PixelUtils {
         dst[3] = 1.0f;
     }
 
-    public static void load_BGRA_5551_u(Object base, long addr, float[] dst) {
+    public static void load_BGRA_5551(long addr, float[] dst) {
         int val = MemoryUtil.memGetShort(addr);
         dst[0] = (val & (31<<10)) * (1.0f / (31<<10));
         dst[1] = (val & (31<< 5)) * (1.0f / (31<< 5));
@@ -901,7 +633,7 @@ public class PixelUtils {
         dst[3] = (val & (1 <<15)) != 0 ? 1.0f : 0.0f;
     }
 
-    public static void load_RGBA_1010102_u(Object base, long addr, float[] dst) {
+    public static void load_RGBA_1010102(long addr, float[] dst) {
         int val = MemoryUtil.memGetInt(addr);
         dst[0] = ((val       ) & 0x3ff) * (1.0f/1023);
         dst[1] = ((val >>> 10) & 0x3ff) * (1.0f/1023);
@@ -909,200 +641,129 @@ public class PixelUtils {
         dst[3] = ((val >>> 30)        ) * (1.0f/   3);
     }
 
-    public static void load_BGRA_1010102_u(Object base, long addr, float[] dst) {
-        int val = MemoryUtil.memGetInt(addr);
-        dst[0] = ((val >>> 20) & 0x3ff) * (1.0f/1023);
-        dst[1] = ((val >>> 10) & 0x3ff) * (1.0f/1023);
-        dst[2] = ((val       ) & 0x3ff) * (1.0f/1023);
-        dst[3] = ((val >>> 30)        ) * (1.0f/   3);
-    }
-
-    public static void load_R_8_u(Object base, long addr, float[] dst) {
+    public static void load_R_8(long addr, float[] dst) {
         dst[0] = (MemoryUtil.memGetByte(addr) & 0xff) * (1/255.0f);
         dst[1] = dst[2] = 0.0f;
         dst[3] = 1.0f;
     }
 
-    public static void load_RG_88_u(Object base, long addr, float[] dst) {
+    public static void load_RG_88(long addr, float[] dst) {
         int val = MemoryUtil.memGetShort(addr);
-        if (NATIVE_BIG_ENDIAN) {
-            dst[0] = ((val >>> 8) & 0xff) * (1/255.0f);
-            dst[1] = ((val      ) & 0xff) * (1/255.0f);
-        } else {
-            dst[0] = ((val      ) & 0xff) * (1/255.0f);
-            dst[1] = ((val >>> 8) & 0xff) * (1/255.0f);
-        }
+        dst[0] = ((val      ) & 0xff) * (1/255.0f);
+        dst[1] = ((val >>> 8) & 0xff) * (1/255.0f);
         dst[2] = 0.0f;
         dst[3] = 1.0f;
     }
 
-    public static void load_RGB_888_u(Object base, long addr, float[] dst) {
-        for (int i = 0; i < 3; i++) {
-            dst[i] = (MemoryUtil.memGetByte(addr+i) & 0xff) * (1/255.0f);
-        }
-        dst[3] = 1.0f;
-    }
-
-    public static void load_RGBX_8888_u(Object base, long addr, float[] dst) {
+    public static void load_RGBA_8888(long addr, float[] dst) {
         int val = MemoryUtil.memGetInt(addr);
-        if (NATIVE_BIG_ENDIAN) {
-            dst[0] = ((val >>> 24)       ) * (1/255.0f);
-            dst[1] = ((val >>> 16) & 0xff) * (1/255.0f);
-            dst[2] = ((val >>>  8) & 0xff) * (1/255.0f);
-        } else {
-            dst[0] = ((val       ) & 0xff) * (1/255.0f);
-            dst[1] = ((val >>>  8) & 0xff) * (1/255.0f);
-            dst[2] = ((val >>> 16) & 0xff) * (1/255.0f);
-        }
-        dst[3] = 1.0f;
+        dst[0] = ((val       ) & 0xff) * (1/255.0f);
+        dst[1] = ((val >>>  8) & 0xff) * (1/255.0f);
+        dst[2] = ((val >>> 16) & 0xff) * (1/255.0f);
+        dst[3] = ((val >>> 24)       ) * (1/255.0f);
     }
 
-    public static void load_RGBA_8888_u(Object base, long addr, float[] dst) {
-        int val = MemoryUtil.memGetInt(addr);
-        if (NATIVE_BIG_ENDIAN) {
-            dst[0] = ((val >>> 24)       ) * (1/255.0f);
-            dst[1] = ((val >>> 16) & 0xff) * (1/255.0f);
-            dst[2] = ((val >>>  8) & 0xff) * (1/255.0f);
-            dst[3] = ((val       ) & 0xff) * (1/255.0f);
-        } else {
-            dst[0] = ((val       ) & 0xff) * (1/255.0f);
-            dst[1] = ((val >>>  8) & 0xff) * (1/255.0f);
-            dst[2] = ((val >>> 16) & 0xff) * (1/255.0f);
-            dst[3] = ((val >>> 24)       ) * (1/255.0f);
-        }
-    }
-
-    public static void load_BGRA_8888_u(Object base, long addr, float[] dst) {
-        int val = MemoryUtil.memGetInt(addr);
-        if (NATIVE_BIG_ENDIAN) {
-            dst[0] = ((val >>>  8) & 0xff) * (1/255.0f);
-            dst[1] = ((val >>> 16) & 0xff) * (1/255.0f);
-            dst[2] = ((val >>> 24)       ) * (1/255.0f);
-            dst[3] = ((val       ) & 0xff) * (1/255.0f);
-        } else {
-            dst[0] = ((val >>> 16) & 0xff) * (1/255.0f);
-            dst[1] = ((val >>>  8) & 0xff) * (1/255.0f);
-            dst[2] = ((val       ) & 0xff) * (1/255.0f);
-            dst[3] = ((val >>> 24)       ) * (1/255.0f);
-        }
-    }
-
-    public static void load_GRAY_8_u(Object base, long addr, float[] dst) {
+    public static void load_GRAY_8(long addr, float[] dst) {
         float y = (MemoryUtil.memGetByte(addr) & 0xff) * (1/255.0f);
         dst[0] = dst[1] = dst[2] = y;
         dst[3] = 1.0f;
     }
 
-    public static void load_GRAY_ALPHA_88_u(Object base, long addr, float[] dst) {
+    public static void load_GRAY_ALPHA_88(long addr, float[] dst) {
         int val = MemoryUtil.memGetShort(addr);
-        if (NATIVE_BIG_ENDIAN) {
-            float y = ((val >>> 8) & 0xff) * (1/255.0f);
-            dst[0] = dst[1] = dst[2] = y;
-            dst[3] = ((val      ) & 0xff) * (1/255.0f);
-        } else {
-            float y = ((val      ) & 0xff) * (1/255.0f);
-            dst[0] = dst[1] = dst[2] = y;
-            dst[3] = ((val >>> 8) & 0xff) * (1/255.0f);
-        }
+        float y = ((val      ) & 0xff) * (1/255.0f);
+        dst[0] = dst[1] = dst[2] = y;
+        dst[3] = ((val >>> 8) & 0xff) * (1/255.0f);
     }
 
-    public static void load_ALPHA_8_u(Object base, long addr, float[] dst) {
+    public static void load_ALPHA_8(long addr, float[] dst) {
         dst[0] = dst[1] = dst[2] = 0.0f;
         dst[3] = (MemoryUtil.memGetByte(addr) & 0xff) * (1/255.0f);
     }
 
-    public static void load_R_16_u(Object base, long addr, float[] dst) {
+    public static void load_R_16(long addr, float[] dst) {
         dst[0] = (MemoryUtil.memGetShort(addr) & 0xffff) * (1/65535.0f);
         dst[1] = dst[2] = 0.0f;
         dst[3] = 1.0f;
     }
 
-    public static void load_RG_1616_u(Object base, long addr, float[] dst) {
+    public static void load_RG_1616(long addr, float[] dst) {
         int val = MemoryUtil.memGetInt(addr);
-        if (NATIVE_BIG_ENDIAN) {
-            dst[0] = ((val >>> 16)         ) * (1/65535.0f);
-            dst[1] = ((val       ) & 0xffff) * (1/65535.0f);
-        } else {
-            dst[0] = ((val       ) & 0xffff) * (1/65535.0f);
-            dst[1] = ((val >>> 16)         ) * (1/65535.0f);
-        }
+        dst[0] = ((val       ) & 0xffff) * (1/65535.0f);
+        dst[1] = ((val >>> 16)         ) * (1/65535.0f);
         dst[2] = 0.0f;
         dst[3] = 1.0f;
     }
 
-    public static void load_RGB_161616_u(Object base, long addr, float[] dst) {
-        for (int i = 0; i < 3; i++) {
-            dst[i] = (MemoryUtil.memGetShort(addr+(i<<1)) & 0xffff) * (1/65535.0f);
-        }
-        dst[3] = 1.0f;
-    }
-
-    public static void load_RGBA_16161616_u(Object base, long addr, float[] dst) {
+    public static void load_RGBA_16161616(long addr, float[] dst) {
         long val = MemoryUtil.memGetLong(addr);
-        if (NATIVE_BIG_ENDIAN) {
-            dst[0] = ((val >>> 48)         ) * (1/65535.0f);
-            dst[1] = ((val >>> 32) & 0xffff) * (1/65535.0f);
-            dst[2] = ((val >>> 16) & 0xffff) * (1/65535.0f);
-            dst[3] = ((val       ) & 0xffff) * (1/65535.0f);
-        } else {
-            dst[0] = ((val       ) & 0xffff) * (1/65535.0f);
-            dst[1] = ((val >>> 16) & 0xffff) * (1/65535.0f);
-            dst[2] = ((val >>> 32) & 0xffff) * (1/65535.0f);
-            dst[3] = ((val >>> 48)         ) * (1/65535.0f);
-        }
+        dst[0] = ((val       ) & 0xffff) * (1/65535.0f);
+        dst[1] = ((val >>> 16) & 0xffff) * (1/65535.0f);
+        dst[2] = ((val >>> 32) & 0xffff) * (1/65535.0f);
+        dst[3] = ((val >>> 48)         ) * (1/65535.0f);
     }
 
-    public static void load_GRAY_16_u(Object base, long addr, float[] dst) {
+    public static void load_GRAY_16(long addr, float[] dst) {
         float y = (MemoryUtil.memGetShort(addr) & 0xffff) * (1/65535.0f);
         dst[0] = dst[1] = dst[2] = y;
         dst[3] = 1.0f;
     }
 
     @SuppressWarnings("PointlessArithmeticExpression")
-    public static void load_GRAY_ALPHA_1616_u(Object base, long addr, float[] dst) {
+    public static void load_GRAY_ALPHA_1616(long addr, float[] dst) {
         float y = (MemoryUtil.memGetShort(addr+0) & 0xffff) * (1/65535.0f);
         dst[0] = dst[1] = dst[2] = y;
         dst[3] = (MemoryUtil.memGetShort(addr+2) & 0xffff) * (1/65535.0f);
     }
 
-    public static void load_ALPHA_16_u(Object base, long addr, float[] dst) {
+    public static void load_ALPHA_16(long addr, float[] dst) {
         dst[0] = dst[1] = dst[2] = 0.0f;
         dst[3] = (MemoryUtil.memGetShort(addr) & 0xffff) * (1/65535.0f);
     }
 
-    public static void load_R_F16_u(Object base, long addr, float[] dst) {
+    public static void load_R_F16(long addr, float[] dst) {
         dst[0] = MathUtil.halfToFloat(MemoryUtil.memGetShort(addr));
         dst[1] = dst[2] = 0.0f;
         dst[3] = 1.0f;
     }
 
     @SuppressWarnings("PointlessArithmeticExpression")
-    public static void load_RG_F16_u(Object base, long addr, float[] dst) {
+    public static void load_RG_F16(long addr, float[] dst) {
         dst[0] = MathUtil.halfToFloat(MemoryUtil.memGetShort(addr+0));
         dst[1] = MathUtil.halfToFloat(MemoryUtil.memGetShort(addr+2));
         dst[2] = 0.0f;
         dst[3] = 1.0f;
     }
 
-    public static void load_RGBA_F16_u(Object base, long addr, float[] dst) {
+    public static void load_RGBA_F16(long addr, float[] dst) {
         for (int i = 0; i < 4; i++) {
             dst[i] = MathUtil.halfToFloat(MemoryUtil.memGetShort(addr + (i<<1)));
         }
     }
 
-    public static void load_ALPHA_F16_u(Object base, long addr, float[] dst) {
+    public static void load_GRAY_F16(long addr, float[] dst) {
+        dst[0] = dst[1] = dst[2] = MathUtil.halfToFloat(MemoryUtil.memGetShort(addr));
+        dst[3] = 1.0f;
+    }
+
+    public static void load_GRAY_ALPHA_F16(long addr, float[] dst) {
+        dst[0] = dst[1] = dst[2] = MathUtil.halfToFloat(MemoryUtil.memGetShort(addr));
+        dst[3] = MathUtil.halfToFloat(MemoryUtil.memGetShort(addr+2));
+    }
+
+    public static void load_ALPHA_F16(long addr, float[] dst) {
         dst[0] = dst[1] = dst[2] = 0.0f;
         dst[3] = MathUtil.halfToFloat(MemoryUtil.memGetShort(addr));
     }
 
-    public static void load_R_F32_u(Object base, long addr, float[] dst) {
+    public static void load_R_F32(long addr, float[] dst) {
         dst[0] = MemoryUtil.memGetFloat(addr);
         dst[1] = dst[2] = 0.0f;
         dst[3] = 1.0f;
     }
 
     @SuppressWarnings("PointlessArithmeticExpression")
-    public static void load_RG_F32_u(Object base, long addr, float[] dst) {
+    public static void load_RG_F32(long addr, float[] dst) {
         dst[0] = MemoryUtil.memGetFloat(addr + 0);
         dst[1] = MemoryUtil.memGetFloat(addr + 4);
         dst[2] = 0.0f;
@@ -1110,255 +771,70 @@ public class PixelUtils {
     }
 
     @SuppressWarnings("PointlessArithmeticExpression")
-    public static void load_RGBA_F32_u(Object base, long addr, float[] dst) {
+    public static void load_RGBA_F32(long addr, float[] dst) {
         dst[0] = MemoryUtil.memGetFloat(addr +  0);
         dst[1] = MemoryUtil.memGetFloat(addr +  4);
         dst[2] = MemoryUtil.memGetFloat(addr +  8);
         dst[3] = MemoryUtil.memGetFloat(addr + 12);
     }
 
-    //---- heap ----
-
-    public static void load_BGR_565_hb(Object base, long addr, float[] dst) {
-        int val = ((short[]) base)[(int) (addr>>1)];
-        dst[0] = (val & (31<<11)) * (1.0f / (31<<11));
-        dst[1] = (val & (63<< 5)) * (1.0f / (63<< 5));
-        dst[2] = (val & (31    )) * (1.0f / (31    ));
+    public static void load_GRAY_F32(long addr, float[] dst) {
+        dst[0] = dst[1] = dst[2] = MemoryUtil.memGetFloat(addr);
         dst[3] = 1.0f;
     }
 
-    public static void load_BGRA_5551_hb(Object base, long addr, float[] dst) {
-        int val = ((short[]) base)[(int) (addr>>1)];
-        dst[0] = (val & (31<<10)) * (1.0f / (31<<10));
-        dst[1] = (val & (31<< 5)) * (1.0f / (31<< 5));
-        dst[2] = (val & (31    )) * (1.0f / (31    ));
-        dst[3] = (val & (1 <<15)) != 0 ? 1.0f : 0.0f;
+    public static void load_GRAY_ALPHA_F32(long addr, float[] dst) {
+        dst[0] = dst[1] = dst[2] = MemoryUtil.memGetFloat(addr);
+        dst[3] = MemoryUtil.memGetFloat(addr+4);
     }
 
-    public static void load_RGBA_1010102_hb(Object base, long addr, float[] dst) {
-        int val = ((int[]) base)[(int) (addr>>2)];
-        dst[0] = ((val       ) & 0x3ff) * (1.0f/1023);
-        dst[1] = ((val >>> 10) & 0x3ff) * (1.0f/1023);
-        dst[2] = ((val >>> 20) & 0x3ff) * (1.0f/1023);
-        dst[3] = ((val >>> 30)        ) * (1.0f/   3);
-    }
-
-    public static void load_BGRA_1010102_hb(Object base, long addr, float[] dst) {
-        int val = ((int[]) base)[(int) (addr>>2)];
-        dst[0] = ((val >>> 20) & 0x3ff) * (1.0f/1023);
-        dst[1] = ((val >>> 10) & 0x3ff) * (1.0f/1023);
-        dst[2] = ((val       ) & 0x3ff) * (1.0f/1023);
-        dst[3] = ((val >>> 30)        ) * (1.0f/   3);
-    }
-
-    public static void load_R_8_hb(Object base, long addr, float[] dst) {
-        dst[0] = (((byte[]) base)[(int) addr] & 0xff) * (1/255.0f);
-        dst[1] = dst[2] = 0.0f;
-        dst[3] = 1.0f;
-    }
-
-    public static void load_RG_88_hb(Object base, long addr, float[] dst) {
-        int val = (short) BYTE_ARRAY_AS_SHORT.get((byte[]) base, (int) addr);
-        if (NATIVE_BIG_ENDIAN) {
-            dst[0] = ((val >>> 8) & 0xff) * (1/255.0f);
-            dst[1] = ((val      ) & 0xff) * (1/255.0f);
-        } else {
-            dst[0] = ((val      ) & 0xff) * (1/255.0f);
-            dst[1] = ((val >>> 8) & 0xff) * (1/255.0f);
-        }
-        dst[2] = 0.0f;
-        dst[3] = 1.0f;
-    }
-
-    public static void load_RGB_888_hb(Object base, long addr, float[] dst) {
-        byte[] hb = (byte[]) base;
-        int index = (int) (addr);
-        for (int i = 0; i < 3; i++) {
-            dst[i] = (hb[index+i] & 0xff) * (1/255.0f);
-        }
-        dst[3] = 1.0f;
-    }
-
-    public static void load_RGBX_8888_hb(Object base, long addr, float[] dst) {
-        int val;
-        if (base instanceof byte[]) {
-            val = (int) BYTE_ARRAY_AS_INT.get((byte[]) base, (int) addr);
-        } else {
-            val = ((int[]) base)[(int) (addr>>2)];
-        }
-        if (NATIVE_BIG_ENDIAN) {
-            dst[0] = ((val >>> 24)       ) * (1/255.0f);
-            dst[1] = ((val >>> 16) & 0xff) * (1/255.0f);
-            dst[2] = ((val >>>  8) & 0xff) * (1/255.0f);
-        } else {
-            dst[0] = ((val       ) & 0xff) * (1/255.0f);
-            dst[1] = ((val >>>  8) & 0xff) * (1/255.0f);
-            dst[2] = ((val >>> 16) & 0xff) * (1/255.0f);
-        }
-        dst[3] = 1.0f;
-    }
-
-    public static void load_RGBA_8888_hb(Object base, long addr, float[] dst) {
-        int val;
-        if (base instanceof byte[]) {
-            val = (int) BYTE_ARRAY_AS_INT.get((byte[]) base, (int) addr);
-        } else {
-            val = ((int[]) base)[(int) (addr>>2)];
-        }
-        if (NATIVE_BIG_ENDIAN) {
-            dst[0] = ((val >>> 24)       ) * (1/255.0f);
-            dst[1] = ((val >>> 16) & 0xff) * (1/255.0f);
-            dst[2] = ((val >>>  8) & 0xff) * (1/255.0f);
-            dst[3] = ((val       ) & 0xff) * (1/255.0f);
-        } else {
-            dst[0] = ((val       ) & 0xff) * (1/255.0f);
-            dst[1] = ((val >>>  8) & 0xff) * (1/255.0f);
-            dst[2] = ((val >>> 16) & 0xff) * (1/255.0f);
-            dst[3] = ((val >>> 24)       ) * (1/255.0f);
-        }
-    }
-
-    public static void load_BGRA_8888_hb(Object base, long addr, float[] dst) {
-        int val;
-        if (base instanceof byte[]) {
-            val = (int) BYTE_ARRAY_AS_INT.get((byte[]) base, (int) addr);
-        } else {
-            val = ((int[]) base)[(int) (addr>>2)];
-        }
-        if (NATIVE_BIG_ENDIAN) {
-            dst[0] = ((val >>>  8) & 0xff) * (1/255.0f);
-            dst[1] = ((val >>> 16) & 0xff) * (1/255.0f);
-            dst[2] = ((val >>> 24)       ) * (1/255.0f);
-            dst[3] = ((val       ) & 0xff) * (1/255.0f);
-        } else {
-            dst[0] = ((val >>> 16) & 0xff) * (1/255.0f);
-            dst[1] = ((val >>>  8) & 0xff) * (1/255.0f);
-            dst[2] = ((val       ) & 0xff) * (1/255.0f);
-            dst[3] = ((val >>> 24)       ) * (1/255.0f);
-        }
-    }
-
-    public static void load_GRAY_8_hb(Object base, long addr, float[] dst) {
-        float y = (((byte[]) base)[(int) addr] & 0xff) * (1/255.0f);
-        dst[0] = dst[1] = dst[2] = y;
-        dst[3] = 1.0f;
-    }
-
-    public static void load_GRAY_ALPHA_88_hb(Object base, long addr, float[] dst) {
-        int val = (short) BYTE_ARRAY_AS_SHORT.get((byte[]) base, (int) addr);
-        if (NATIVE_BIG_ENDIAN) {
-            float y = ((val >>> 8) & 0xff) * (1/255.0f);
-            dst[0] = dst[1] = dst[2] = y;
-            dst[3] = ((val      ) & 0xff) * (1/255.0f);
-        } else {
-            float y = ((val      ) & 0xff) * (1/255.0f);
-            dst[0] = dst[1] = dst[2] = y;
-            dst[3] = ((val >>> 8) & 0xff) * (1/255.0f);
-        }
-    }
-
-    public static void load_ALPHA_8_hb(Object base, long addr, float[] dst) {
+    public static void load_ALPHA_F32(long addr, float[] dst) {
         dst[0] = dst[1] = dst[2] = 0.0f;
-        dst[3] = (((byte[]) base)[(int) addr] & 0xff) * (1/255.0f);
+        dst[3] = MemoryUtil.memGetFloat(addr);
     }
 
-    public static void load_R_16_hb(Object base, long addr, float[] dst) {
-        dst[0] = (((short[]) base)[(int) (addr>>1)] & 0xffff) * (1/65535.0f);
-        dst[1] = dst[2] = 0.0f;
-        dst[3] = 1.0f;
-    }
+    private static float unpack_ufloat(int raw, int mant_bits) {
+        final int mant_mask = (1 << mant_bits) - 1;
+        final int exp  = (raw >>> mant_bits) & 0x1F;
+        final int mant = raw & mant_mask;
 
-    public static void load_RG_1616_hb(Object base, long addr, float[] dst) {
-        short[] hb = (short[]) base;
-        int index = (int) (addr>>1);
-        dst[0] = (hb[index]   & 0xffff) * (1/65535.0f);
-        dst[1] = (hb[index+1] & 0xffff) * (1/65535.0f);
-        dst[2] = 0.0f;
-        dst[3] = 1.0f;
-    }
-
-    public static void load_RGB_161616_hb(Object base, long addr, float[] dst) {
-        short[] hb = (short[]) base;
-        int index = (int) (addr>>1);
-        for (int i = 0; i < 3; i++) {
-            dst[i] = (hb[index+i] & 0xffff) * (1/65535.0f);
+        if (exp == 0) {
+            if (mant == 0) return 0.0f;
+            // Subnormal: (mant / 2^mant_bits) * 2^-14
+            float scale = Float.intBitsToFloat((-(14 + mant_bits) + 127) << 23);
+            return mant * scale;
         }
-        dst[3] = 1.0f;
-    }
-
-    public static void load_RGBA_16161616_hb(Object base, long addr, float[] dst) {
-        short[] hb = (short[]) base;
-        int index = (int) (addr>>1);
-        for (int i = 0; i < 4; i++) {
-            dst[i] = (hb[index+i] & 0xffff) * (1/65535.0f);
+        if (exp == 31) {
+            return (mant == 0) ? Float.POSITIVE_INFINITY : Float.NaN;
         }
+        // Normal: rebias exponent from bias 15 to IEEE-754 float32 bias 127
+        int f32_exp  = exp + (127 - 15);
+        int f32_mant = mant << (23 - mant_bits);
+        return Float.intBitsToFloat((f32_exp << 23) | f32_mant);
     }
 
-    public static void load_GRAY_16_hb(Object base, long addr, float[] dst) {
-        float y = (((short[]) base)[(int) (addr>>1)] & 0xffff) * (1/65535.0f);
-        dst[0] = dst[1] = dst[2] = y;
+    public static void load_RGB_111110(long addr, float[] dst) {
+        int packed = MemoryUtil.memGetInt(addr);
+        dst[0] = unpack_ufloat((packed       ) & 0x7FF, 6); // R
+        dst[1] = unpack_ufloat((packed >>> 11) & 0x7FF, 6); // G
+        dst[2] = unpack_ufloat((packed >>> 22) & 0x3FF, 5); // B
         dst[3] = 1.0f;
     }
 
-    public static void load_GRAY_ALPHA_1616_hb(Object base, long addr, float[] dst) {
-        short[] hb = (short[]) base;
-        int index = (int) (addr>>1);
-        float y = (hb[index] & 0xffff) * (1/65535.0f);
-        dst[0] = dst[1] = dst[2] = y;
-        dst[3] = (hb[index+1] & 0xffff) * (1/65535.0f);
-    }
+    public static void load_RGBE_9995(long addr, float[] dst) {
+        int packed = MemoryUtil.memGetInt(addr);
+        int r_m = (packed       ) & 0x1FF;
+        int g_m = (packed >>> 9 ) & 0x1FF;
+        int b_m = (packed >>> 18) & 0x1FF;
+        int exp = (packed >>> 27) & 0x1F;
 
-    public static void load_ALPHA_16_hb(Object base, long addr, float[] dst) {
-        dst[0] = dst[1] = dst[2] = 0.0f;
-        dst[3] = (((short[]) base)[(int) (addr>>1)] & 0xffff) * (1/65535.0f);
-    }
+        int scale_exp = exp - 24; // 15 (bias) + 9 (mantissa bits)
+        float scale = Float.intBitsToFloat((scale_exp + 127) << 23);
 
-    public static void load_R_F16_hb(Object base, long addr, float[] dst) {
-        dst[0] = MathUtil.halfToFloat(((short[]) base)[(int) (addr>>1)]);
-        dst[1] = dst[2] = 0.0f;
+        dst[0] = r_m * scale;
+        dst[1] = g_m * scale;
+        dst[2] = b_m * scale;
         dst[3] = 1.0f;
-    }
-
-    public static void load_RG_F16_hb(Object base, long addr, float[] dst) {
-        short[] hb = (short[]) base;
-        int index = (int) (addr>>1);
-        dst[0] = MathUtil.halfToFloat(hb[index]);
-        dst[1] = MathUtil.halfToFloat(hb[index+1]);
-        dst[2] = 0.0f;
-        dst[3] = 1.0f;
-    }
-
-    public static void load_RGBA_F16_hb(Object base, long addr, float[] dst) {
-        short[] hb = (short[]) base;
-        int index = (int) (addr>>1);
-        for (int i = 0; i < 4; i++) {
-            dst[i] = MathUtil.halfToFloat(hb[index+i]);
-        }
-    }
-
-    public static void load_ALPHA_F16_hb(Object base, long addr, float[] dst) {
-        dst[0] = dst[1] = dst[2] = 0.0f;
-        dst[3] = MathUtil.halfToFloat(((short[]) base)[(int) (addr>>1)]);
-    }
-
-    public static void load_R_F32_hb(Object base, long addr, float[] dst) {
-        dst[0] = ((float[]) base)[(int) (addr>>2)];
-        dst[1] = dst[2] = 0.0f;
-        dst[3] = 1.0f;
-    }
-
-    public static void load_RG_F32_hb(Object base, long addr, float[] dst) {
-        float[] hb = (float[]) base;
-        int index = (int) (addr>>2);
-        dst[0] = hb[index];
-        dst[1] = hb[index+1];
-        dst[2] = 0.0f;
-        dst[3] = 1.0f;
-    }
-
-    public static void load_RGBA_F32_hb(Object base, long addr, float[] dst) {
-        float[] hb = (float[]) base;
-        System.arraycopy(hb, (int) (addr>>2), dst, 0, 4);
     }
 
     /**
@@ -1366,62 +842,39 @@ public class PixelUtils {
      */
     @NonNull
     @Contract(pure = true)
-    public static PixelOp loadOp(@ColorInfo.ColorType int ct, boolean isU) {
-        if (isU) {
-            // off heap
-            return switch (ct) {
-                case ColorInfo.CT_BGR_565         -> PixelUtils::load_BGR_565_u;
-                case ColorInfo.CT_BGRA_5551       -> PixelUtils::load_BGRA_5551_u;
-                case ColorInfo.CT_RGBA_1010102    -> PixelUtils::load_RGBA_1010102_u;
-                case ColorInfo.CT_R_8             -> PixelUtils::load_R_8_u;
-                case ColorInfo.CT_RG_88           -> PixelUtils::load_RG_88_u;
-                case ColorInfo.CT_RGBA_8888       -> PixelUtils::load_RGBA_8888_u;
-                case ColorInfo.CT_GRAY_8          -> PixelUtils::load_GRAY_8_u;
-                case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::load_GRAY_ALPHA_88_u;
-                case ColorInfo.CT_ALPHA_8         -> PixelUtils::load_ALPHA_8_u;
-                case ColorInfo.CT_R_16            -> PixelUtils::load_R_16_u;
-                case ColorInfo.CT_RG_1616         -> PixelUtils::load_RG_1616_u;
-                case ColorInfo.CT_RGBA_16161616   -> PixelUtils::load_RGBA_16161616_u;
-                case ColorInfo.CT_GRAY_16         -> PixelUtils::load_GRAY_16_u;
-                case ColorInfo.CT_GRAY_ALPHA_1616 -> PixelUtils::load_GRAY_ALPHA_1616_u;
-                case ColorInfo.CT_ALPHA_16        -> PixelUtils::load_ALPHA_16_u;
-                case ColorInfo.CT_R_F16           -> PixelUtils::load_R_F16_u;
-                case ColorInfo.CT_RG_F16          -> PixelUtils::load_RG_F16_u;
-                case ColorInfo.CT_RGBA_F16        -> PixelUtils::load_RGBA_F16_u;
-                case ColorInfo.CT_ALPHA_F16       -> PixelUtils::load_ALPHA_F16_u;
-                case ColorInfo.CT_R_F32           -> PixelUtils::load_R_F32_u;
-                case ColorInfo.CT_RG_F32          -> PixelUtils::load_RG_F32_u;
-                case ColorInfo.CT_RGBA_F32        -> PixelUtils::load_RGBA_F32_u;
-                default -> throw new AssertionError(ct);
-            };
-        } else {
-            // heap
-            return switch (ct) {
-                case ColorInfo.CT_BGR_565         -> PixelUtils::load_BGR_565_hb;
-                case ColorInfo.CT_BGRA_5551       -> PixelUtils::load_BGRA_5551_hb;
-                case ColorInfo.CT_RGBA_1010102    -> PixelUtils::load_RGBA_1010102_hb;
-                case ColorInfo.CT_R_8             -> PixelUtils::load_R_8_hb;
-                case ColorInfo.CT_RG_88           -> PixelUtils::load_RG_88_hb;
-                case ColorInfo.CT_RGBA_8888       -> PixelUtils::load_RGBA_8888_hb;
-                case ColorInfo.CT_GRAY_8          -> PixelUtils::load_GRAY_8_hb;
-                case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::load_GRAY_ALPHA_88_hb;
-                case ColorInfo.CT_ALPHA_8         -> PixelUtils::load_ALPHA_8_hb;
-                case ColorInfo.CT_R_16            -> PixelUtils::load_R_16_hb;
-                case ColorInfo.CT_RG_1616         -> PixelUtils::load_RG_1616_hb;
-                case ColorInfo.CT_RGBA_16161616   -> PixelUtils::load_RGBA_16161616_hb;
-                case ColorInfo.CT_GRAY_16         -> PixelUtils::load_GRAY_16_hb;
-                case ColorInfo.CT_GRAY_ALPHA_1616 -> PixelUtils::load_GRAY_ALPHA_1616_hb;
-                case ColorInfo.CT_ALPHA_16        -> PixelUtils::load_ALPHA_16_hb;
-                case ColorInfo.CT_R_F16           -> PixelUtils::load_R_F16_hb;
-                case ColorInfo.CT_RG_F16          -> PixelUtils::load_RG_F16_hb;
-                case ColorInfo.CT_RGBA_F16        -> PixelUtils::load_RGBA_F16_hb;
-                case ColorInfo.CT_ALPHA_F16       -> PixelUtils::load_ALPHA_F16_hb;
-                case ColorInfo.CT_R_F32           -> PixelUtils::load_R_F32_hb;
-                case ColorInfo.CT_RG_F32          -> PixelUtils::load_RG_F32_hb;
-                case ColorInfo.CT_RGBA_F32        -> PixelUtils::load_RGBA_F32_hb;
-                default -> throw new AssertionError(ct);
-            };
-        }
+    public static PixelOp loadOp(@ColorInfo.ColorType int ct) {
+        return switch (ct) {
+            case ColorInfo.CT_BGR_565         -> PixelUtils::load_BGR_565;
+            case ColorInfo.CT_BGRA_5551       -> PixelUtils::load_BGRA_5551;
+            case ColorInfo.CT_RGBA_1010102    -> PixelUtils::load_RGBA_1010102;
+            case ColorInfo.CT_R_8             -> PixelUtils::load_R_8;
+            case ColorInfo.CT_RG_88           -> PixelUtils::load_RG_88;
+            case ColorInfo.CT_RGBA_8888       -> PixelUtils::load_RGBA_8888;
+            case ColorInfo.CT_GRAY_8          -> PixelUtils::load_GRAY_8;
+            case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::load_GRAY_ALPHA_88;
+            case ColorInfo.CT_ALPHA_8         -> PixelUtils::load_ALPHA_8;
+            case ColorInfo.CT_R_16            -> PixelUtils::load_R_16;
+            case ColorInfo.CT_RG_1616         -> PixelUtils::load_RG_1616;
+            case ColorInfo.CT_RGBA_16161616   -> PixelUtils::load_RGBA_16161616;
+            case ColorInfo.CT_GRAY_16         -> PixelUtils::load_GRAY_16;
+            case ColorInfo.CT_GRAY_ALPHA_1616 -> PixelUtils::load_GRAY_ALPHA_1616;
+            case ColorInfo.CT_ALPHA_16        -> PixelUtils::load_ALPHA_16;
+            case ColorInfo.CT_R_F16           -> PixelUtils::load_R_F16;
+            case ColorInfo.CT_RG_F16          -> PixelUtils::load_RG_F16;
+            case ColorInfo.CT_RGBA_F16        -> PixelUtils::load_RGBA_F16;
+            case ColorInfo.CT_GRAY_F16        -> PixelUtils::load_GRAY_F16;
+            case ColorInfo.CT_GRAY_ALPHA_F16  -> PixelUtils::load_GRAY_ALPHA_F16;
+            case ColorInfo.CT_ALPHA_F16       -> PixelUtils::load_ALPHA_F16;
+            case ColorInfo.CT_R_F32           -> PixelUtils::load_R_F32;
+            case ColorInfo.CT_RG_F32          -> PixelUtils::load_RG_F32;
+            case ColorInfo.CT_RGBA_F32        -> PixelUtils::load_RGBA_F32;
+            case ColorInfo.CT_GRAY_F32        -> PixelUtils::load_GRAY_F32;
+            case ColorInfo.CT_GRAY_ALPHA_F32  -> PixelUtils::load_GRAY_ALPHA_F32;
+            case ColorInfo.CT_ALPHA_F32       -> PixelUtils::load_ALPHA_F32;
+            case ColorInfo.CT_RGB_111110      -> PixelUtils::load_RGB_111110;
+            case ColorInfo.CT_RGBE_9995       -> PixelUtils::load_RGBE_9995;
+            default -> throw new AssertionError(ct);
+        };
     }
     //@formatter:on
 
@@ -1429,16 +882,14 @@ public class PixelUtils {
 
     //@formatter:off
 
-    //---- off heap ----
-
-    public static void store_BGR_565_u(Object base, long addr, float[] src) {
+    public static void store_BGR_565(long addr, float[] src) {
         int val = (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 31 + .5f)       |
                   (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 63 + .5f) << 5  |
                   (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 31 + .5f) << 11;
         MemoryUtil.memPutShort(addr, (short) val);
     }
 
-    public static void store_BGRA_5551_u(Object base, long addr, float[] src) {
+    public static void store_BGRA_5551(long addr, float[] src) {
         int val = (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 31 + .5f)       |
                   (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 31 + .5f) << 5  |
                   (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 31 + .5f) << 10 |
@@ -1446,7 +897,7 @@ public class PixelUtils {
         MemoryUtil.memPutShort(addr, (short) val);
     }
 
-    public static void store_RGBA_1010102_u(Object base, long addr, float[] src) {
+    public static void store_RGBA_1010102(long addr, float[] src) {
         int val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 1023 + .5f)       |
                   (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 1023 + .5f) << 10 |
                   (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 1023 + .5f) << 20 |
@@ -1454,457 +905,211 @@ public class PixelUtils {
         MemoryUtil.memPutInt(addr, val);
     }
 
-    public static void store_BGRA_1010102_u(Object base, long addr, float[] src) {
-        int val = (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 1023 + .5f)       |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 1023 + .5f) << 10 |
-                  (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 1023 + .5f) << 20 |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) *    3 + .5f) << 30;
-        MemoryUtil.memPutInt(addr, val);
-    }
-
-    public static void store_R_8_u(Object base, long addr, float[] src) {
+    public static void store_R_8(long addr, float[] src) {
         byte val = (byte) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f);
         MemoryUtil.memPutByte(addr, val);
     }
 
-    public static void store_RG_88_u(Object base, long addr, float[] src) {
+    public static void store_RG_88(long addr, float[] src) {
         int val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f) << 8 |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f)      ;
-        } else {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f)      |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) << 8 ;
-        }
+        val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f)      |
+              (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) << 8 ;
         MemoryUtil.memPutShort(addr, (short) val);
     }
 
-    public static void store_RGB_888_u(Object base, long addr, float[] src) {
-        for (int i = 0; i < 3; i++) {
-            MemoryUtil.memPutByte(addr+i, (byte) (MathUtil.clamp(src[i], 0.0f, 1.0f) * 255 + .5f));
-        }
-    }
-
-    public static void store_RGBX_8888_u(Object base, long addr, float[] src) {
+    public static void store_RGBA_8888(long addr, float[] src) {
         int val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f) << 24 |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) << 16 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f) <<  8 |
-                  255;
-        } else {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f)       |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) <<  8 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f) << 16 |
-                  255 << 24;
-        }
+        val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f)       |
+              (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) <<  8 |
+              (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f) << 16 |
+              (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f) << 24 ;
         MemoryUtil.memPutInt(addr, val);
     }
 
-    public static void store_RGBA_8888_u(Object base, long addr, float[] src) {
-        int val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f) << 24 |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) << 16 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f) <<  8 |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f)       ;
-        } else {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f)       |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) <<  8 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f) << 16 |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f) << 24 ;
-        }
-        MemoryUtil.memPutInt(addr, val);
-    }
-
-    public static void store_BGRA_8888_u(Object base, long addr, float[] src) {
-        int val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f) <<  8 |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) << 16 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f) << 24 |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f)       ;
-        } else {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f) << 16 |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) <<  8 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f)       |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f) << 24 ;
-        }
-        MemoryUtil.memPutInt(addr, val);
-    }
-
-    public static void store_GRAY_8_u(Object base, long addr, float[] src) {
-        float y = MathUtil.clamp(src[0], 0.0f, 1.0f) * 0.2126f +
-                  MathUtil.clamp(src[1], 0.0f, 1.0f) * 0.7152f +
-                  MathUtil.clamp(src[2], 0.0f, 1.0f) * 0.0722f;
+    public static void store_GRAY_8(long addr, float[] src) {
+        float y = MathUtil.clamp(src[1], 0.0f, 1.0f);
         byte val = (byte) (y * 255 + .5f);
         MemoryUtil.memPutByte(addr, val);
     }
 
-    public static void store_GRAY_ALPHA_88_u(Object base, long addr, float[] src) {
-        float y = MathUtil.clamp(src[0], 0.0f, 1.0f) * 0.2126f +
-                  MathUtil.clamp(src[1], 0.0f, 1.0f) * 0.7152f +
-                  MathUtil.clamp(src[2], 0.0f, 1.0f) * 0.0722f;
+    public static void store_GRAY_ALPHA_88(long addr, float[] src) {
+        float y = MathUtil.clamp(src[1], 0.0f, 1.0f);
         int val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = (int) (y * 255 + .5f) << 8 |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f)     ;
-        } else {
-            val = (int) (y * 255 + .5f)      |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f) << 8;
-        }
+        val = (int) (y * 255 + .5f)      |
+              (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f) << 8;
         MemoryUtil.memPutShort(addr, (short) val);
     }
 
-    public static void store_ALPHA_8_u(Object base, long addr, float[] src) {
+    public static void store_ALPHA_8(long addr, float[] src) {
         byte val = (byte) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f);
         MemoryUtil.memPutByte(addr, val);
     }
 
-    public static void store_R_16_u(Object base, long addr, float[] src) {
+    public static void store_R_16(long addr, float[] src) {
         short val = (short) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 65535 + .5f);
         MemoryUtil.memPutShort(addr, val);
     }
 
-    public static void store_RG_1616_u(Object base, long addr, float[] src) {
+    public static void store_RG_1616(long addr, float[] src) {
         int val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 65535 + .5f) << 16 |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 65535 + .5f)       ;
-        } else {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 65535 + .5f)       |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 65535 + .5f) << 16 ;
-        }
+        val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 65535 + .5f)       |
+              (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 65535 + .5f) << 16 ;
         MemoryUtil.memPutInt(addr, val);
     }
 
-    public static void store_RGB_161616_u(Object base, long addr, float[] src) {
-        for (int i = 0; i < 3; i++) {
-            MemoryUtil.memPutShort(addr+(i<<1), (short) (MathUtil.clamp(src[i], 0.0f, 1.0f) * 65535 + .5f));
-        }
-    }
-
-    public static void store_RGBA_16161616_u(Object base, long addr, float[] src) {
+    public static void store_RGBA_16161616(long addr, float[] src) {
         long val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = (long) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 65535 + .5f) << 48 |
-                  (long) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 65535 + .5f) << 32 |
-                  (long) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 65535 + .5f) << 16 |
-                  (long) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 65535 + .5f)       ;
-        } else {
-            val = (long) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 65535 + .5f)       |
-                  (long) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 65535 + .5f) << 16 |
-                  (long) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 65535 + .5f) << 32 |
-                  (long) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 65535 + .5f) << 48 ;
-        }
+        val = (long) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 65535 + .5f)       |
+              (long) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 65535 + .5f) << 16 |
+              (long) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 65535 + .5f) << 32 |
+              (long) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 65535 + .5f) << 48 ;
         MemoryUtil.memPutLong(addr, val);
     }
 
-    public static void store_GRAY_16_u(Object base, long addr, float[] src) {
-        float y = MathUtil.clamp(src[0], 0.0f, 1.0f) * 0.2126f +
-                  MathUtil.clamp(src[1], 0.0f, 1.0f) * 0.7152f +
-                  MathUtil.clamp(src[2], 0.0f, 1.0f) * 0.0722f;
+    public static void store_GRAY_16(long addr, float[] src) {
+        float y = MathUtil.clamp(src[1], 0.0f, 1.0f);
         short val = (short) (y * 65535 + .5f);
         MemoryUtil.memPutShort(addr, val);
     }
 
-    public static void store_GRAY_ALPHA_1616_u(Object base, long addr, float[] src) {
-        float y = MathUtil.clamp(src[0], 0.0f, 1.0f) * 0.2126f +
-                  MathUtil.clamp(src[1], 0.0f, 1.0f) * 0.7152f +
-                  MathUtil.clamp(src[2], 0.0f, 1.0f) * 0.0722f;
+    public static void store_GRAY_ALPHA_1616(long addr, float[] src) {
+        float y = MathUtil.clamp(src[1], 0.0f, 1.0f);
         short r = (short) (y * 65535 + .5f);
         short g = (short) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 65535 + .5f);
         MemoryUtil.memPutShort(addr, r);
         MemoryUtil.memPutShort(addr+2, g);
     }
 
-    public static void store_ALPHA_16_u(Object base, long addr, float[] src) {
+    public static void store_ALPHA_16(long addr, float[] src) {
         short val = (short) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 65535 + .5f);
         MemoryUtil.memPutShort(addr, val);
     }
 
-    public static void store_R_F16_u(Object base, long addr, float[] src) {
+    public static void store_R_F16(long addr, float[] src) {
         short val = MathUtil.floatToHalf(src[0]);
         MemoryUtil.memPutShort(addr, val);
     }
 
     @SuppressWarnings("PointlessArithmeticExpression")
-    public static void store_RG_F16_u(Object base, long addr, float[] src) {
+    public static void store_RG_F16(long addr, float[] src) {
         short r = MathUtil.floatToHalf(src[0]);
         short g = MathUtil.floatToHalf(src[1]);
         MemoryUtil.memPutShort(addr+0, r);
         MemoryUtil.memPutShort(addr+2, g);
     }
 
-    public static void store_RGBA_F16_u(Object base, long addr, float[] src) {
+    public static void store_RGBA_F16(long addr, float[] src) {
         for (int i = 0; i < 4; i++) {
             MemoryUtil.memPutShort(addr + (i<<1), MathUtil.floatToHalf(src[i]));
         }
     }
 
-    public static void store_ALPHA_F16_u(Object base, long addr, float[] src) {
+    public static void store_GRAY_F16(long addr, float[] src) {
+        short val = MathUtil.floatToHalf(src[1]);
+        MemoryUtil.memPutShort(addr, val);
+    }
+
+    public static void store_GRAY_ALPHA_F16(long addr, float[] src) {
+        MemoryUtil.memPutShort(addr, MathUtil.floatToHalf(src[1]));
+        MemoryUtil.memPutShort(addr+2, MathUtil.floatToHalf(src[3]));
+    }
+
+    public static void store_ALPHA_F16(long addr, float[] src) {
         short val = MathUtil.floatToHalf(src[3]);
         MemoryUtil.memPutShort(addr, val);
     }
 
-    public static void store_R_F32_u(Object base, long addr, float[] src) {
+    public static void store_R_F32(long addr, float[] src) {
         MemoryUtil.memPutFloat(addr, src[0]);
     }
 
     @SuppressWarnings("PointlessArithmeticExpression")
-    public static void store_RG_F32_u(Object base, long addr, float[] src) {
+    public static void store_RG_F32(long addr, float[] src) {
         MemoryUtil.memPutFloat(addr +  0, src[0]);
         MemoryUtil.memPutFloat(addr +  4, src[1]);
     }
 
     @SuppressWarnings("PointlessArithmeticExpression")
-    public static void store_RGBA_F32_u(Object base, long addr, float[] src) {
+    public static void store_RGBA_F32(long addr, float[] src) {
         MemoryUtil.memPutFloat(addr +  0, src[0]);
         MemoryUtil.memPutFloat(addr +  4, src[1]);
         MemoryUtil.memPutFloat(addr +  8, src[2]);
         MemoryUtil.memPutFloat(addr + 12, src[3]);
     }
 
-    //---- heap ----
-
-    public static void store_BGR_565_hb(Object base, long addr, float[] src) {
-        int val = (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 31 + .5f)       |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 63 + .5f) << 5  |
-                  (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 31 + .5f) << 11;
-        ((short[]) base)[(int) (addr>>1)] = (short) val;
+    public static void store_GRAY_F32(long addr, float[] src) {
+        MemoryUtil.memPutFloat(addr, src[1]);
     }
 
-    public static void store_BGRA_5551_hb(Object base, long addr, float[] src) {
-        int val = (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 31 + .5f)       |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 31 + .5f) << 5  |
-                  (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 31 + .5f) << 10 |
-                  (src[3] >= 0.5f ? (1 << 15) : 0); // NaN to 0
-        ((short[]) base)[(int) (addr>>1)] = (short) val;
+    public static void store_GRAY_ALPHA_F32(long addr, float[] src) {
+        MemoryUtil.memPutFloat(addr, src[1]);
+        MemoryUtil.memPutFloat(addr+4, src[3]);
     }
 
-    public static void store_RGBA_1010102_hb(Object base, long addr, float[] src) {
-        int val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 1023 + .5f)       |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 1023 + .5f) << 10 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 1023 + .5f) << 20 |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) *    3 + .5f) << 30;
-        ((int[]) base)[(int) (addr>>2)] = val;
+    public static void store_ALPHA_F32(long addr, float[] src) {
+        MemoryUtil.memPutFloat(addr, src[3]);
     }
 
-    public static void store_BGRA_1010102_hb(Object base, long addr, float[] src) {
-        int val = (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 1023 + .5f)       |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 1023 + .5f) << 10 |
-                  (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 1023 + .5f) << 20 |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) *    3 + .5f) << 30;
-        ((int[]) base)[(int) (addr>>2)] = val;
-    }
+    private static int pack_ufloat(float f, int mant_bits) {
+        final int shift      = 23 - mant_bits;
+        final int max_finite = (30 << mant_bits) | ((1 << mant_bits) - 1);
 
-    public static void store_R_8_hb(Object base, long addr, float[] src) {
-        byte val = (byte) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f);
-        ((byte[]) base)[(int) addr] = val;
-    }
+        int bits = Float.floatToRawIntBits(f);
+        int abs  = bits & 0x7FFFFFFF;
 
-    public static void store_RG_88_hb(Object base, long addr, float[] src) {
-        int val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f) << 8 |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f)      ;
-        } else {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f)      |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) << 8 ;
+        if (abs > 0x7F800000) return (0x1F << mant_bits) | 1;   // NaN
+        if (bits < 0)         return 0;                         // Negative -0 -Inf to 0
+        if (abs == 0x7F800000) return 0x1F << mant_bits;        // +Inf
+
+        // Less than 2^-14, subnormal, code = round(f * 2^(14+mant_bits))
+        if (abs < 0x38800000) {
+            return (int) Math.rint(f * Float.intBitsToFloat((14 + mant_bits + 127) << 23));
         }
-        BYTE_ARRAY_AS_SHORT.set((byte[]) base, (int) addr, (short) val);
+
+        int v = abs - (112 << 23);
+        v = (v + ((1 << (shift - 1)) - 1) + ((v >>> shift) & 1)) >>> shift;
+        return Math.min(v, max_finite); // clamp
     }
 
-    public static void store_RGB_888_hb(Object base, long addr, float[] src) {
-        byte[] hb = (byte[]) base;
-        int index = (int) (addr);
-        for (int i = 0; i < 3; i++) {
-            hb[index+i] = (byte) (MathUtil.clamp(src[i], 0.0f, 1.0f) * 255 + .5f);
+    public static void store_RGB_111110(long addr, float[] src) {
+        int packed = pack_ufloat(src[0], 6)
+                   | pack_ufloat(src[1], 6) << 11
+                   | pack_ufloat(src[2], 5) << 22;
+        MemoryUtil.memPutInt(addr, packed);
+    }
+
+    private static final float RGB9E5_MAX = 65408.0f;       // (511/512) * 2^16
+
+    private static float rgb9e5_clamp(float x) {
+        return x > 0.0f ? Math.min(x, RGB9E5_MAX) : 0.0f;   // NaN to 0
+    }
+
+    public static void store_RGBE_9995(long addr, float[] src) {
+        float r = rgb9e5_clamp(src[0]);
+        float g = rgb9e5_clamp(src[1]);
+        float b = rgb9e5_clamp(src[2]);
+
+        float maxrgb = Math.max(r, Math.max(g, b));
+
+        // floor(log2(maxrgb))
+        int floor_log2 = ((Float.floatToRawIntBits(maxrgb) >>> 23) & 0xFF) - 127;
+        int exp_shared = Math.max(-16, floor_log2) + 16;         // 0..31
+
+        // denom = 2^(exp_shared - 24)
+        float inv = Float.intBitsToFloat((24 - exp_shared + 127) << 23);
+
+        // floor(x + 0.5)
+        int maxm = (int) ((double) (maxrgb * inv) + 0.5);
+        if (maxm == 512) {
+            exp_shared++;
+            inv *= 0.5f;
         }
-    }
 
-    public static void store_RGBX_8888_hb(Object base, long addr, float[] src) {
-        int val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f) << 24 |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) << 16 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f) <<  8 |
-                  255;
-        } else {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f)       |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) <<  8 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f) << 16 |
-                  255 << 24;
-        }
-        if (base instanceof byte[]) {
-            BYTE_ARRAY_AS_INT.set((byte[]) base, (int) addr, val);
-        } else {
-            ((int[]) base)[(int) (addr>>2)] = val;
-        }
-    }
+        int rm = (int) ((double) (r * inv) + 0.5);
+        int gm = (int) ((double) (g * inv) + 0.5);
+        int bm = (int) ((double) (b * inv) + 0.5);
 
-    public static void store_RGBA_8888_hb(Object base, long addr, float[] src) {
-        int val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f) << 24 |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) << 16 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f) <<  8 |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f)       ;
-        } else {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f)       |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) <<  8 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f) << 16 |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f) << 24 ;
-        }
-        if (base instanceof byte[]) {
-            BYTE_ARRAY_AS_INT.set((byte[]) base, (int) addr, val);
-        } else {
-            ((int[]) base)[(int) (addr>>2)] = val;
-        }
-    }
-
-    public static void store_BGRA_8888_hb(Object base, long addr, float[] src) {
-        int val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f) <<  8 |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) << 16 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f) << 24 |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f)       ;
-        } else {
-            val = (int) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 255 + .5f) << 16 |
-                  (int) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 255 + .5f) <<  8 |
-                  (int) (MathUtil.clamp(src[2], 0.0f, 1.0f) * 255 + .5f)       |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f) << 24 ;
-        }
-        if (base instanceof byte[]) {
-            BYTE_ARRAY_AS_INT.set((byte[]) base, (int) addr, val);
-        } else {
-            ((int[]) base)[(int) (addr>>2)] = val;
-        }
-    }
-
-    public static void store_GRAY_8_hb(Object base, long addr, float[] src) {
-        float y = MathUtil.clamp(src[0], 0.0f, 1.0f) * 0.2126f +
-                  MathUtil.clamp(src[1], 0.0f, 1.0f) * 0.7152f +
-                  MathUtil.clamp(src[2], 0.0f, 1.0f) * 0.0722f;
-        byte val = (byte) (y * 255 + .5f);
-        ((byte[]) base)[(int) addr] = val;
-    }
-
-    public static void store_GRAY_ALPHA_88_hb(Object base, long addr, float[] src) {
-        float y = MathUtil.clamp(src[0], 0.0f, 1.0f) * 0.2126f +
-                  MathUtil.clamp(src[1], 0.0f, 1.0f) * 0.7152f +
-                  MathUtil.clamp(src[2], 0.0f, 1.0f) * 0.0722f;
-        int val;
-        if (NATIVE_BIG_ENDIAN) {
-            val = (int) (y * 255 + .5f) << 8 |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f)     ;
-        } else {
-            val = (int) (y * 255 + .5f)      |
-                  (int) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f) << 8;
-        }
-        BYTE_ARRAY_AS_SHORT.set((byte[]) base, (int) addr, (short) val);
-    }
-
-    public static void store_ALPHA_8_hb(Object base, long addr, float[] src) {
-        byte val = (byte) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 255 + .5f);
-        ((byte[]) base)[(int) addr] = val;
-    }
-
-    public static void store_R_16_hb(Object base, long addr, float[] src) {
-        short val = (short) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 65535 + .5f);
-        ((short[]) base)[(int) (addr>>1)] = val;
-    }
-
-    public static void store_RG_1616_hb(Object base, long addr, float[] src) {
-        short[] hb = (short[]) base;
-        int index = (int) (addr>>1);
-        hb[index] = (short) (MathUtil.clamp(src[0], 0.0f, 1.0f) * 65535 + .5f);
-        hb[index+1] = (short) (MathUtil.clamp(src[1], 0.0f, 1.0f) * 65535 + .5f);
-    }
-
-    public static void store_RGB_161616_hb(Object base, long addr, float[] src) {
-        short[] hb = (short[]) base;
-        int index = (int) (addr>>1);
-        for (int i = 0; i < 3; i++) {
-            hb[index+i] = (short) (MathUtil.clamp(src[i], 0.0f, 1.0f) * 65535 + .5f);
-        }
-    }
-
-    public static void store_RGBA_16161616_hb(Object base, long addr, float[] src) {
-        short[] hb = (short[]) base;
-        int index = (int) (addr>>1);
-        for (int i = 0; i < 4; i++) {
-            hb[index+i] = (short) (MathUtil.clamp(src[i], 0.0f, 1.0f) * 65535 + .5f);
-        }
-    }
-
-    public static void store_GRAY_16_hb(Object base, long addr, float[] src) {
-        float y = MathUtil.clamp(src[0], 0.0f, 1.0f) * 0.2126f +
-                  MathUtil.clamp(src[1], 0.0f, 1.0f) * 0.7152f +
-                  MathUtil.clamp(src[2], 0.0f, 1.0f) * 0.0722f;
-        short val = (short) (y * 65535 + .5f);
-        ((short[]) base)[(int) (addr>>1)] = val;
-    }
-
-    public static void store_GRAY_ALPHA_1616_hb(Object base, long addr, float[] src) {
-        float y = MathUtil.clamp(src[0], 0.0f, 1.0f) * 0.2126f +
-                  MathUtil.clamp(src[1], 0.0f, 1.0f) * 0.7152f +
-                  MathUtil.clamp(src[2], 0.0f, 1.0f) * 0.0722f;
-        short r = (short) (y * 65535 + .5f);
-        short g = (short) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 65535 + .5f);
-        short[] hb = (short[]) base;
-        int index = (int) (addr>>1);
-        hb[index] = r;
-        hb[index+1] = g;
-    }
-
-    public static void store_ALPHA_16_hb(Object base, long addr, float[] src) {
-        short val = (short) (MathUtil.clamp(src[3], 0.0f, 1.0f) * 65535 + .5f);
-        ((short[]) base)[(int) (addr>>1)] = val;
-    }
-
-    public static void store_R_F16_hb(Object base, long addr, float[] src) {
-        short val = MathUtil.floatToHalf(src[0]);
-        ((short[]) base)[(int) (addr>>1)] = val;
-    }
-
-    public static void store_RG_F16_hb(Object base, long addr, float[] src) {
-        short r = MathUtil.floatToHalf(src[0]);
-        short g = MathUtil.floatToHalf(src[1]);
-        short[] hb = (short[]) base;
-        int index = (int) (addr>>1);
-        hb[index] = r;
-        hb[index+1] = g;
-    }
-
-    public static void store_RGBA_F16_hb(Object base, long addr, float[] src) {
-        short[] hb = (short[]) base;
-        int index = (int) (addr>>1);
-        for (int i = 0; i < 4; i++) {
-            hb[index+i] = MathUtil.floatToHalf(src[i]);
-        }
-    }
-
-    public static void store_ALPHA_F16_hb(Object base, long addr, float[] src) {
-        short val = MathUtil.floatToHalf(src[3]);
-        ((short[]) base)[(int) (addr>>1)] = val;
-    }
-
-    public static void store_R_F32_hb(Object base, long addr, float[] src) {
-        ((float[]) base)[(int) (addr>>2)] = src[0];
-    }
-
-    public static void store_RG_F32_hb(Object base, long addr, float[] src) {
-        float[] hb = (float[]) base;
-        int index = (int) (addr>>2);
-        hb[index] = src[0];
-        hb[index+1] = src[1];
-    }
-
-    public static void store_RGBA_F32_hb(Object base, long addr, float[] src) {
-        float[] hb = (float[]) base;
-        System.arraycopy(src, 0, hb, (int) (addr>>2), 4);
+        MemoryUtil.memPutInt(addr, rm | gm << 9 | bm << 18 | exp_shared << 27);
     }
 
     /**
@@ -1912,62 +1117,39 @@ public class PixelUtils {
      */
     @NonNull
     @Contract(pure = true)
-    public static PixelOp storeOp(@ColorInfo.ColorType int ct, boolean isU) {
-        if (isU) {
-            // off heap
-            return switch (ct) {
-                case ColorInfo.CT_BGR_565         -> PixelUtils::store_BGR_565_u;
-                case ColorInfo.CT_BGRA_5551       -> PixelUtils::store_BGRA_5551_u;
-                case ColorInfo.CT_RGBA_1010102    -> PixelUtils::store_RGBA_1010102_u;
-                case ColorInfo.CT_R_8             -> PixelUtils::store_R_8_u;
-                case ColorInfo.CT_RG_88           -> PixelUtils::store_RG_88_u;
-                case ColorInfo.CT_RGBA_8888       -> PixelUtils::store_RGBA_8888_u;
-                case ColorInfo.CT_GRAY_8          -> PixelUtils::store_GRAY_8_u;
-                case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::store_GRAY_ALPHA_88_u;
-                case ColorInfo.CT_ALPHA_8         -> PixelUtils::store_ALPHA_8_u;
-                case ColorInfo.CT_R_16            -> PixelUtils::store_R_16_u;
-                case ColorInfo.CT_RG_1616         -> PixelUtils::store_RG_1616_u;
-                case ColorInfo.CT_RGBA_16161616   -> PixelUtils::store_RGBA_16161616_u;
-                case ColorInfo.CT_GRAY_16         -> PixelUtils::store_GRAY_16_u;
-                case ColorInfo.CT_GRAY_ALPHA_1616 -> PixelUtils::store_GRAY_ALPHA_1616_u;
-                case ColorInfo.CT_ALPHA_16        -> PixelUtils::store_ALPHA_16_u;
-                case ColorInfo.CT_R_F16           -> PixelUtils::store_R_F16_u;
-                case ColorInfo.CT_RG_F16          -> PixelUtils::store_RG_F16_u;
-                case ColorInfo.CT_RGBA_F16        -> PixelUtils::store_RGBA_F16_u;
-                case ColorInfo.CT_ALPHA_F16       -> PixelUtils::store_ALPHA_F16_u;
-                case ColorInfo.CT_R_F32           -> PixelUtils::store_R_F32_u;
-                case ColorInfo.CT_RG_F32          -> PixelUtils::store_RG_F32_u;
-                case ColorInfo.CT_RGBA_F32        -> PixelUtils::store_RGBA_F32_u;
-                default -> throw new AssertionError(ct);
-            };
-        } else {
-            // heap
-            return switch (ct) {
-                case ColorInfo.CT_BGR_565         -> PixelUtils::store_BGR_565_hb;
-                case ColorInfo.CT_BGRA_5551       -> PixelUtils::store_BGRA_5551_hb;
-                case ColorInfo.CT_RGBA_1010102    -> PixelUtils::store_RGBA_1010102_hb;
-                case ColorInfo.CT_R_8             -> PixelUtils::store_R_8_hb;
-                case ColorInfo.CT_RG_88           -> PixelUtils::store_RG_88_hb;
-                case ColorInfo.CT_RGBA_8888       -> PixelUtils::store_RGBA_8888_hb;
-                case ColorInfo.CT_GRAY_8          -> PixelUtils::store_GRAY_8_hb;
-                case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::store_GRAY_ALPHA_88_hb;
-                case ColorInfo.CT_ALPHA_8         -> PixelUtils::store_ALPHA_8_hb;
-                case ColorInfo.CT_R_16            -> PixelUtils::store_R_16_hb;
-                case ColorInfo.CT_RG_1616         -> PixelUtils::store_RG_1616_hb;
-                case ColorInfo.CT_RGBA_16161616   -> PixelUtils::store_RGBA_16161616_hb;
-                case ColorInfo.CT_GRAY_16         -> PixelUtils::store_GRAY_16_hb;
-                case ColorInfo.CT_GRAY_ALPHA_1616 -> PixelUtils::store_GRAY_ALPHA_1616_hb;
-                case ColorInfo.CT_ALPHA_16        -> PixelUtils::store_ALPHA_16_hb;
-                case ColorInfo.CT_R_F16           -> PixelUtils::store_R_F16_hb;
-                case ColorInfo.CT_RG_F16          -> PixelUtils::store_RG_F16_hb;
-                case ColorInfo.CT_RGBA_F16        -> PixelUtils::store_RGBA_F16_hb;
-                case ColorInfo.CT_ALPHA_F16       -> PixelUtils::store_ALPHA_F16_hb;
-                case ColorInfo.CT_R_F32           -> PixelUtils::store_R_F32_hb;
-                case ColorInfo.CT_RG_F32          -> PixelUtils::store_RG_F32_hb;
-                case ColorInfo.CT_RGBA_F32        -> PixelUtils::store_RGBA_F32_hb;
-                default -> throw new AssertionError(ct);
-            };
-        }
+    public static PixelOp storeOp(@ColorInfo.ColorType int ct) {
+        return switch (ct) {
+            case ColorInfo.CT_BGR_565         -> PixelUtils::store_BGR_565;
+            case ColorInfo.CT_BGRA_5551       -> PixelUtils::store_BGRA_5551;
+            case ColorInfo.CT_RGBA_1010102    -> PixelUtils::store_RGBA_1010102;
+            case ColorInfo.CT_R_8             -> PixelUtils::store_R_8;
+            case ColorInfo.CT_RG_88           -> PixelUtils::store_RG_88;
+            case ColorInfo.CT_RGBA_8888       -> PixelUtils::store_RGBA_8888;
+            case ColorInfo.CT_GRAY_8          -> PixelUtils::store_GRAY_8;
+            case ColorInfo.CT_GRAY_ALPHA_88   -> PixelUtils::store_GRAY_ALPHA_88;
+            case ColorInfo.CT_ALPHA_8         -> PixelUtils::store_ALPHA_8;
+            case ColorInfo.CT_R_16            -> PixelUtils::store_R_16;
+            case ColorInfo.CT_RG_1616         -> PixelUtils::store_RG_1616;
+            case ColorInfo.CT_RGBA_16161616   -> PixelUtils::store_RGBA_16161616;
+            case ColorInfo.CT_GRAY_16         -> PixelUtils::store_GRAY_16;
+            case ColorInfo.CT_GRAY_ALPHA_1616 -> PixelUtils::store_GRAY_ALPHA_1616;
+            case ColorInfo.CT_ALPHA_16        -> PixelUtils::store_ALPHA_16;
+            case ColorInfo.CT_R_F16           -> PixelUtils::store_R_F16;
+            case ColorInfo.CT_RG_F16          -> PixelUtils::store_RG_F16;
+            case ColorInfo.CT_RGBA_F16        -> PixelUtils::store_RGBA_F16;
+            case ColorInfo.CT_GRAY_F16        -> PixelUtils::store_GRAY_F16;
+            case ColorInfo.CT_GRAY_ALPHA_F16  -> PixelUtils::store_GRAY_ALPHA_F16;
+            case ColorInfo.CT_ALPHA_F16       -> PixelUtils::store_ALPHA_F16;
+            case ColorInfo.CT_R_F32           -> PixelUtils::store_R_F32;
+            case ColorInfo.CT_RG_F32          -> PixelUtils::store_RG_F32;
+            case ColorInfo.CT_RGBA_F32        -> PixelUtils::store_RGBA_F32;
+            case ColorInfo.CT_GRAY_F32        -> PixelUtils::store_GRAY_F32;
+            case ColorInfo.CT_GRAY_ALPHA_F32  -> PixelUtils::store_GRAY_ALPHA_F32;
+            case ColorInfo.CT_ALPHA_F32       -> PixelUtils::store_ALPHA_F32;
+            case ColorInfo.CT_RGB_111110      -> PixelUtils::store_RGB_111110;
+            case ColorInfo.CT_RGBE_9995       -> PixelUtils::store_RGBE_9995;
+            default -> throw new AssertionError(ct);
+        };
     }
     //@formatter:on
 
@@ -1981,70 +1163,116 @@ public class PixelUtils {
 
     /**
      * Performs color type, alpha type, and color space conversion.
-     * Addresses (offsets) must be aligned to bytes-per-pixel (except for non-power-of-two),
+     * Addresses must be aligned to bytes-per-pixel (except for RGBA_F32),
      * scaling is not allowed.
      */
     public static boolean convertPixels(@NonNull Pixmap src, @NonNull Pixmap dst) {
-        return convertPixels(src.getInfo(), src.getBase(), src.getAddress(), src.getRowBytes(),
-                dst.getInfo(), dst.getBase(), dst.getAddress(), dst.getRowBytes(), false);
+        return convertPixels(src.getInfo(), src.getAddress(), src.getRowBytes(),
+                dst.getInfo(), dst.getAddress(), dst.getRowBytes(), false);
     }
 
     /**
      * Performs color type, alpha type, color space, and origin conversion.
-     * Addresses (offsets) must be aligned to bytes-per-pixel (except for non-power-of-two),
+     * Addresses must be aligned to bytes-per-pixel (except for RGBA_F32),
      * scaling is not allowed.
      */
     public static boolean convertPixels(@NonNull Pixmap src, @NonNull Pixmap dst, boolean flipY) {
-        return convertPixels(src.getInfo(), src.getBase(), src.getAddress(), src.getRowBytes(),
-                dst.getInfo(), dst.getBase(), dst.getAddress(), dst.getRowBytes(), flipY);
+        return convertPixels(src.getInfo(), src.getAddress(), src.getRowBytes(),
+                dst.getInfo(), dst.getAddress(), dst.getRowBytes(), flipY);
     }
 
     /**
      * Performs color type, alpha type, and color space conversion.
-     * Addresses (offsets) must be aligned to bytes-per-pixel (except for non-power-of-two),
+     * Addresses must be aligned to bytes-per-pixel (except for RGBA_F32),
      * scaling is not allowed.
      */
-    public static boolean convertPixels(@NonNull ImageInfo srcInfo, Object srcBase,
+    public static boolean convertPixels(@NonNull ImageInfo srcInfo,
                                         long srcAddr, long srcRowBytes,
-                                        @NonNull ImageInfo dstInfo, Object dstBase,
+                                        @NonNull ImageInfo dstInfo,
                                         long dstAddr, long dstRowBytes) {
-        return convertPixels(srcInfo, srcBase, srcAddr, srcRowBytes,
-                dstInfo, dstBase, dstAddr, dstRowBytes, false);
+        return convertPixels(srcInfo, srcAddr, srcRowBytes,
+                dstInfo, dstAddr, dstRowBytes, false);
     }
 
     /**
      * Performs color type, alpha type, color space, and origin conversion.
-     * Addresses (offsets) must be aligned to bytes-per-pixel (except for non-power-of-two),
+     * Addresses must be aligned to bytes-per-pixel (except for RGBA_F32),
      * scaling is not allowed.
      */
-    public static boolean convertPixels(@NonNull ImageInfo srcInfo, Object srcBase,
+    public static boolean convertPixels(@NonNull ImageInfo srcInfo,
                                         long srcAddr, long srcRowBytes,
-                                        @NonNull ImageInfo dstInfo, Object dstBase,
+                                        @NonNull ImageInfo dstInfo,
                                         long dstAddr, long dstRowBytes,
                                         boolean flipY) {
-        return convertPixels(srcInfo, srcBase, srcAddr, srcRowBytes, dstInfo, dstBase, dstAddr, dstRowBytes,
+        return convertPixels(srcInfo, srcAddr, srcRowBytes, dstInfo, dstAddr, dstRowBytes,
                 flipY, ColorTransform.RELATIVE_COLORIMETRIC, ChromaticAdaptation.BRADFORD);
     }
 
-    private static int checkAlignment(Object base, long addr, long rowBytes, @ColorInfo.ColorType int ct) {
+    private static int checkAlignment(long addr, long rowBytes, @ColorInfo.ColorType int ct) {
         int bpp = ColorInfo.bytesPerPixel(ct);
-        if (!ColorInfo.validMemoryAddress(ct, base, addr)) {
+        if (!ColorInfo.validAlignment(ct, addr)) {
             return 0;
         }
-        if (!ColorInfo.validMemoryAddress(ct, null, rowBytes)) {
+        if (!ColorInfo.validAlignment(ct, rowBytes)) {
             return 0;
         }
         return bpp;
     }
 
+    private static final int[] LOWP_CAN = {
+            ColorInfo.CT_BGR_565,
+            ColorInfo.CT_BGRA_5551,
+            ColorInfo.CT_R_8,
+            ColorInfo.CT_ALPHA_8,
+            ColorInfo.CT_GRAY_8,
+            ColorInfo.CT_RG_88,
+            ColorInfo.CT_GRAY_ALPHA_88,
+            ColorInfo.CT_RGBA_8888,
+            // ---
+            ColorInfo.CT_RGBA_1010102,
+            ColorInfo.CT_R_16,
+            ColorInfo.CT_ALPHA_16,
+            ColorInfo.CT_GRAY_16,
+            ColorInfo.CT_RG_1616,
+            ColorInfo.CT_GRAY_ALPHA_1616,
+            ColorInfo.CT_RGBA_16161616,
+    };
+
+    private static boolean useLowp(int srcCT, int dstCT) {
+        int si = -1;
+        for (int i = 0; i < LOWP_CAN.length; i++) {
+            if (LOWP_CAN[i] == srcCT) {
+                si = i;
+                break;
+            }
+        }
+        int di = -1;
+        for (int i = 0; i < LOWP_CAN.length; i++) {
+            if (LOWP_CAN[i] == dstCT) {
+                di = i;
+                break;
+            }
+        }
+        if (si == -1 || di == -1) {
+            // either is float
+            return false;
+        }
+        // 8 is CT_RGBA_1010102
+        if (si >= 8 && di >= 8) {
+            // both are higher than 8 bits
+            return false;
+        }
+        return true;
+    }
+
     /**
      * Performs color type, alpha type, color space, and origin conversion.
-     * Addresses (offsets) must be aligned to bytes-per-pixel (except for non-power-of-two),
+     * Addresses must be aligned to bytes-per-pixel (except for RGBA_F32),
      * scaling is not allowed.
      */
-    public static boolean convertPixels(@NonNull ImageInfo srcInfo, Object srcBase,
+    public static boolean convertPixels(@NonNull ImageInfo srcInfo,
                                         long srcAddr, long srcRowBytes,
-                                        @NonNull ImageInfo dstInfo, Object dstBase,
+                                        @NonNull ImageInfo dstInfo,
                                         long dstAddr, long dstRowBytes,
                                         boolean flipY, int renderingIntent,
                                         @NonNull ChromaticAdaptation adaptation) {
@@ -2055,16 +1283,16 @@ public class PixelUtils {
                 srcInfo.height() != dstInfo.height()) {
             return false;
         }
-        if ((srcBase == null && srcAddr == MemoryUtil.NULL) ||
-                (dstBase == null && dstAddr == MemoryUtil.NULL)) {
+        if ((srcAddr == MemoryUtil.NULL) ||
+                (dstAddr == MemoryUtil.NULL)) {
             return false;
         }
         if (srcRowBytes < srcInfo.minRowBytes() ||
                 dstRowBytes < dstInfo.minRowBytes()) {
             return false;
         }
-        int srcBpp = checkAlignment(srcBase, srcAddr, srcRowBytes, srcInfo.colorType());
-        int dstBpp = checkAlignment(dstBase, dstAddr, dstRowBytes, dstInfo.colorType());
+        int srcBpp = checkAlignment(srcAddr, srcRowBytes, srcInfo.colorType());
+        int dstBpp = checkAlignment(dstAddr, dstRowBytes, dstInfo.colorType());
         if (srcBpp == 0 || dstBpp == 0) {
             return false;
         }
@@ -2112,8 +1340,8 @@ public class PixelUtils {
 
         // We can copy the pixels when no color type, alpha type, or color space changes.
         if (srcCT == dstCT && !csXform && flags == 0) {
-            copyImage(srcBase, srcAddr, srcRowBytes,
-                    dstBase, dstAddr, dstRowBytes,
+            copyImage(srcAddr, srcRowBytes,
+                    dstAddr, dstRowBytes,
                     srcInfo.minRowBytes(), height, flipY);
             return true;
         }
@@ -2127,14 +1355,14 @@ public class PixelUtils {
                 ColorInfo.maxBitsPerChannel(srcCT) <= 8 &&
                 ColorInfo.maxBitsPerChannel(dstCT) <= 8) {
             // low precision pipeline
-            final PixelLoad load = load(srcCT, srcBase == null);
-            final PixelStore store = store(dstCT, dstBase == null);
+            final PixelLoad load = load(srcCT);
+            final PixelStore store = store(dstCT);
 
             for (int i = 0; i < height; i++) {
                 long nextSrcAddr = srcAddr + srcRowBytes;
                 long nextDstAddr = dstAddr + dstRowBytes;
                 for (int j = 0; j < width; j++) {
-                    store.store(dstBase, dstAddr, load.load(srcBase, srcAddr));
+                    store.store(dstAddr, load.load(srcAddr));
                     srcAddr += srcBpp;
                     dstAddr += dstBpp;
                 }
@@ -2143,18 +1371,18 @@ public class PixelUtils {
             }
         } else {
             // high precision pipeline
-            final PixelOp load = loadOp(srcCT, srcBase == null);
+            final PixelOp load = loadOp(srcCT);
             final boolean unpremul = (flags & kColorSpaceXformFlagUnpremul) != 0;
             final ColorTransform transform = csXform ? new ColorTransform(srcCS, dstCS, renderingIntent, adaptation) : null;
             final boolean premul = (flags & kColorSpaceXformFlagPremul) != 0;
-            final PixelOp store = storeOp(dstCT, dstBase == null);
+            final PixelOp store = storeOp(dstCT);
 
             float[] col = new float[4];
             for (int i = 0; i < height; i++) {
                 long nextSrcAddr = srcAddr + srcRowBytes;
                 long nextDstAddr = dstAddr + dstRowBytes;
                 for (int j = 0; j < width; j++) {
-                    load.op(srcBase, srcAddr, col);
+                    load.op(srcAddr, col);
                     if (unpremul) {
                         float scale = 1.0f / col[3];
                         if (!Float.isFinite(scale)) { // NaN or Inf
@@ -2173,7 +1401,7 @@ public class PixelUtils {
                         col[1] *= scale;
                         col[2] *= scale;
                     }
-                    store.op(dstBase, dstAddr, col);
+                    store.op(dstAddr, col);
                     srcAddr += srcBpp;
                     dstAddr += dstBpp;
                 }

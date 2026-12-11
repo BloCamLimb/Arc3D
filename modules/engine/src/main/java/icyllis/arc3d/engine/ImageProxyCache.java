@@ -235,8 +235,6 @@ public final class ImageProxyCache {
                 int sampleCount,
                 int surfaceFlags,
                 String label) {
-            //TODO implement fast pixel transfer from heap array
-            assert mPixels.getBase() == null;
             /*@SharedPtr
             Image texture = provider.createTexture(
                     width, height,

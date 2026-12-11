@@ -171,9 +171,7 @@ public class VerticesStep extends GeometryStep {
                 MemoryUtil.memPutFloat(vertexData+4, positions[(index<<1)+1]);
                 vertexData += 8;
                 if (mHasColor) {
-                    int color = colors[index];
-                    MemoryUtil.memPutInt(vertexData,
-                            PixelUtils.NATIVE_BIG_ENDIAN ? Integer.reverseBytes(color) : color);
+                    MemoryUtil.memPutInt(vertexData, colors[index]);
                     vertexData += 4;
                 }
                 if (mHasTexCoords) {
@@ -189,9 +187,7 @@ public class VerticesStep extends GeometryStep {
                 MemoryUtil.memPutFloat(vertexData+4, positions[(i<<1)+1]);
                 vertexData += 8;
                 if (mHasColor) {
-                    int color = colors[i];
-                    MemoryUtil.memPutInt(vertexData,
-                            PixelUtils.NATIVE_BIG_ENDIAN ? Integer.reverseBytes(color) : color);
+                    MemoryUtil.memPutInt(vertexData, colors[i]);
                     vertexData += 4;
                 }
                 if (mHasTexCoords) {

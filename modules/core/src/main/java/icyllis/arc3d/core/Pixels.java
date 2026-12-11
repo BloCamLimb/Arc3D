@@ -27,14 +27,13 @@ import org.lwjgl.system.NativeType;
 import java.util.function.LongConsumer;
 
 /**
- * This class is the smart container for pixel memory.<br>
+ * This class is the smart container for native pixel memory.<br>
  * This class may be shared/accessed between multiple threads.
  */
 public class Pixels extends RefCnt {
 
     protected final int mWidth;
     protected final int mHeight;
-    protected final Object mBase;
     protected final long mAddress;
     protected final int mRowBytes;
     protected final LongConsumer mFreeFn;
@@ -46,20 +45,17 @@ public class Pixels extends RefCnt {
      * <var>rowBytes</var> should be width times bpp, or larger.
      * <var>freeFn</var> is used to free the <var>address</var>.
      *
-     * @param base     array if heap buffer; may be null
-     * @param address  address if native buffer, or array offset; may be NULL
+     * @param address  native memory address; may be NULL
      * @param rowBytes size of one row of buffer; width times bpp, or larger
      * @param freeFn   free function for native buffer; may be null
      */
     public Pixels(int width,
                   int height,
-                  @Nullable Object base,
                   @NativeType("void *") long address,
                   int rowBytes,
                   @Nullable LongConsumer freeFn) {
         mWidth = width;
         mHeight = height;
-        mBase = base;
         mAddress = address;
         mRowBytes = rowBytes;
         mFreeFn = freeFn;
@@ -91,7 +87,7 @@ public class Pixels extends RefCnt {
             rowBytes = minRB;
         }
         if (!info.isValid() || minRB == 0 || rowBytes < minRB ||
-                !ColorInfo.validMemoryAddress(info.colorType(), null, rowBytes)) {
+                !ColorInfo.validAlignment(info.colorType(), rowBytes)) {
             throw new IllegalArgumentException();
         }
         long size = info.computeByteSize(rowBytes);
@@ -113,10 +109,10 @@ public class Pixels extends RefCnt {
             }
         }
         // the address is aligned to the size of any data type
-        assert ColorInfo.validMemoryAddress(info.colorType(), null, addr);
+        assert ColorInfo.validAlignment(info.colorType(), addr);
 
         return new Pixels(info.width(), info.height(),
-                null, addr, rowBytes, MemoryUtil::nmemFree);
+                addr, rowBytes, MemoryUtil::nmemFree);
     }
 
     @Override
@@ -135,15 +131,7 @@ public class Pixels extends RefCnt {
     }
 
     /**
-     * The array if heap buffer; may be null.
-     */
-    @Nullable
-    public Object getBase() {
-        return mBase;
-    }
-
-    /**
-     * The address if native buffer, or array offset; may be NULL.
+     * The native memory address; may be NULL.
      */
     public long getAddress() {
         return mAddress;
@@ -180,7 +168,6 @@ public class Pixels extends RefCnt {
         return "Pixels{" +
                 "mWidth=" + mWidth +
                 ", mHeight=" + mHeight +
-                ", mBase=" + mBase +
                 ", mAddress=0x" + Long.toHexString(mAddress) +
                 ", mRowBytes=" + mRowBytes +
                 ", mImmutable=" + mImmutable +

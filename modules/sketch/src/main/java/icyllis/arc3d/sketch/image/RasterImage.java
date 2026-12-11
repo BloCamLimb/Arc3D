@@ -68,7 +68,7 @@ public class RasterImage extends Image {
         if (!pixmap.getInfo().isValid() || pixmap.getRowBytes() < pixmap.getInfo().minRowBytes()) {
             return null;
         }
-        if (pixels.getAddress() == MemoryUtil.NULL && pixels.getBase() == null) {
+        if (pixels.getAddress() == MemoryUtil.NULL) {
             return null;
         }
         if (copyMode == COPY_MODE_ALWAYS || (!pixels.isImmutable() && copyMode != COPY_MODE_NEVER)) {
@@ -81,19 +81,17 @@ public class RasterImage extends Image {
                 return null;
             }
             PixelUtils.copyImage(
-                    pixels.getBase(),
                     pixels.getAddress(),
                     pixmap.getRowBytes(),
-                    null,
                     addr,
                     pixmap.getRowBytes(),
                     pixmap.getRowBytes(),
                     pixmap.getHeight()
             );
             Pixmap newPixmap = new Pixmap(pixmap.getInfo(),
-                    null, addr, pixmap.getRowBytes());
+                    addr, pixmap.getRowBytes());
             Pixels newPixels = new Pixels(pixmap.getWidth(), pixmap.getHeight(),
-                    null, addr, pixmap.getRowBytes(), MemoryUtil::nmemFree);
+                    addr, pixmap.getRowBytes(), MemoryUtil::nmemFree);
             newPixels.setImmutable();
             Image result = new RasterImage(newPixmap, newPixels, false);
             newPixels.unref();

@@ -42,13 +42,21 @@ public class TestLowpPixelLoad {
         Pixmap originalPixmap = new Pixmap(
                 info, pixels
         );
-        int[] colorTypes = {ColorInfo.CT_R_8, ColorInfo.CT_RG_88, ColorInfo.CT_RGB_888, ColorInfo.CT_RGBX_8888,
-                ColorInfo.CT_RGBA_8888, ColorInfo.CT_BGRA_8888, ColorInfo.CT_GRAY_16, ColorInfo.CT_GRAY_ALPHA_1616,
-                ColorInfo.CT_GRAY_8, ColorInfo.CT_GRAY_ALPHA_88, ColorInfo.CT_ALPHA_8,
-                ColorInfo.CT_R_16, ColorInfo.CT_RG_1616, ColorInfo.CT_RGBA_16161616, ColorInfo.CT_ALPHA_16,
-                ColorInfo.CT_R_F16, ColorInfo.CT_RG_F16, ColorInfo.CT_RGBA_F16, ColorInfo.CT_ALPHA_F16,
-                ColorInfo.CT_RGBA_F32, ColorInfo.CT_BGR_565, ColorInfo.CT_RGBA_1010102, ColorInfo.CT_BGRA_1010102,
-                ColorInfo.CT_BGRA_5551, ColorInfo.CT_R_F32, ColorInfo.CT_RG_F32, ColorInfo.CT_RGB_161616};
+        int[] colorTypes = {ColorInfo.CT_BGR_565,
+                ColorInfo.CT_BGRA_5551,
+                ColorInfo.CT_R_8,
+                ColorInfo.CT_ALPHA_8,
+                ColorInfo.CT_GRAY_8,
+                ColorInfo.CT_RG_88,
+                ColorInfo.CT_GRAY_ALPHA_88,
+                ColorInfo.CT_RGBA_8888,
+                ColorInfo.CT_RGBA_1010102,
+                ColorInfo.CT_R_16,
+                ColorInfo.CT_ALPHA_16,
+                ColorInfo.CT_GRAY_16,
+                ColorInfo.CT_RG_1616,
+                ColorInfo.CT_GRAY_ALPHA_1616,
+                ColorInfo.CT_RGBA_16161616,};
         for (int ct : colorTypes) {
             testForColorType(ct, originalPixmap);
         }
@@ -70,13 +78,13 @@ public class TestLowpPixelLoad {
 
         float[] col = new float[4];
         byte[] rgColors = {(byte) 252, 2, (byte) 152, 6};
-        for (int i = 0; i < 100000; i++) {
+        /*for (int i = 0; i < 100000; i++) {
             PixelUtils.load_RG_88_hb(rgColors, 2, col);
-        }
+        }*/
         System.out.println(Arrays.toString(col));
     }
 
-    public static void testForColorType(int ct, Pixmap originalPixmap) {
+    public static void testForColorType(@ColorInfo.ColorType int ct, Pixmap originalPixmap) {
         var newInfo = originalPixmap.getInfo().makeColorType(ct);
         var newPixels = Pixels.makeAllocate(newInfo, 0);
 
@@ -86,12 +94,12 @@ public class TestLowpPixelLoad {
         boolean res = PixelUtils.convertPixels(originalPixmap, convertedPixmap);
         assert res;
 
-        PixelUtils.PixelOp load = PixelUtils.loadOp(ct, convertedPixmap.getBase() == null);
+        PixelUtils.PixelOp load = PixelUtils.loadOp(ct);
         float[] color4f = new float[4];
         for (int y = newInfo.height() - 1; y >= 0; y--) {
             for (int x = newInfo.width() - 1; x >= 0; x--) {
-                int colA = convertedPixmap.getColor(x, y);
-                load.op(convertedPixmap.getBase(), convertedPixmap.getAddress(x, y), color4f);
+                int colA = convertedPixmap.getRawPixel(x, y);
+                load.op(convertedPixmap.getAddress(x, y), color4f);
                 int colB = Color.argb(color4f[3], color4f[0], color4f[1], color4f[2]);
                 if (colA != colB) {
                     throw new IllegalStateException(

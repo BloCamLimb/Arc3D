@@ -25,26 +25,23 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.system.NativeType;
 
-import java.util.Arrays;
 import java.util.Objects;
 
 /**
  * Immutable structure that pairs ImageInfo with pixels and row bytes.
  * <p>
- * This class does not try to manage the lifetime of pixels, unless it's backed
- * by a heap array, use {@link Pixels} to manage the native pixel memory.
+ * This class does not try to manage the lifetime of pixels, use {@link Pixels}
+ * to manage the native pixel memory.
  */
 public class Pixmap {
 
     @NonNull
     protected final ImageInfo mInfo;
-    @Nullable
-    protected final Object mBase;
     protected final long mAddress;
     protected final int mRowBytes;
 
     /**
-     * Creates {@link Pixmap} from info width, height, AlphaType, ColorType and ColorSpace.
+     * Creates {@link Pixmap} from info width, height, ColorType, AlphaType and ColorSpace.
      * <var>rowBytes</var> should be info.width() times info.bytesPerPixel(), or larger.
      * <p>
      * No parameter checking is performed; it is up to the caller to ensure that
@@ -52,21 +49,18 @@ public class Pixmap {
      * <p>
      * The memory lifetime of pixels is managed by the caller.
      *
-     * @param info     width, height, AlphaType, ColorType and ColorSpace
-     * @param base     array if heap buffer; may be null
-     * @param address  address if native buffer, or array offset; may be NULL
+     * @param info     width, height, ColorType, AlphaType and ColorSpace
+     * @param address  native memory address; may be NULL
      * @param rowBytes size of one row of buffer; width times bpp, or larger
      */
     public Pixmap(@NonNull ImageInfo info,
-                  @Nullable Object base,
                   @NativeType("const void *") long address,
                   int rowBytes) {
-        assert ColorInfo.validMemoryAddress(info.colorType(),
-                base, address);
-        assert ColorInfo.validMemoryAddress(info.colorType(),
-                null, rowBytes);
+        assert ColorInfo.validAlignment(info.colorType(),
+                address);
+        assert ColorInfo.validAlignment(info.colorType(),
+                rowBytes);
         mInfo = Objects.requireNonNull(info);
-        mBase = base;
         mAddress = address;
         mRowBytes = rowBytes;
     }
@@ -76,7 +70,7 @@ public class Pixmap {
      */
     public Pixmap(@NonNull ImageInfo info,
                   @RawPtr @NonNull Pixels pixels) {
-        this(info, pixels.getBase(), pixels.getAddress(), pixels.getRowBytes());
+        this(info, pixels.getAddress(), pixels.getRowBytes());
     }
 
     /**
@@ -84,7 +78,7 @@ public class Pixmap {
      */
     public Pixmap(@NonNull ImageInfo newInfo,
                   @NonNull Pixmap oldPixmap) {
-        this(newInfo, oldPixmap.mBase, oldPixmap.mAddress, oldPixmap.mRowBytes);
+        this(newInfo, oldPixmap.mAddress, oldPixmap.mRowBytes);
     }
 
     /**
@@ -132,17 +126,13 @@ public class Pixmap {
         return mInfo.colorSpace();
     }
 
-    /**
-     * The array if heap buffer; may be null.
-     */
-    @Nullable
     public Object getBase() {
-        return mBase;
+        return null;
     }
 
     /**
-     * The address if native buffer, the base address corresponding to the pixel origin,
-     * or array offset; may be NULL.
+     * The native memory address, the base address corresponding to the pixel origin;
+     * may be NULL.
      */
     public long getAddress() {
         return mAddress;
@@ -161,20 +151,19 @@ public class Pixmap {
     }
 
     /**
-     * Returns address/offset at (x, y). Returns NULL if {@link #getAddress()} is NULL
-     * and {@link #getBase()} is null.
+     * Returns address at (x, y). Returns NULL if {@link #getAddress()} is NULL.
      * <p>
      * Input is not validated, and return value is undefined if ColorType is unknown.
      *
      * @param x column index, zero or greater, and less than width()
      * @param y row index, zero or greater, and less than height()
-     * @return readable generic pointer/offset to pixel
+     * @return readable generic pointer to pixel
      */
     public long getAddress(int x, int y) {
         assert x < getWidth();
         assert y < getHeight();
         long addr = mAddress;
-        if (addr == MemoryUtil.NULL && mBase == null) {
+        if (addr == MemoryUtil.NULL) {
             return MemoryUtil.NULL;
         }
         return addr + (long) y * mRowBytes +
@@ -199,7 +188,7 @@ public class Pixmap {
         assert (r.y() < getHeight());
 
         return new Pixmap(
-                getInfo().makeWH(r.width(), r.height()), getBase(),
+                getInfo().makeWH(r.width(), r.height()),
                 getAddress(r.x(), r.y()), getRowBytes()
         );
     }
@@ -226,96 +215,86 @@ public class Pixmap {
     }
 
     /**
-     * Gets the pixel value at (x, y), and converts it to {@link ColorInfo#CT_BGRA_8888},
-     * {@link ColorInfo#AT_UNPREMUL}, and {@link ColorSpaces#SRGB}.
+     * Gets the pixel value at (x, y), and converts it to 0xAARRGGBB format,
+     * without alpha type or color space transformation.
      * <p>
      * Input is not validated: out of bounds values of x or y trigger an assertion error;
      * and returns undefined values or may crash. Fails if color type is unknown or
      * pixel data is NULL.
      * <p>
-     * If the color type is not one of the followings, or the colors are premultiplied,
-     * or the color space is not sRGB, cause an {@link UnsupportedOperationException}.
+     * If the color type is not one of the followings, cause an {@link UnsupportedOperationException}.
      * <ul>
      *     <li>{@link ColorInfo#CT_BGR_565}</li>
      *     <li>{@link ColorInfo#CT_BGRA_5551}</li>
      *     <li>{@link ColorInfo#CT_RGBA_1010102}</li>
-     *     <li>{@link ColorInfo#CT_BGRA_1010102}</li>
      *     <li>{@link ColorInfo#CT_R_8}</li>
      *     <li>{@link ColorInfo#CT_RG_88}</li>
-     *     <li>{@link ColorInfo#CT_RGB_888}</li>
      *     <li>{@link ColorInfo#CT_RGBA_8888}</li>
-     *     <li>{@link ColorInfo#CT_BGRA_8888}</li>
      *     <li>{@link ColorInfo#CT_GRAY_8}</li>
      *     <li>{@link ColorInfo#CT_GRAY_ALPHA_88}</li>
      *     <li>{@link ColorInfo#CT_ALPHA_8}</li>
+     *     <li>{@link ColorInfo#CT_R_16}</li>
+     *     <li>{@link ColorInfo#CT_RG_1616}</li>
+     *     <li>{@link ColorInfo#CT_RGBA_16161616}</li>
+     *     <li>{@link ColorInfo#CT_GRAY_16}</li>
+     *     <li>{@link ColorInfo#CT_GRAY_ALPHA_1616}</li>
+     *     <li>{@link ColorInfo#CT_ALPHA_16}</li>
      * </ul>
      *
      * @param x column index, zero or greater, and less than width()
      * @param y row index, zero or greater, and less than height()
-     * @return pixel converted to unpremultiplied color
-     * @throws UnsupportedOperationException not supported
-     * @see #getColor4f(int, int, float[])
+     * @return raw pixel value
+     * @throws UnsupportedOperationException color type not supported
+     * @see #getRawPixel(int, int, float[])
      */
     @ColorInt
-    public int getColor(int x, int y) {
-        assert getBase() != null || getAddress() != MemoryUtil.NULL;
+    public int getRawPixel(int x, int y) {
+        assert getAddress() != MemoryUtil.NULL;
         assert x < getWidth();
         assert y < getHeight();
-        var at = getAlphaType();
-        var cs = getColorSpace();
-        if (at != ColorInfo.AT_PREMUL && (cs == null || cs.isExtendedSRGB())) {
-            Object base = getBase();
-            return PixelUtils.load(getColorType(), base == null)
-                    .load(base, getAddress(x, y));
-        }
-        throw new UnsupportedOperationException();
+        return PixelUtils.load(getColorType())
+                .load(getAddress(x, y));
     }
 
     /**
-     * Sets the pixel value at (x, y), from {@link ColorInfo#CT_BGRA_8888} to {@link #getColorType()}.
-     * This method will not perform alpha type or color space transformation,
-     * the given color should have {@link #getAlphaType()} and be in {@link ColorSpaces#SRGB}.
+     * Sets the pixel value at (x, y), from 0xAARRGGBB to {@link #getColorType()}.
+     * This method will not perform alpha type or color space transformation.
      * <p>
      * Input is not validated: out of bounds values of x or y trigger an assertion error;
      * and returns undefined values or may crash. Fails if color type is unknown or
      * pixel data is NULL.
      * <p>
-     * If the color type is not one of the followings, or the colors are premultiplied,
-     * or the color space is not sRGB, cause an {@link UnsupportedOperationException}.
+     * If the color type is not one of the followings, cause an {@link UnsupportedOperationException}.
      * <ul>
      *     <li>{@link ColorInfo#CT_BGR_565}</li>
      *     <li>{@link ColorInfo#CT_BGRA_5551}</li>
      *     <li>{@link ColorInfo#CT_RGBA_1010102}</li>
-     *     <li>{@link ColorInfo#CT_BGRA_1010102}</li>
      *     <li>{@link ColorInfo#CT_R_8}</li>
      *     <li>{@link ColorInfo#CT_RG_88}</li>
-     *     <li>{@link ColorInfo#CT_RGB_888}</li>
      *     <li>{@link ColorInfo#CT_RGBA_8888}</li>
-     *     <li>{@link ColorInfo#CT_BGRA_8888}</li>
      *     <li>{@link ColorInfo#CT_GRAY_8}</li>
      *     <li>{@link ColorInfo#CT_GRAY_ALPHA_88}</li>
      *     <li>{@link ColorInfo#CT_ALPHA_8}</li>
+     *     <li>{@link ColorInfo#CT_R_16}</li>
+     *     <li>{@link ColorInfo#CT_RG_1616}</li>
+     *     <li>{@link ColorInfo#CT_RGBA_16161616}</li>
+     *     <li>{@link ColorInfo#CT_GRAY_16}</li>
+     *     <li>{@link ColorInfo#CT_GRAY_ALPHA_1616}</li>
+     *     <li>{@link ColorInfo#CT_ALPHA_16}</li>
      * </ul>
      *
      * @param x   column index, zero or greater, and less than width()
      * @param y   row index, zero or greater, and less than height()
-     * @param src unpremultiplied or opaque color to set
-     * @throws UnsupportedOperationException not supported
-     * @see #setColor4f(int, int, float[])
+     * @param src raw pixel to set
+     * @throws UnsupportedOperationException color type not supported
+     * @see #setRawPixel(int, int, float[])
      */
-    public void setColor(int x, int y, @ColorInt int src) {
-        assert getBase() != null || getAddress() != MemoryUtil.NULL;
+    public void setRawPixel(int x, int y, @ColorInt int src) {
+        assert getAddress() != MemoryUtil.NULL;
         assert x < getWidth();
         assert y < getHeight();
-        var at = getAlphaType();
-        var cs = getColorSpace();
-        if (at != ColorInfo.AT_PREMUL && (cs == null || cs.isExtendedSRGB())) {
-            Object base = getBase();
-            PixelUtils.store(getColorType(), base == null)
-                    .store(base, getAddress(x, y), src);
-            return;
-        }
-        throw new UnsupportedOperationException();
+        PixelUtils.store(getColorType())
+                .store(getAddress(x, y), src);
     }
 
     /**
@@ -331,13 +310,12 @@ public class Pixmap {
      * @param y   row index, zero or greater, and less than height()
      * @param dst pixel converted to float color
      */
-    public void getColor4f(int x, int y, @Size(4) float @NonNull [] dst) {
-        assert getBase() != null || getAddress() != MemoryUtil.NULL;
+    public void getRawPixel(int x, int y, @Size(4) float @NonNull [] dst) {
+        assert getAddress() != MemoryUtil.NULL;
         assert x < getWidth();
         assert y < getHeight();
-        Object base = getBase();
-        PixelUtils.loadOp(getColorType(), base == null)
-                .op(base, getAddress(x, y), dst);
+        PixelUtils.loadOp(getColorType())
+                .op(getAddress(x, y), dst);
     }
 
     /**
@@ -353,13 +331,12 @@ public class Pixmap {
      * @param y   row index, zero or greater, and less than height()
      * @param src float color to set
      */
-    public void setColor4f(int x, int y, @Size(4) float @NonNull [] src) {
-        assert getBase() != null || getAddress() != MemoryUtil.NULL;
+    public void setRawPixel(int x, int y, @Size(4) float @NonNull [] src) {
+        assert getAddress() != MemoryUtil.NULL;
         assert x < getWidth();
         assert y < getHeight();
-        Object base = getBase();
-        PixelUtils.storeOp(getColorType(), base == null)
-                .op(base, getAddress(x, y), src);
+        PixelUtils.storeOp(getColorType())
+                .op(getAddress(x, y), src);
     }
 
     /**
@@ -406,8 +383,8 @@ public class Pixmap {
     /**
      * Copies a rect of pixels from src into this, performs ColorType, AlphaType,
      * and ColorSpace conversion. Copy starts at (dstX, dstY), and does not exceed
-     * (width, height). Addresses (offsets) must be aligned to bytes-per-pixel
-     * (except for non-power-of-two), scaling is not allowed.
+     * (width, height). Addresses must be aligned to bytes-per-pixel
+     * (except for RGBA_F32), scaling is not allowed.
      * <p>
      * src specifies width, height, ColorType, AlphaType, ColorSpace, pixel storage,
      * and row bytes of source. src.rowBytes() specifics the gap from one source
@@ -488,8 +465,8 @@ public class Pixmap {
         ImageInfo srcInfo = src.getInfo().makeWH(w, h);
         ImageInfo dstInfo = getInfo().makeWH(w, h);
         return PixelUtils.convertPixels(
-                srcInfo, src.getBase(), srcAddr, src.getRowBytes(),
-                dstInfo, getBase(), dstAddr, getRowBytes(),
+                srcInfo, srcAddr, src.getRowBytes(),
+                dstInfo, dstAddr, getRowBytes(),
                 flipY, renderingIntent, adaptation
         );
     }
@@ -519,47 +496,29 @@ public class Pixmap {
             return false;
         }
 
-        Object base = getBase();
         int bpp = ColorInfo.bytesPerPixel(ct);
 
         // RGBA_F32 is the only type with a bpp of 16
         if (ct == ColorInfo.CT_RGBA_F32) {
             assert bpp == 16;
-            if (Float.floatToRawIntBits(color[0]) == 0 &&
-                    Float.floatToRawIntBits(color[1]) == 0 &&
-                    Float.floatToRawIntBits(color[2]) == 0 &&
-                    Float.floatToRawIntBits(color[3]) == 0) {
-                // fill with zeros
-                if (base != null) {
-                    float[] hb = (float[]) base;
-                    int elements = clip.width() * 4;
-                    for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                        int index = (int) (getAddress(clip.x(), y)>>2);
-                        Arrays.fill(hb, index, index + elements, 0);
-                    }
-                } else {
-                    long rowBytes = (long) clip.width() * 16;
-                    for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                        MemoryUtil.memSet(
-                                getAddress(clip.x(), y), 0, rowBytes);
-                    }
+            int c0 = Float.floatToRawIntBits(color[0]);
+            int v0 = (c0 & 0xFF) * 0x01010101;
+            if (c0 == v0 &&
+                    Float.floatToRawIntBits(color[1]) == v0 &&
+                    Float.floatToRawIntBits(color[2]) == v0 &&
+                    Float.floatToRawIntBits(color[3]) == v0) {
+                // fill with value
+                long rowBytes = (long) clip.width() * 16;
+                for (int y = clip.mTop; y < clip.mBottom; ++y) {
+                    MemoryUtil.memSet(
+                            getAddress(clip.x(), y), v0 & 0xFF, rowBytes);
                 }
             } else {
-                if (base != null) {
-                    for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                        long addr = getAddress(clip.x(), y);
-                        for (int i = 0, e = clip.width(); i < e; ++i) {
-                            PixelUtils.store_RGBA_F32_hb(base, addr, color);
-                            addr += 16;
-                        }
-                    }
-                } else {
-                    for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                        long addr = getAddress(clip.x(), y);
-                        for (int i = 0, e = clip.width(); i < e; ++i) {
-                            PixelUtils.store_RGBA_F32_u(null, addr, color);
-                            addr += 16;
-                        }
+                for (int y = clip.mTop; y < clip.mBottom; ++y) {
+                    long addr = getAddress(clip.x(), y);
+                    for (int i = 0, e = clip.width(); i < e; ++i) {
+                        PixelUtils.store_RGBA_F32(addr, color);
+                        addr += 16;
                     }
                 }
             }
@@ -571,8 +530,8 @@ public class Pixmap {
         try (var stack = MemoryStack.stackPush()) {
             // convert to ct
             long dst = stack.nmalloc(8, 8);
-            PixelUtils.storeOp(ct, true)
-                    .op(null, dst, color);
+            PixelUtils.storeOp(ct)
+                    .op(dst, color);
 
             boolean fast = true;
             byte v0 = MemoryUtil.memGetByte(dst);
@@ -586,107 +545,36 @@ public class Pixmap {
             if (fast) {
                 // fill with value
                 long rowBytes = (long) clip.width() * bpp;
-                if (base == null) {
-                    for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                        MemoryUtil.memSet(
-                                getAddress(clip.x(), y), v0 & 0xff, rowBytes);
-                    }
-                } else if (base instanceof byte[] hb) {
-                    for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                        long addr = getAddress(clip.x(), y);
-                        Arrays.fill(hb, (int) addr, (int) (addr+rowBytes), v0);
-                    }
-                } else if (base instanceof short[] hb) {
-                    short wideValue = (short) ((v0 & 0xFF) * 0x0101);
-                    for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                        long addr = getAddress(clip.x(), y);
-                        Arrays.fill(hb, (int) (addr>>1), (int) ((addr+rowBytes)>>1), wideValue);
-                    }
-                } else if (base instanceof int[] hb) {
-                    int wideValue = (v0 & 0xFF) * 0x01010101;
-                    for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                        long addr = getAddress(clip.x(), y);
-                        Arrays.fill(hb, (int) (addr>>2), (int) ((addr+rowBytes)>>2), wideValue);
-                    }
-                } else if (base instanceof float[] hb) {
-                    float wideValue = Float.intBitsToFloat((v0 & 0xFF) * 0x01010101);
-                    for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                        long addr = getAddress(clip.x(), y);
-                        Arrays.fill(hb, (int) (addr>>2), (int) ((addr+rowBytes)>>2), wideValue);
-                    }
-                } else {
-                    assert false;
+                for (int y = clip.mTop; y < clip.mBottom; ++y) {
+                    MemoryUtil.memSet(
+                            getAddress(clip.x(), y), v0 & 0xFF, rowBytes);
                 }
 
                 return true;
             }
 
-            vectorized: {
-                if (bpp == 2) {
-                    short value = MemoryUtil.memGetShort(dst);
-                    if (base == null) {
-                        for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                            long addr = getAddress(clip.x(), y);
-                            setPixel16(addr, value, clip.width());
-                        }
-                    } else if (base instanceof short[] hb) {
-                        // packed or single channel
-                        for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                            int index = (int) (getAddress(clip.x(), y) >> 1);
-                            Arrays.fill(hb, index, index + clip.width(), value);
-                        }
-                    } else {
-                        break vectorized;
-                    }
-                } else if (bpp == 4) {
-                    int value = MemoryUtil.memGetInt(dst);
-                    if (base == null) {
-                        for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                            long addr = getAddress(clip.x(), y);
-                            setPixel32(addr, value, clip.width());
-                        }
-                    } else if (base instanceof int[] hb) {
-                        // packed or single channel
-                        for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                            int index = (int) (getAddress(clip.x(), y) >> 2);
-                            Arrays.fill(hb, index, index + clip.width(), value);
-                        }
-                    } else if (base instanceof float[] hb) {
-                        // single channel
-                        float fValue = Float.intBitsToFloat(value);
-                        for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                            int index = (int) (getAddress(clip.x(), y) >> 2);
-                            Arrays.fill(hb, index, index + clip.width(), fValue);
-                        }
-                    } else {
-                        break vectorized;
-                    }
-                } else if (bpp == 8) {
-                    long value = MemoryUtil.memGetLong(dst);
-                    if (base == null) {
-                        for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                            long addr = getAddress(clip.x(), y);
-                            setPixel64(addr, value, clip.width());
-                        }
-                    } else {
-                        break vectorized;
-                    }
-                } else {
-                    assert false;
-                }
+            // vectorized
 
-                return true;
-            }
-
-            // heap slow path
-            assert base != null;
-            var store = PixelUtils.storeOp(ct, base == null);
-            for (int y = clip.mTop; y < clip.mBottom; ++y) {
-                long addr = getAddress(clip.x(), y);
-                for (int i = 0, e = clip.width(); i < e; ++i) {
-                    store.op(base, addr, color);
-                    addr += bpp;
+            if (bpp == 2) {
+                short value = MemoryUtil.memGetShort(dst);
+                for (int y = clip.mTop; y < clip.mBottom; ++y) {
+                    long addr = getAddress(clip.x(), y);
+                    setPixel16(addr, value, clip.width());
                 }
+            } else if (bpp == 4) {
+                int value = MemoryUtil.memGetInt(dst);
+                for (int y = clip.mTop; y < clip.mBottom; ++y) {
+                    long addr = getAddress(clip.x(), y);
+                    setPixel32(addr, value, clip.width());
+                }
+            } else if (bpp == 8) {
+                long value = MemoryUtil.memGetLong(dst);
+                for (int y = clip.mTop; y < clip.mBottom; ++y) {
+                    long addr = getAddress(clip.x(), y);
+                    setPixel64(addr, value, clip.width());
+                }
+            } else {
+                assert false;
             }
 
             return true;
@@ -756,7 +644,6 @@ public class Pixmap {
     public String toString() {
         return "Pixmap{" +
                 "mInfo=" + mInfo +
-                ", mBase=" + mBase +
                 ", mAddress=0x" + Long.toHexString(mAddress) +
                 ", mRowBytes=" + mRowBytes +
                 '}';

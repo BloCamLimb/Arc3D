@@ -67,27 +67,23 @@ public class ImageUploadTask extends Task {
 
     public static class MipLevel {
 
-        public Object mBase;
         public long mAddress;
         public int mRowBytes;
 
         public MipLevel() {
         }
 
-        public MipLevel(Object base, long address, int rowBytes) {
-            mBase = base;
+        public MipLevel(long address, int rowBytes) {
             mAddress = address;
             mRowBytes = rowBytes;
         }
 
         public MipLevel(Pixmap pixmap) {
-            mBase = pixmap.getBase();
             mAddress = pixmap.getAddress();
             mRowBytes = pixmap.getRowBytes();
         }
 
         public MipLevel(Pixels pixels) {
-            mBase = pixels.getBase();
             mAddress = pixels.getAddress();
             mRowBytes = pixels.getRowBytes();
         }
@@ -176,7 +172,7 @@ public class ImageUploadTask extends Task {
 
         ImageInfo dstImageInfo = ImageInfo.make(width, height, actualColorType, dstAlphaType, dstColorSpace);
         Pixmap dst = new Pixmap(
-                dstImageInfo, null, writer + mipOffset, (int) dstRowBytes
+                dstImageInfo, writer + mipOffset, (int) dstRowBytes
         );
         if (!imageGenerator.getPixels(dst)) {
             imageProxy.unref();
@@ -286,18 +282,15 @@ public class ImageUploadTask extends Task {
             long mipOffset = mipOffsetsAndRowBytes[mipLevel * 2];
             long dstRowBytes = mipOffsetsAndRowBytes[mipLevel * 2 + 1];
 
-            Object srcBase = level.mBase;
             long srcAddr = level.mAddress;
 
             ImageInfo srcImageInfo = ImageInfo.make(width, height, srcColorType, srcAlphaType, srcColorSpace);
             ImageInfo dstImageInfo = ImageInfo.make(width, height, actualColorType, dstAlphaType, dstColorSpace);
             boolean res = PixelUtils.convertPixels(
                     srcImageInfo,
-                    srcBase,
                     srcAddr,
                     srcRowBytes,
                     dstImageInfo,
-                    null,
                     writer + mipOffset,
                     dstRowBytes
             );
