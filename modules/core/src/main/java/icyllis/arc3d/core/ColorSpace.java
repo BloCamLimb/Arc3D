@@ -31,11 +31,10 @@ import java.util.Arrays;
  * how a color value is represented (for instance the {@link #MODEL_RGB RGB} color
  * model defines a color value as a triplet of numbers).</p>
  *
- * <p>Each component of a color must fall within a valid range, specific to each
- * color space, defined by {@link #getMinValue(int)} and {@link #getMaxValue(int)}
- * This range is commonly \([0..1]\). While it is recommended to use values in the
- * valid range, a color space always clamps input and output values when performing
- * operations such as converting to a different color space.</p>
+ * <p>While it is recommended to use values in the valid range, each component of
+ * the color has no range limitation, allowing operations in an extended range to
+ * support wide color gamuts. A color space never clamps input and output values
+ * when performing operations such as converting to a different color space.</p>
  *
  * <h3>Color model</h3>
  *
@@ -53,7 +52,7 @@ import java.util.Arrays;
  * pre-defined color spaces, simply invoke {@link ColorSpaces}:</p>
  *
  * <pre>{@code
- * ColorSpaceRGB srgb = ColorSpaces.SRGB;
+ * RGBColorSpace srgb = ColorSpaces.SRGB;
  * }</pre>
  *
  * <p>The {@link ColorSpaces} method always returns the same instance for a given
@@ -288,8 +287,8 @@ public abstract sealed class ColorSpace permits XYZColorSpace, RGBColorSpace,
         return switch (named) {
             case SRGB -> ColorSpaces.SRGB;
             case LINEAR_SRGB -> ColorSpaces.LINEAR_SRGB;
-            case EXTENDED_SRGB -> ColorSpaces.EXTENDED_SRGB;
-            case LINEAR_EXTENDED_SRGB -> ColorSpaces.LINEAR_EXTENDED_SRGB;
+            case EXTENDED_SRGB -> ColorSpaces.SRGB;
+            case LINEAR_EXTENDED_SRGB -> ColorSpaces.LINEAR_SRGB;
             case BT709 -> ColorSpaces.BT709;
             case BT2020 -> ColorSpaces.BT2020;
             case DCI_P3 -> ColorSpaces.DCI_P3;
@@ -416,18 +415,6 @@ public abstract sealed class ColorSpace permits XYZColorSpace, RGBColorSpace,
     }
 
     /**
-     * Returns whether this color space is a wide-gamut color space.
-     * An RGB color space is wide-gamut if its gamut entirely contains
-     * the {@link ColorSpaces#SRGB sRGB} gamut and if the area of its gamut is
-     * 90% of greater than the area of the {@link ColorSpaces#NTSC_1953 NTSC}
-     * gamut.
-     *
-     * @return True if this color space is a wide-gamut color space,
-     * false otherwise
-     */
-    public abstract boolean isWideGamut();
-
-    /**
      * <p>Indicates whether this color space is the sRGB color space or
      * equivalent to the sRGB color space.</p>
      * <p>A color space is considered sRGB if it meets all the following
@@ -455,35 +442,6 @@ public abstract sealed class ColorSpace permits XYZColorSpace, RGBColorSpace,
     public boolean isSRGB() {
         return false;
     }
-
-    /**
-     * Similar to {@link #isSRGB()}, but no range check.
-     */
-    public boolean isExtendedSRGB() {
-        return false;
-    }
-
-    /**
-     * Returns the minimum valid value for the specified component of this
-     * color space's color model.
-     *
-     * @param component The index of the component
-     * @return A floating point value less than {@link #getMaxValue(int)}
-     * @see #getMaxValue(int)
-     * @see #getComponentCount()
-     */
-    public abstract float getMinValue(@Range(from = 0, to = 3) int component);
-
-    /**
-     * Returns the maximum valid value for the specified component of this
-     * color space's color model.
-     *
-     * @param component The index of the component
-     * @return A floating point value greater than {@link #getMinValue(int)}
-     * @see #getMinValue(int)
-     * @see #getComponentCount()
-     */
-    public abstract float getMaxValue(@Range(from = 0, to = 3) int component);
 
 
     /**
@@ -560,19 +518,6 @@ public abstract sealed class ColorSpace permits XYZColorSpace, RGBColorSpace,
     @Size(min = 3)
     public abstract float @NonNull[] toXYZ(@Size(min = 3) float @NonNull[] v);
 
-    /**
-     * Similar to {@link #toXYZ}, but results are not clamped to {@link #getMinValue(int)} and
-     * {@link #getMaxValue(int)}.
-     *
-     * @param v An array of color components containing the color space's
-     *          color value to convert to XYZ, and large enough to hold
-     *          the resulting tristimulus XYZ values
-     * @return The array passed in parameter
-     * @see #toXYZ(float[])
-     */
-    @Size(min = 3)
-    public abstract float @NonNull[] toXYZExtended(@Size(min = 3) float @NonNull[] v);
-
 
     /**
      * <p>Converts tristimulus values from the CIE XYZ space to this
@@ -616,19 +561,6 @@ public abstract sealed class ColorSpace permits XYZColorSpace, RGBColorSpace,
     @Size(min = 3)
     public abstract float @NonNull[] fromXYZ(@Size(min = 3) float @NonNull[] v);
 
-    /**
-     * Similar to {@link #fromXYZ}, but results are not clamped to {@link #getMinValue(int)} and
-     * {@link #getMaxValue(int)}.
-     *
-     * @param v An array of color components containing the XYZ values
-     *          to convert from, and large enough to hold the number
-     *          of components of this color space's model
-     * @return The array passed in parameter
-     * @see #fromXYZ(float[])
-     */
-    @Size(min = 3)
-    public abstract float @NonNull[] fromXYZExtended(@Size(min = 3) float @NonNull[] v);
-
     @Override
     public int hashCode() {
         int result = mId;
@@ -644,16 +576,6 @@ public abstract sealed class ColorSpace permits XYZColorSpace, RGBColorSpace,
         ColorSpace that = (ColorSpace) o;
         return mId == that.mId &&
                 mModel == that.mModel &&
-                Arrays.equals(mWhitePoint, that.mWhitePoint);
-    }
-
-    public boolean equals(ColorSpace that, boolean extended) {
-        if (!extended) {
-            return equals(that);
-        }
-        if (this == that) return true;
-        if (that == null || getClass() != that.getClass()) return false;
-        return mModel == that.mModel &&
                 Arrays.equals(mWhitePoint, that.mWhitePoint);
     }
 

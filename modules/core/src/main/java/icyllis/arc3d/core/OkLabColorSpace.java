@@ -64,26 +64,7 @@ public final class OkLabColorSpace extends ColorSpace {
     }
 
     @Override
-    public boolean isWideGamut() {
-        return true;
-    }
-
-    @Override
-    public float getMinValue(@Range(from = 0, to = 3) int component) {
-        return component == 0 ? 0.0f : -0.5f;
-    }
-
-    @Override
-    public float getMaxValue(@Range(from = 0, to = 3) int component) {
-        return component == 0 ? 1.0f : 0.5f;
-    }
-
-    @Override
     public float @NonNull [] toXYZ(@Size(min = 3) float @NonNull [] v) {
-        v[0] = MathUtil.clamp(v[0], 0.0f, 1.0f);
-        v[1] = MathUtil.clamp(v[1], -0.5f, 0.5f);
-        v[2] = MathUtil.clamp(v[2], -0.5f, 0.5f);
-
         mul3x3Float3(INVERSE_M2, v);
 
         v[0] = v[0] * v[0] * v[0];
@@ -92,16 +73,6 @@ public final class OkLabColorSpace extends ColorSpace {
 
         mul3x3Float3(INVERSE_M1, v);
 
-        return v;
-    }
-
-    @Override
-    public float @NonNull [] toXYZExtended(@Size(min = 3) float @NonNull [] v) {
-        mul3x3Float3(INVERSE_M2, v);
-        v[0] = v[0] * v[0] * v[0];
-        v[1] = v[1] * v[1] * v[1];
-        v[2] = v[2] * v[2] * v[2];
-        mul3x3Float3(INVERSE_M1, v);
         return v;
     }
 
@@ -115,20 +86,6 @@ public final class OkLabColorSpace extends ColorSpace {
 
         mul3x3Float3(M2, v);
 
-        v[0] = MathUtil.clamp(v[0], 0.0f, 1.0f);
-        v[1] = MathUtil.clamp(v[1], -0.5f, 0.5f);
-        v[2] = MathUtil.clamp(v[2], -0.5f, 0.5f);
-
-        return v;
-    }
-
-    @Override
-    public float @NonNull [] fromXYZExtended(@Size(min = 3) float @NonNull [] v) {
-        mul3x3Float3(M1, v);
-        v[0] = (float) Math.cbrt(v[0]);
-        v[1] = (float) Math.cbrt(v[1]);
-        v[2] = (float) Math.cbrt(v[2]);
-        mul3x3Float3(M2, v);
         return v;
     }
 }

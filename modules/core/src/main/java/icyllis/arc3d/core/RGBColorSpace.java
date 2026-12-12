@@ -61,8 +61,7 @@ import java.util.function.DoubleUnaryOperator;
  * are internally converted to xyY.</p>
  *
  * <p>
- *     <img style="display: block; margin: 0 auto;" src="{@docRoot}reference/android/images/graphics
- *     /colorspace_srgb.png" />
+ *     <img style="display: block; margin: 0 auto;" src="https://developer.android.com/reference/android/images/graphics/colorspace_srgb.png" />
  *     <figcaption style="text-align: center;">sRGB primaries and white point</figcaption>
  * </p>
  *
@@ -107,21 +106,17 @@ import java.util.function.DoubleUnaryOperator;
  * be useful to match color spaces for instance.</p>
  *
  * <p class="note">Some RGB color spaces, such as {@link ColorSpaces#ACES} and
- * {@link ColorSpaces#LINEAR_EXTENDED_SRGB scRGB}, are said to be linear because
+ * {@link ColorSpaces#LINEAR_SRGB} (scRGB), are said to be linear because
  * their transfer functions are the identity function: \(f(x) = x\).
  * If the source and/or destination are known to be linear, it is not
  * necessary to invoke the transfer functions.</p>
  *
  * <h3>Range</h3>
- * <p>Most RGB color spaces allow RGB values in the range \([0..1]\). There
- * are however a few RGB color spaces that allow much larger ranges. For
- * instance, {@link ColorSpaces#EXTENDED_SRGB scRGB} is used to manipulate the
- * range \([-0.5..7.5]\) while {@link ColorSpaces#ACES ACES} can be used throughout
- * the range \([-65504, 65504]\).</p>
+ * <p>All RGB color spaces allow RGB values in the extended range.
+ * For instance, {@link ColorSpaces#LINEAR_SRGB} is also known as scRGB.</p>
  *
  * <p>
- *     <img style="display: block; margin: 0 auto;" src="{@docRoot}reference/android/images/graphics
- *     /colorspace_scrgb.png" />
+ *     <img style="display: block; margin: 0 auto;" src="https://developer.android.com/reference/android/images/graphics/colorspace_scrgb.png" />
  *     <figcaption style="text-align: center;">Extended sRGB and its large range</figcaption>
  * </p>
  *
@@ -159,96 +154,11 @@ public non-sealed class RGBColorSpace extends ColorSpace {
     private final DoubleUnaryOperator mOETF;
     @NonNull
     private final DoubleUnaryOperator mEOTF;
-    @NonNull
-    private final DoubleUnaryOperator mClampedOETF;
-    @NonNull
-    private final DoubleUnaryOperator mClampedEOTF;
 
-    private final float mMin;
-    private final float mMax;
-
-    private final boolean mIsWideGamut;
     private final boolean mIsSRGB;
 
-    @Nullable
+    @NonNull
     final TransferFunction mTransferFunction;
-
-    /**
-     * <p>Creates a new RGB color space using a 3x3 column-major transform matrix.
-     * The transform matrix must convert from the RGB space to the profile connection
-     * space CIE XYZ.</p>
-     *
-     * <p class="note">The range of the color space is imposed to be \([0..1]\).</p>
-     *
-     * @param name  Name of the color space, cannot be null, its length must be >= 1
-     * @param toXYZ 3x3 column-major transform matrix from RGB to the profile
-     *              connection space CIE XYZ as an array of 9 floats, cannot be null
-     * @param oetf  Opto-electronic transfer function, cannot be null
-     * @param eotf  Electro-optical transfer function, cannot be null
-     * @throws IllegalArgumentException If any of the following conditions is met:
-     *                                  <ul>
-     *                                      <li>The name is null or has a length of 0.</li>
-     *                                      <li>The OETF is null or the EOTF is null.</li>
-     *                                      <li>The minimum valid value is >= the maximum valid value.</li>
-     *                                  </ul>
-     */
-    public RGBColorSpace(
-            @NonNull @Size(min = 1) String name,
-            @Size(9) float @NonNull [] toXYZ,
-            @NonNull DoubleUnaryOperator oetf,
-            @NonNull DoubleUnaryOperator eotf) {
-        this(name, computePrimaries(toXYZ), computeWhitePoint(toXYZ), null,
-                oetf, eotf, 0.0f, 1.0f, null, MIN_ID);
-    }
-
-    /**
-     * <p>Creates a new RGB color space using a specified set of primaries
-     * and a specified white point.</p>
-     *
-     * <p>The primaries and white point can be specified in the CIE xyY space
-     * or in CIE XYZ. The length of the arrays depends on the chosen space:</p>
-     *
-     * <table summary="Parameters length">
-     *     <tr><th>Space</th><th>Primaries length</th><th>White point length</th></tr>
-     *     <tr><td>xyY</td><td>6</td><td>2</td></tr>
-     *     <tr><td>XYZ</td><td>9</td><td>3</td></tr>
-     * </table>
-     *
-     * <p>When the primaries and/or white point are specified in xyY, the Y component
-     * does not need to be specified and is assumed to be 1.0. Only the xy components
-     * are required.</p>
-     *
-     * <p class="note">The ID, as returned by {@link #getId()}, of an object created by
-     * this constructor is always {@link #MIN_ID}.</p>
-     *
-     * @param name       Name of the color space, cannot be null, its length must be >= 1
-     * @param primaries  RGB primaries as an array of 6 (xy) or 9 (XYZ) floats
-     * @param whitePoint Reference white as an array of 2 (xy) or 3 (XYZ) floats
-     * @param oetf       Opto-electronic transfer function, cannot be null
-     * @param eotf       Electro-optical transfer function, cannot be null
-     * @param min        The minimum valid value in this color space's RGB range
-     * @param max        The maximum valid value in this color space's RGB range
-     * @throws IllegalArgumentException <p>If any of the following conditions is met:</p>
-     *                                  <ul>
-     *                                      <li>The name is null or has a length of 0.</li>
-     *                                      <li>The primaries array is null or has a length that is neither 6 or
-     *                                      9.</li>
-     *                                      <li>The white point array is null or has a length that is neither 2
-     *                                      or 3.</li>
-     *                                      <li>The OETF is null or the EOTF is null.</li>
-     *                                      <li>The minimum valid value is >= the maximum valid value.</li>
-     *                                  </ul>
-     */
-    public RGBColorSpace(
-            @NonNull @Size(min = 1) String name,
-            @Size(min = 6, max = 9) float @NonNull [] primaries,
-            @Size(min = 2, max = 3) float @NonNull [] whitePoint,
-            @NonNull DoubleUnaryOperator oetf,
-            @NonNull DoubleUnaryOperator eotf,
-            float min,
-            float max) {
-        this(name, primaries, whitePoint, null, oetf, eotf, min, max, null, MIN_ID);
-    }
 
     /**
      * <p>Creates a new RGB color space using a 3x3 column-major transform matrix.
@@ -272,7 +182,7 @@ public non-sealed class RGBColorSpace extends ColorSpace {
             @Size(9) float @NonNull [] toXYZ,
             @NonNull TransferFunction function) {
         this(name, computePrimaries(toXYZ), computeWhitePoint(toXYZ), null,
-                0.0f, 1.0f, function, MIN_ID);
+                function, MIN_ID);
     }
 
     /**
@@ -311,7 +221,7 @@ public non-sealed class RGBColorSpace extends ColorSpace {
             @Size(min = 6, max = 9) float @NonNull [] primaries,
             @Size(min = 2, max = 3) float @NonNull [] whitePoint,
             @NonNull TransferFunction function) {
-        this(name, primaries, whitePoint, null, 0.0f, 1.0f, function, MIN_ID);
+        this(name, primaries, whitePoint, null, function, MIN_ID);
     }
 
     /**
@@ -354,62 +264,12 @@ public non-sealed class RGBColorSpace extends ColorSpace {
             @Size(min = 6, max = 9) float @NonNull [] primaries,
             @Size(min = 2, max = 3) float @NonNull [] whitePoint,
             @Size(9) float @Nullable [] transform,
-            @NonNull TransferFunction function,
-            @Range(from = MIN_ID, to = MAX_ID) int id) {
-        this(name, primaries, whitePoint, transform,
-                0.0f, 1.0f, function, id);
-    }
-
-    /**
-     * <p>Creates a new RGB color space using a specified set of primaries
-     * and a specified white point.</p>
-     *
-     * <p>The primaries and white point can be specified in the CIE xyY space
-     * or in CIE XYZ. The length of the arrays depends on the chosen space:</p>
-     *
-     * <table summary="Parameters length">
-     *     <tr><th>Space</th><th>Primaries length</th><th>White point length</th></tr>
-     *     <tr><td>xyY</td><td>6</td><td>2</td></tr>
-     *     <tr><td>XYZ</td><td>9</td><td>3</td></tr>
-     * </table>
-     *
-     * <p>When the primaries and/or white point are specified in xyY, the Y component
-     * does not need to be specified and is assumed to be 1.0. Only the xy components
-     * are required.</p>
-     *
-     * @param name       Name of the color space, cannot be null, its length must be >= 1
-     * @param primaries  RGB primaries as an array of 6 (xy) or 9 (XYZ) floats
-     * @param whitePoint Reference white as an array of 2 (xy) or 3 (XYZ) floats
-     * @param transform  Computed transform matrix that converts from RGB to XYZ, or
-     *                   {@code null} to compute it from {@code primaries} and {@code whitePoint}.
-     * @param min        The minimum valid value in this color space's RGB range
-     * @param max        The maximum valid value in this color space's RGB range
-     * @param function   Parameters for the transfer functions
-     * @param id         ID of this color space as an integer between {@link #MIN_ID} and {@link #MAX_ID}
-     * @throws IllegalArgumentException If any of the following conditions is met:
-     *                                  <ul>
-     *                                      <li>The name is null or has a length of 0.</li>
-     *                                      <li>The primaries array is null or has a length that is neither 6 or
-     *                                      9.</li>
-     *                                      <li>The white point array is null or has a length that is neither 2
-     *                                      or 3.</li>
-     *                                      <li>The ID is not between {@link #MIN_ID} and {@link #MAX_ID}.</li>
-     *                                      <li>The transfer parameters are invalid.</li>
-     *                                  </ul>
-     */
-    RGBColorSpace(
-            @NonNull @Size(min = 1) String name,
-            @Size(min = 6, max = 9) float @NonNull [] primaries,
-            @Size(min = 2, max = 3) float @NonNull [] whitePoint,
-            @Size(9) float @Nullable [] transform,
-            float min,
-            float max,
             @NonNull TransferFunction function,
             @Range(from = MIN_ID, to = MAX_ID) int id) {
         this(name, primaries, whitePoint, transform,
                 function.toOETF(),
                 function.toEOTF(),
-                min, max, function, id);
+                function, id);
     }
 
     /**
@@ -433,7 +293,7 @@ public non-sealed class RGBColorSpace extends ColorSpace {
             @NonNull @Size(min = 1) String name,
             @Size(9) float @NonNull [] toXYZ,
             double gamma) {
-        this(name, computePrimaries(toXYZ), computeWhitePoint(toXYZ), gamma, 0.0f, 1.0f, MIN_ID);
+        this(name, computePrimaries(toXYZ), computeWhitePoint(toXYZ), gamma, MIN_ID);
     }
 
     /**
@@ -472,7 +332,7 @@ public non-sealed class RGBColorSpace extends ColorSpace {
             @Size(min = 6, max = 9) float @NonNull [] primaries,
             @Size(min = 2, max = 3) float @NonNull [] whitePoint,
             double gamma) {
-        this(name, primaries, whitePoint, gamma, 0.0f, 1.0f, MIN_ID);
+        this(name, primaries, whitePoint, gamma, MIN_ID);
     }
 
     /**
@@ -496,8 +356,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
      * @param primaries  RGB primaries as an array of 6 (xy) or 9 (XYZ) floats
      * @param whitePoint Reference white as an array of 2 (xy) or 3 (XYZ) floats
      * @param gamma      Gamma to use as the transfer function
-     * @param min        The minimum valid value in this color space's RGB range
-     * @param max        The maximum valid value in this color space's RGB range
      * @param id         ID of this color space as an integer between {@link #MIN_ID} and {@link #MAX_ID}
      * @throws IllegalArgumentException If any of the following conditions is met:
      *                                  <ul>
@@ -516,15 +374,8 @@ public non-sealed class RGBColorSpace extends ColorSpace {
             @Size(min = 6, max = 9) float @NonNull [] primaries,
             @Size(min = 2, max = 3) float @NonNull [] whitePoint,
             double gamma,
-            float min,
-            float max,
             @Range(from = MIN_ID, to = MAX_ID) int id) {
         this(name, primaries, whitePoint, null,
-                gamma == 1.0 ? DoubleUnaryOperator.identity() :
-                        x -> TransferFunction.absRcpResponse(x, gamma),
-                gamma == 1.0 ? DoubleUnaryOperator.identity() :
-                        x -> TransferFunction.absResponse(x, gamma),
-                min, max,
                 gamma == 1.0
                         ? TransferFunction.LINEAR
                         : new TransferFunction(1.0, 0.0, 0.0, 0.0, gamma),
@@ -553,10 +404,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
      * @param whitePoint       Reference white as an array of 2 (xy) or 3 (XYZ) floats
      * @param transform        Computed transform matrix that converts from RGB to XYZ, or
      *                         {@code null} to compute it from {@code primaries} and {@code whitePoint}.
-     * @param oetf             Opto-electronic transfer function, cannot be null
-     * @param eotf             Electro-optical transfer function, cannot be null
-     * @param min              The minimum valid value in this color space's RGB range
-     * @param max              The maximum valid value in this color space's RGB range
      * @param transferFunction Parameters for the transfer functions
      * @throws IllegalArgumentException If any of the following conditions is met:
      *                                  <ul>
@@ -574,13 +421,9 @@ public non-sealed class RGBColorSpace extends ColorSpace {
             @Size(min = 6, max = 9) float @NonNull [] primaries,
             @Size(min = 2, max = 3) float @NonNull [] whitePoint,
             @Size(9) float @Nullable [] transform,
-            @NonNull DoubleUnaryOperator oetf,
-            @NonNull DoubleUnaryOperator eotf,
-            float min,
-            float max,
-            @Nullable TransferFunction transferFunction) {
+            @NonNull TransferFunction transferFunction) {
         this(name, primaries, whitePoint, transform,
-                oetf, eotf, min, max, transferFunction, MIN_ID);
+                transferFunction, MIN_ID);
     }
 
     /**
@@ -605,10 +448,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
      * @param whitePoint       Reference white as an array of 2 (xy) or 3 (XYZ) floats
      * @param transform        Computed transform matrix that converts from RGB to XYZ, or
      *                         {@code null} to compute it from {@code primaries} and {@code whitePoint}.
-     * @param oetf             Opto-electronic transfer function, cannot be null
-     * @param eotf             Electro-optical transfer function, cannot be null
-     * @param min              The minimum valid value in this color space's RGB range
-     * @param max              The maximum valid value in this color space's RGB range
      * @param transferFunction Parameters for the transfer functions
      * @param id               ID of this color space as an integer between {@link #MIN_ID} and {@link #MAX_ID}
      * @throws IllegalArgumentException If any of the following conditions is met:
@@ -630,9 +469,7 @@ public non-sealed class RGBColorSpace extends ColorSpace {
             @Size(9) float @Nullable [] transform,
             @NonNull DoubleUnaryOperator oetf,
             @NonNull DoubleUnaryOperator eotf,
-            float min,
-            float max,
-            @Nullable TransferFunction transferFunction,
+            @NonNull TransferFunction transferFunction,
             @Range(from = MIN_ID, to = MAX_ID) int id) {
 
         super(name, MODEL_RGB, whitePoint, id);
@@ -644,11 +481,7 @@ public non-sealed class RGBColorSpace extends ColorSpace {
 
         Objects.requireNonNull(oetf, "The transfer functions of a color space cannot be null");
         Objects.requireNonNull(eotf, "The transfer functions of a color space cannot be null");
-
-        if (min >= max) {
-            throw new IllegalArgumentException("Invalid range: min=" + min + ", max=" + max +
-                    "; min must be strictly < max");
-        }
+        Objects.requireNonNull(transferFunction, "The transfer functions of a color space cannot be null");
 
         mPrimaries = xyPrimaries(primaries);
 
@@ -666,18 +499,8 @@ public non-sealed class RGBColorSpace extends ColorSpace {
         mOETF = oetf;
         mEOTF = eotf;
 
-        mMin = min;
-        mMax = max;
-
-        DoubleUnaryOperator clamp = x -> MathUtil.clamp(x, min, max);
-        mClampedOETF = oetf.andThen(clamp);
-        mClampedEOTF = clamp.andThen(eotf);
-
         mTransferFunction = transferFunction;
 
-        // A color space is wide-gamut if its area is >90% of NTSC 1953 and
-        // if it entirely contains the Color space definition in xyY
-        mIsWideGamut = isWideGamut(mPrimaries, min, max);
         assert id != 0 || isSRGB(mPrimaries, mWhitePoint, oetf, eotf);
         mIsSRGB = id == 0 || isSRGB(mPrimaries, mWhitePoint, oetf, eotf);
     }
@@ -691,7 +514,7 @@ public non-sealed class RGBColorSpace extends ColorSpace {
                   @Size(9) float @NonNull [] transform,
                   @Size(min = 2, max = 3) float @NonNull [] whitePoint) {
         this(colorSpace.getName(), computePrimaries(transform), whitePoint, transform,
-                colorSpace.mOETF, colorSpace.mEOTF, colorSpace.mMin, colorSpace.mMax,
+                colorSpace.mOETF, colorSpace.mEOTF,
                 colorSpace.mTransferFunction, MIN_ID);
     }
 
@@ -892,17 +715,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
      */
     @NonNull
     public DoubleUnaryOperator getOETF() {
-        return mClampedOETF;
-    }
-
-    /**
-     * Similar to {@link #getOETF}, but not clamped to min/max per spec.
-     *
-     * @return A transfer function that converts from linear space to "gamma space"
-     * @see #getOETF()
-     */
-    @NonNull
-    public DoubleUnaryOperator getExtendedOETF() {
         return mOETF;
     }
 
@@ -926,17 +738,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
      */
     @NonNull
     public DoubleUnaryOperator getEOTF() {
-        return mClampedEOTF;
-    }
-
-    /**
-     * Similar to {@link #getEOTF}, but not clamped to min/max per spec.
-     *
-     * @return A transfer function that converts from "gamma space" to linear space
-     * @see #getEOTF()
-     */
-    @NonNull
-    public DoubleUnaryOperator getExtendedEOTF() {
         return mEOTF;
     }
 
@@ -953,36 +754,14 @@ public non-sealed class RGBColorSpace extends ColorSpace {
      * space's transfer functions do not match the equation defined in
      * {@link TransferFunction}
      */
-    @Nullable
+    @NonNull
     public TransferFunction getTransferFunction() {
         return mTransferFunction;
     }
 
     @Override
     public boolean isSRGB() {
-        if (mMin != 0.0f) return false;
-        if (mMax != 1.0f) return false;
         return mIsSRGB;
-    }
-
-    @Override
-    public boolean isExtendedSRGB() {
-        return mIsSRGB;
-    }
-
-    @Override
-    public boolean isWideGamut() {
-        return mIsWideGamut;
-    }
-
-    @Override
-    public float getMinValue(int component) {
-        return mMin;
-    }
-
-    @Override
-    public float getMaxValue(int component) {
-        return mMax;
     }
 
 
@@ -1026,14 +805,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
      */
     @Size(min = 3)
     public float @NonNull [] toLinear(@Size(min = 3) float @NonNull [] v) {
-        v[0] = (float) mClampedEOTF.applyAsDouble(v[0]);
-        v[1] = (float) mClampedEOTF.applyAsDouble(v[1]);
-        v[2] = (float) mClampedEOTF.applyAsDouble(v[2]);
-        return v;
-    }
-
-    @Size(min = 3)
-    public float @NonNull [] toLinearExtended(@Size(min = 3) float @NonNull [] v) {
         v[0] = (float) mEOTF.applyAsDouble(v[0]);
         v[1] = (float) mEOTF.applyAsDouble(v[1]);
         v[2] = (float) mEOTF.applyAsDouble(v[2]);
@@ -1080,14 +851,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
      */
     @Size(min = 3)
     public float @NonNull [] fromLinear(@Size(min = 3) float @NonNull [] v) {
-        v[0] = (float) mClampedOETF.applyAsDouble(v[0]);
-        v[1] = (float) mClampedOETF.applyAsDouble(v[1]);
-        v[2] = (float) mClampedOETF.applyAsDouble(v[2]);
-        return v;
-    }
-
-    @Size(min = 3)
-    public float @NonNull [] fromLinearExtended(@Size(min = 3) float @NonNull [] v) {
         v[0] = (float) mOETF.applyAsDouble(v[0]);
         v[1] = (float) mOETF.applyAsDouble(v[1]);
         v[2] = (float) mOETF.applyAsDouble(v[2]);
@@ -1097,15 +860,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
     @Override
     @Size(min = 3)
     public float @NonNull [] toXYZ(@Size(min = 3) float @NonNull [] v) {
-        v[0] = (float) mClampedEOTF.applyAsDouble(v[0]);
-        v[1] = (float) mClampedEOTF.applyAsDouble(v[1]);
-        v[2] = (float) mClampedEOTF.applyAsDouble(v[2]);
-        return mul3x3Float3(mTransform, v);
-    }
-
-    @Override
-    @Size(min = 3)
-    public float @NonNull [] toXYZExtended(float @NonNull [] v) {
         v[0] = (float) mEOTF.applyAsDouble(v[0]);
         v[1] = (float) mEOTF.applyAsDouble(v[1]);
         v[2] = (float) mEOTF.applyAsDouble(v[2]);
@@ -1115,16 +869,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
     @Override
     @Size(min = 3)
     public float @NonNull [] fromXYZ(@Size(min = 3) float @NonNull [] v) {
-        mul3x3Float3(mInverseTransform, v);
-        v[0] = (float) mClampedOETF.applyAsDouble(v[0]);
-        v[1] = (float) mClampedOETF.applyAsDouble(v[1]);
-        v[2] = (float) mClampedOETF.applyAsDouble(v[2]);
-        return v;
-    }
-
-    @Override
-    @Size(min = 3)
-    public float @NonNull [] fromXYZExtended(float @NonNull [] v) {
         mul3x3Float3(mInverseTransform, v);
         v[0] = (float) mOETF.applyAsDouble(v[0]);
         v[1] = (float) mOETF.applyAsDouble(v[1]);
@@ -1136,14 +880,7 @@ public non-sealed class RGBColorSpace extends ColorSpace {
     public int hashCode() {
         int result = super.hashCode();
         result = 31 * result + Arrays.hashCode(mPrimaries);
-        result = 31 * result + (mMin != 0.0f ? Float.floatToIntBits(mMin) : 0);
-        result = 31 * result + (mMax != 0.0f ? Float.floatToIntBits(mMax) : 0);
-        result = 31 * result +
-                (mTransferFunction != null ? mTransferFunction.hashCode() : 0);
-        if (mTransferFunction == null) {
-            result = 31 * result + mOETF.hashCode();
-            result = 31 * result + mEOTF.hashCode();
-        }
+        result = 31 * result + mTransferFunction.hashCode();
         return result;
     }
 
@@ -1152,25 +889,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         if (!super.equals(o)) return false;
-
-        RGBColorSpace rgb = (RGBColorSpace) o;
-
-        if (Float.compare(rgb.mMin, mMin) != 0) return false;
-        if (Float.compare(rgb.mMax, mMax) != 0) return false;
-        if (!Arrays.equals(mPrimaries, rgb.mPrimaries)) return false;
-        if (!Objects.equals(mTransferFunction, rgb.mTransferFunction)) return false;
-        if (!mOETF.equals(rgb.mOETF)) return false;
-        return mEOTF.equals(rgb.mEOTF);
-    }
-
-    @Override
-    public boolean equals(ColorSpace o, boolean extended) {
-        if (!extended) {
-            return equals(o);
-        }
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        if (!super.equals(o, true)) return false;
 
         RGBColorSpace rgb = (RGBColorSpace) o;
 
@@ -1241,7 +959,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
      * @param min       The minimum value of the color space's range
      * @param max       The minimum value of the color space's range
      * @return True if the color space has a wide gamut, false otherwise
-     * @see #isWideGamut()
      * @see #area(float[])
      */
     public static boolean isWideGamut(@Size(6) float @NonNull [] primaries,

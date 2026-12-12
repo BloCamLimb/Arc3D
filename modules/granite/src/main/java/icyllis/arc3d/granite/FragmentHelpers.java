@@ -97,7 +97,7 @@ public class FragmentHelpers {
         // we handle RGB space with known transfer parameters and XYZ space
         boolean csXform = (srcXYZ || srcTF != null) &&
                 (dstXYZ || dstTF != null) &&
-                !srcCS.equals(dstCS, true);
+                !srcCS.equals(dstCS);
 
         boolean doUnpremul = false;
         boolean doPremul = false;
@@ -574,7 +574,7 @@ public class FragmentHelpers {
         keyContext.addBlock(FragmentStage.kPrimitiveColor_BuiltinStageID);
 
         appendColorSpaceTransformBlock(keyContext,
-                ColorSpaces.EXTENDED_SRGB, ColorInfo.AT_PREMUL,
+                ColorSpaces.SRGB, ColorInfo.AT_PREMUL,
                 keyContext.dstInfo.colorSpace(), ColorInfo.AT_PREMUL);
     }
 
@@ -643,9 +643,9 @@ public class FragmentHelpers {
                                       @RawPtr ColorShader shader) {
         float[] color = shader.getColor();
         ColorSpace dstCS = keyContext.dstInfo.colorSpace();
-        if (dstCS != null && !shader.getColorSpace().equals(dstCS, true)) {
+        if (dstCS != null && !shader.getColorSpace().equals(dstCS)) {
             new ColorTransform(shader.getColorSpace(), dstCS)
-                    .transformExtended(color);
+                    .transform(color);
         }
         // premul
         for (int i = 0; i < 3; i++) {

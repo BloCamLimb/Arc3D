@@ -68,7 +68,7 @@ public class TestColorSpace {
             System.out.println(lum);
         }
 
-        var sRGB = ColorSpaces.EXTENDED_SRGB;
+        var sRGB = ColorSpaces.SRGB;
         var displayP3 = ColorSpaces.DISPLAY_P3;
 
         /*LOGGER.info("Gamma approx (linear) of sRGB {}",
@@ -93,7 +93,7 @@ public class TestColorSpace {
         testColor(ColorSpaces.DCI_P3, sRGB, col);
         testColor(displayP3, sRGB, col);
         testColor(ColorSpaces.BT2020, sRGB, col);
-        testColor(ColorSpaces.SRGB, ColorSpaces.LINEAR_EXTENDED_SRGB, col);
+        testColor(ColorSpaces.SRGB, ColorSpaces.LINEAR_SRGB, col);
         testColor(ColorSpaces.CIE_LAB, displayP3, new float[]{55, 90, 70, 1});
         testColor(ColorSpaces.OK_LAB, displayP3, new float[]{0.733f, -0.265f, 0.088f, 1});
         testColor(ColorSpaces.OK_LAB, ColorSpaces.ACESCG, new float[]{0.733f, -0.265f, 0.088f, 1});
@@ -152,14 +152,8 @@ public class TestColorSpace {
         LOGGER.info("{}", ColorSpaces.ACESCG.fromXYZ(1, 0, 0));
 
         assert ColorSpaces.SRGB.isSRGB();
-        assert ColorSpaces.SRGB.isExtendedSRGB();
-        assert !ColorSpaces.EXTENDED_SRGB.isSRGB();
-        assert ColorSpaces.EXTENDED_SRGB.isExtendedSRGB();
-        assert !ColorSpaces.LINEAR_EXTENDED_SRGB.isSRGB();
-        assert !ColorSpaces.LINEAR_EXTENDED_SRGB.isExtendedSRGB();
+        assert !ColorSpaces.LINEAR_SRGB.isSRGB();
         assert !ColorSpaces.BT709.isSRGB();
-        assert !ColorSpaces.SRGB.equals(ColorSpaces.EXTENDED_SRGB);
-        assert ColorSpaces.SRGB.equals(ColorSpaces.EXTENDED_SRGB, true);
 
         /*for (var that : ColorSpaces.getNamedColorSpaces()) {
             LOGGER.info("{} isWideGamut {}", that, that.isWideGamut());
@@ -170,14 +164,14 @@ public class TestColorSpace {
                                  ColorSpace blendColorSpace) {
         ColorTransform aToB = new ColorTransform(srcColorSpace, blendColorSpace);
 
-        float[] aa = aToB.transformExtended(a.clone());
-        float[] bb = aToB.transformExtended(b.clone());
+        float[] aa = aToB.transform(a.clone());
+        float[] bb = aToB.transform(b.clone());
 
         for (int i = 0; i < aa.length; i++) {
             aa[i] *= bb[i];
         }
 
-        new ColorTransform(blendColorSpace, srcColorSpace).transformExtended(aa);
+        new ColorTransform(blendColorSpace, srcColorSpace).transform(aa);
         LOGGER.info("Result after multiply {} {}", aa, srcColorSpace);
     }
 
@@ -328,7 +322,7 @@ public class TestColorSpace {
                 ColorTransform.RELATIVE_COLORIMETRIC
         );
 
-        float[] col = transform.transformExtended(color.clone());
+        float[] col = transform.transform(color.clone());
 
         LOGGER.info("{} to {}", src, dst);
         LOGGER.info("{} to {}, packed 0x{}L", color, col,

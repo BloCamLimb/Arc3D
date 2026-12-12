@@ -40,44 +40,9 @@ public final class LabColorSpace extends ColorSpace {
         super(name, MODEL_LAB, ILLUMINANT_D50, id);
     }
 
-    @Override
-    public boolean isWideGamut() {
-        return true;
-    }
-
-    @Override
-    public float getMinValue(@Range(from = 0, to = 3) int component) {
-        return component == 0 ? 0.0f : -128.0f;
-    }
-
-    @Override
-    public float getMaxValue(@Range(from = 0, to = 3) int component) {
-        return component == 0 ? 100.0f : 128.0f;
-    }
-
 
     @Override
     public float @NonNull [] toXYZ(@Size(min = 3) float @NonNull [] v) {
-        v[0] = MathUtil.clamp(v[0], 0.0f, 100.0f);
-        v[1] = MathUtil.clamp(v[1], -128.0f, 128.0f);
-        v[2] = MathUtil.clamp(v[2], -128.0f, 128.0f);
-
-        float fy = (v[0] + 16.0f) / 116.0f;
-        float fx = fy + (v[1] * 0.002f);
-        float fz = fy - (v[2] * 0.005f);
-        float X = fx > D ? fx * fx * fx : (1.0f / B) * (fx - C);
-        float Y = fy > D ? fy * fy * fy : (1.0f / B) * (fy - C);
-        float Z = fz > D ? fz * fz * fz : (1.0f / B) * (fz - C);
-
-        v[0] = X * ILLUMINANT_D50_XYZ[0];
-        v[1] = Y * ILLUMINANT_D50_XYZ[1];
-        v[2] = Z * ILLUMINANT_D50_XYZ[2];
-
-        return v;
-    }
-
-    @Override
-    public float @NonNull [] toXYZExtended(@Size(min = 3) float @NonNull [] v) {
         float fy = (v[0] + 16.0f) / 116.0f;
         float fx = fy + (v[1] * 0.002f);
         float fz = fy - (v[2] * 0.005f);
@@ -94,27 +59,6 @@ public final class LabColorSpace extends ColorSpace {
 
     @Override
     public float @NonNull [] fromXYZ(@Size(min = 3) float @NonNull [] v) {
-        float X = v[0] / ILLUMINANT_D50_XYZ[0];
-        float Y = v[1] / ILLUMINANT_D50_XYZ[1];
-        float Z = v[2] / ILLUMINANT_D50_XYZ[2];
-
-        float fx = X > A ? (float) Math.pow(X, 1.0 / 3.0) : B * X + C;
-        float fy = Y > A ? (float) Math.pow(Y, 1.0 / 3.0) : B * Y + C;
-        float fz = Z > A ? (float) Math.pow(Z, 1.0 / 3.0) : B * Z + C;
-
-        float L = 116.0f * fy - 16.0f;
-        float a = 500.0f * (fx - fy);
-        float b = 200.0f * (fy - fz);
-
-        v[0] = MathUtil.clamp(L, 0.0f, 100.0f);
-        v[1] = MathUtil.clamp(a, -128.0f, 128.0f);
-        v[2] = MathUtil.clamp(b, -128.0f, 128.0f);
-
-        return v;
-    }
-
-    @Override
-    public float @NonNull [] fromXYZExtended(@Size(min = 3) float @NonNull [] v) {
         float X = v[0] / ILLUMINANT_D50_XYZ[0];
         float Y = v[1] / ILLUMINANT_D50_XYZ[1];
         float Z = v[2] / ILLUMINANT_D50_XYZ[2];

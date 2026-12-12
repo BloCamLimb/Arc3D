@@ -58,9 +58,9 @@ public final class BlendModeColorFilter extends ColorFilter {
         // First map to sRGB to simplify storage in the actual ColorFilter instance, staying unpremul
         // until the final dst color space is known when actually filtering.
         float[] srgb = Arrays.copyOfRange(color, 0, 4);
-        if (colorSpace != null && !colorSpace.isExtendedSRGB()) {
-            new ColorTransform(colorSpace, ColorSpaces.EXTENDED_SRGB)
-                    .transformExtended(srgb);
+        if (colorSpace != null && !colorSpace.isSRGB()) {
+            new ColorTransform(colorSpace, ColorSpaces.SRGB)
+                    .transform(srgb);
         }
 
         // Next collapse some modes if possible
@@ -129,9 +129,9 @@ public final class BlendModeColorFilter extends ColorFilter {
     @Override
     public void filterColor4f(float[] col, float[] out, ColorSpace dstCS) {
         float[] blendColor = getColor();
-        if (dstCS != null && !dstCS.isExtendedSRGB()) {
-            new ColorTransform(ColorSpaces.EXTENDED_SRGB, dstCS)
-                    .transformExtended(blendColor);
+        if (dstCS != null && !dstCS.isSRGB()) {
+            new ColorTransform(ColorSpaces.SRGB, dstCS)
+                    .transform(blendColor);
         }
         for (int i = 0; i < 3; i++) {
             blendColor[i] *= blendColor[3];

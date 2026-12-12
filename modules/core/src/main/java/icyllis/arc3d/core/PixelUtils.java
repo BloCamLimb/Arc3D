@@ -1316,7 +1316,7 @@ public class PixelUtils {
             dstCS = srcCS;
         }
 
-        boolean csXform = !srcCS.equals(dstCS, true);
+        boolean csXform = !srcCS.equals(dstCS);
 
         int flags = 0;
 
@@ -1393,7 +1393,7 @@ public class PixelUtils {
                         col[2] *= scale;
                     }
                     if (transform != null) {
-                        transform.transformExtended(col);
+                        transform.transform(col);
                     }
                     if (premul) {
                         float scale = col[3];

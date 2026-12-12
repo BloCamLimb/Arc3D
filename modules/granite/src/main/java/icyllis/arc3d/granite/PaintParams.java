@@ -171,9 +171,9 @@ public final class PaintParams {
     public static void prepareColorForDst(float[] color,
                                           ImageInfo dstInfo) {
         ColorSpace dstCS = dstInfo.colorSpace();
-        if (dstCS != null && !dstCS.isExtendedSRGB()) {
-            new ColorTransform(ColorSpaces.EXTENDED_SRGB, dstCS)
-                    .transformExtended(color);
+        if (dstCS != null && !dstCS.isSRGB()) {
+            new ColorTransform(ColorSpaces.SRGB, dstCS)
+                    .transform(color);
         }
     }
 

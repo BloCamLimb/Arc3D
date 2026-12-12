@@ -294,13 +294,13 @@ public final class ColorTransform {
                                       @Nullable RGBColorSpace destination) {
         float scale = 1;
         TransferFunction tf;
-        if (source != null && (tf = source.getTransferFunction()) != null &&
-                TransferFunction.isSpecialG(tf.g)) {
+        if (source != null &&
+                TransferFunction.isSpecialG((tf = source.getTransferFunction()).g)) {
             // reference luminance (a) and peak luminance (b)
             scale *= (float) (tf.b / tf.a);
         }
-        if (destination != null && (tf = destination.getTransferFunction()) != null &&
-                TransferFunction.isSpecialG(tf.g)) {
+        if (destination != null &&
+                TransferFunction.isSpecialG((tf = destination.getTransferFunction()).g)) {
             scale /= (float) (tf.b / tf.a);
         }
         return scale;
@@ -320,8 +320,8 @@ public final class ColorTransform {
     @Size(4)
     public static float @Nullable [] computeOOTF(@Nullable RGBColorSpace space, boolean dst) {
         TransferFunction tf;
-        if (space == null || (tf = space.mTransferFunction) == null ||
-                !TransferFunction.isSpecialG(tf.g)) {
+        if (space == null ||
+                !TransferFunction.isSpecialG((tf = space.mTransferFunction).g)) {
             return null;
         }
         float systemGamma = (float) tf.c;
@@ -419,39 +419,6 @@ public final class ColorTransform {
             mDestinationRGB.fromLinear(v);
         } else {
             mDestination.fromXYZ(v);
-        }
-        return v;
-    }
-
-    /**
-     * Similar to {@link #transform}, but not clamp to source and destination's
-     * min/max per spec.
-     *
-     * @param v A non-null array of 3 floats containing the value to transform
-     *          and that will hold the result of the transform
-     * @return The v array passed as a parameter, containing the specified color
-     * transformed from the source space to the destination space
-     */
-    @Size(min = 3)
-    public float @NonNull [] transformExtended(@Size(min = 3) float @NonNull [] v) {
-        if (mSourceRGB != null) {
-            mSourceRGB.toLinearExtended(v);
-            if (mSourceOOTF != null) {
-                applyOOTF(v, mSourceOOTF);
-            }
-        } else {
-            mSource.toXYZExtended(v);
-        }
-        if (mTransform != null) {
-            ColorSpace.mul3x3Float3(mTransform, v);
-        }
-        if (mDestinationRGB != null) {
-            if (mDestinationOOTF != null) {
-                applyOOTF(v, mDestinationOOTF);
-            }
-            mDestinationRGB.fromLinearExtended(v);
-        } else {
-            mDestination.fromXYZExtended(v);
         }
         return v;
     }

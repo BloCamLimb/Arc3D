@@ -105,8 +105,7 @@ public final class ColorSpaces {
      *     <tr><td>Range</td><td colspan="4">\([0..1]\)</td></tr>
      * </table>
      * <p>
-     *     <img style="display: block; margin: 0 auto;" src="https://developer.android
-     *     .com/reference/android/images/graphics/colorspace_srgb.png" />
+     *     <img style="display: block; margin: 0 auto;" src="https://developer.android.com/reference/android/images/graphics/colorspace_srgb.png" />
      *     <figcaption style="text-align: center;">sRGB</figcaption>
      * </p>
      */
@@ -115,91 +114,7 @@ public final class ColorSpaces {
             SRGB_PRIMARIES,
             ILLUMINANT_D65,
             1.0,
-            0.0f, 1.0f,
             1
-    );
-    /**
-     * <p>{@link RGBColorSpace RGB} color space scRGB-nl standardized as IEC 61966-2-2:2003.</p>
-     * <table summary="Color space definition">
-     *     <tr>
-     *         <th>Chromaticity</th><th>Red</th><th>Green</th><th>Blue</th><th>White point</th>
-     *     </tr>
-     *     <tr><td>x</td><td>0.640</td><td>0.300</td><td>0.150</td><td>0.3127</td></tr>
-     *     <tr><td>y</td><td>0.330</td><td>0.600</td><td>0.060</td><td>0.3290</td></tr>
-     *     <tr><th>Property</th><th colspan="4">Value</th></tr>
-     *     <tr><td>Name</td><td colspan="4">scRGB-nl IEC 61966-2-2:2003</td></tr>
-     *     <tr><td>CIE standard illuminant</td><td colspan="4">D65</td></tr>
-     *     <tr>
-     *         <td>Opto-electronic transfer function (OETF)</td>
-     *         <td colspan="4">\(\begin{equation}
-     *             C_{scRGB} = \begin{cases} sign(C_{linear}) 12.92 \times \left| C_{linear} \right| &
-     *                      \left| C_{linear} \right| \lt 0.0031308 \\\
-     *             sign(C_{linear}) 1.055 \times \left| C_{linear} \right| ^{\frac{1}{2.4}} - 0.055 &
-     *                      \left| C_{linear} \right| \ge 0.0031308 \end{cases}
-     *             \end{equation}\)
-     *         </td>
-     *     </tr>
-     *     <tr>
-     *         <td>Electro-optical transfer function (EOTF)</td>
-     *         <td colspan="4">\(\begin{equation}
-     *             C_{linear} = \begin{cases}sign(C_{scRGB}) \frac{\left| C_{scRGB} \right|}{12.92} &
-     *                  \left| C_{scRGB} \right| \lt 0.04045 \\\
-     *             sign(C_{scRGB}) \left( \frac{\left| C_{scRGB} \right| + 0.055}{1.055} \right) ^{2.4} &
-     *                  \left| C_{scRGB} \right| \ge 0.04045 \end{cases}
-     *             \end{equation}\)
-     *         </td>
-     *     </tr>
-     *     <tr><td>Range</td><td colspan="4">\([-0.799..2.399[\)</td></tr>
-     * </table>
-     * <p>
-     *     <img style="display: block; margin: 0 auto;" src="https://developer.android
-     *     .com/reference/android/images/graphics/colorspace_scrgb.png" />
-     *     <figcaption style="text-align: center;">Extended sRGB (orange) vs sRGB (white)</figcaption>
-     * </p>
-     */
-    public static final RGBColorSpace EXTENDED_SRGB = new RGBColorSpace(
-            "scRGB-nl IEC 61966-2-2:2003",
-            SRGB_PRIMARIES,
-            ILLUMINANT_D65,
-            null,
-            -0.799f, 2.399f,
-            TransferFunction.SRGB,
-            2
-    );
-    /**
-     * <p>{@link RGBColorSpace RGB} color space scRGB standardized as IEC 61966-2-2:2003.</p>
-     * <table summary="Color space definition">
-     *     <tr>
-     *         <th>Chromaticity</th><th>Red</th><th>Green</th><th>Blue</th><th>White point</th>
-     *     </tr>
-     *     <tr><td>x</td><td>0.640</td><td>0.300</td><td>0.150</td><td>0.3127</td></tr>
-     *     <tr><td>y</td><td>0.330</td><td>0.600</td><td>0.060</td><td>0.3290</td></tr>
-     *     <tr><th>Property</th><th colspan="4">Value</th></tr>
-     *     <tr><td>Name</td><td colspan="4">scRGB IEC 61966-2-2:2003</td></tr>
-     *     <tr><td>CIE standard illuminant</td><td colspan="4">D65</td></tr>
-     *     <tr>
-     *         <td>Opto-electronic transfer function (OETF)</td>
-     *         <td colspan="4">\(C_{scRGB} = C_{linear}\)</td>
-     *     </tr>
-     *     <tr>
-     *         <td>Electro-optical transfer function (EOTF)</td>
-     *         <td colspan="4">\(C_{linear} = C_{scRGB}\)</td>
-     *     </tr>
-     *     <tr><td>Range</td><td colspan="4">\([-0.5..7.499[\)</td></tr>
-     * </table>
-     * <p>
-     *     <img style="display: block; margin: 0 auto;" src="https://developer.android
-     *     .com/reference/android/images/graphics/colorspace_scrgb.png" />
-     *     <figcaption style="text-align: center;">Extended sRGB (orange) vs sRGB (white)</figcaption>
-     * </p>
-     */
-    public static final RGBColorSpace LINEAR_EXTENDED_SRGB = new RGBColorSpace(
-            "scRGB IEC 61966-2-2:2003",
-            SRGB_PRIMARIES,
-            ILLUMINANT_D65,
-            1.0,
-            -0.5f, 7.499f,
-            3
     );
     /**
      * <p>{@link RGBColorSpace RGB} color space BT.709 standardized as Rec. ITU-R BT.709-5.</p>
@@ -319,7 +234,6 @@ public final class ColorSpaces {
             BT2020_PRIMARIES,
             ILLUMINANT_D65,
             1.0,
-            0.0f, 1.0f,
             18
     );
     /**
@@ -354,7 +268,6 @@ public final class ColorSpaces {
             DCI_P3_PRIMARIES,
             ILLUMINANT_DCI,
             2.6,
-            0.0f, 1.0f,
             6
     );
     /**
@@ -434,7 +347,6 @@ public final class ColorSpaces {
             DCI_P3_PRIMARIES,
             ILLUMINANT_D65,
             1.0,
-            0.0f, 1.0f,
             19
     );
     /**
@@ -516,7 +428,7 @@ public final class ColorSpaces {
             ILLUMINANT_D65,
             null,
             TransferFunction.SMPTE_170M,
-            20
+            2
     );
     /**
      * <p>{@link RGBColorSpace RGB} color space SMPTE C, or BT.601 525-line.</p>
@@ -593,7 +505,6 @@ public final class ColorSpaces {
             new float[]{0.64f, 0.33f, 0.21f, 0.71f, 0.15f, 0.06f},
             ILLUMINANT_D65,
             2.2,
-            0.0f, 1.0f,
             10
     );
     /**
@@ -671,7 +582,6 @@ public final class ColorSpaces {
             new float[]{0.73470f, 0.26530f, 0.0f, 1.0f, 0.00010f, -0.07700f},
             ILLUMINANT_D60,
             1.0,
-            -65504.0f, 65504.0f,
             12
     );
     /**
@@ -706,7 +616,6 @@ public final class ColorSpaces {
             new float[]{0.713f, 0.293f, 0.165f, 0.830f, 0.128f, 0.044f},
             ILLUMINANT_D60,
             1.0,
-            -65504.0f, 65504.0f,
             13
     );
     /**
@@ -752,7 +661,7 @@ public final class ColorSpaces {
     public static final ColorSpace CIE_XYZ_E = new XYZColorSpace(
             "CIE 1931 XYZ (E)",
             ILLUMINANT_E,
-            21
+            3
     );
     /**
      * <p>{@link ColorSpace#MODEL_LAB Lab} color space CIE L*a*b*. This color space uses CIE XYZ D50
@@ -1103,13 +1012,11 @@ public final class ColorSpaces {
         return tn;
     }
 
-    static final ColorSpace[] sNamedColorSpaces = new ColorSpace[22];
+    static final ColorSpace[] sNamedColorSpaces = new ColorSpace[20];
 
     static {
         sNamedColorSpaces[SRGB.getId()] = SRGB;
         sNamedColorSpaces[LINEAR_SRGB.getId()] = LINEAR_SRGB;
-        sNamedColorSpaces[EXTENDED_SRGB.getId()] = EXTENDED_SRGB;
-        sNamedColorSpaces[LINEAR_EXTENDED_SRGB.getId()] = LINEAR_EXTENDED_SRGB;
         sNamedColorSpaces[BT709.getId()] = BT709;
         sNamedColorSpaces[BT2020.getId()] = BT2020;
         sNamedColorSpaces[LINEAR_BT2020.getId()] = LINEAR_BT2020;
@@ -1179,8 +1086,8 @@ public final class ColorSpaces {
             @Size(min = 2) float @NonNull [] whitePoint,
             @NonNull TransferFunction function) {
 
-        float[] xyPrimaries = RGBColorSpace.xyPrimaries(primaries);
-        float[] xyWhitePoint = xyWhitePoint(whitePoint);
+        float[] xyPrimaries = primaries.length == 6 ? primaries : RGBColorSpace.xyPrimaries(primaries);
+        float[] xyWhitePoint = whitePoint.length == 2 ? whitePoint : xyWhitePoint(whitePoint);
 
         for (ColorSpace colorSpace : sNamedColorSpaces) {
             if (colorSpace.getModel() == MODEL_RGB) {
