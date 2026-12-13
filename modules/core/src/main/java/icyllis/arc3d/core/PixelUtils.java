@@ -1277,6 +1277,10 @@ public class PixelUtils {
      * Performs color type, alpha type, color space, and origin conversion.
      * Addresses must be aligned to bytes-per-pixel (except for RGBA_F32),
      * scaling is not allowed.
+     * <p>
+     * If destination is gray, then destination color space should use XYZ
+     * primaries, for example, {@code new RGBColorSpace(name,
+     * new float[]{1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f}, white point, transfer)}.
      */
     public static boolean convertPixels(@NonNull ImageInfo srcInfo,
                                         long srcAddr, long srcRowBytes,
@@ -1337,7 +1341,7 @@ public class PixelUtils {
             }
         }
 
-        if (ColorInfo.colorTypeIsAlphaOnly(srcCT) &&
+        if (ColorInfo.colorTypeIsAlphaOnly(srcCT) ||
                 ColorInfo.colorTypeIsAlphaOnly(dstCT)) {
             csXform = false;
             flags = 0;

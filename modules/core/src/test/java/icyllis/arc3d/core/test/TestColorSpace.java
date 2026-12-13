@@ -48,6 +48,17 @@ public class TestColorSpace {
             var cs = ColorSpaces.EXTENDED_SRGB;
         }*/
 
+        {
+            var xform = new ColorTransform(
+                    ColorSpaces.LINEAR_SRGB, new RGBColorSpace(
+                            "X", new float[]{1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f},
+                    ColorSpace.ILLUMINANT_D50, TransferFunction.LINEAR),
+                    ColorTransform.RELATIVE_COLORIMETRIC
+            );
+            var r = xform.transform(0.4f,0.5f,0.6f);
+            LOGGER.info("col to gray {}", r);
+        }
+
         var cs = ColorSpaces.SRGB;
         float[] v = {0.4f, 0.8f, 0.7f};
         {
