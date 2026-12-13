@@ -21,6 +21,7 @@ package icyllis.arc3d.sketch.effects;
 
 import icyllis.arc3d.core.ColorSpaces;
 import icyllis.arc3d.core.ColorTransform;
+import icyllis.arc3d.core.MathUtil;
 import icyllis.arc3d.sketch.BlendMode;
 import icyllis.arc3d.core.ColorSpace;
 import icyllis.arc3d.core.Size;
@@ -28,22 +29,25 @@ import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Arrays;
-
 public final class BlendModeColorFilter extends ColorFilter {
 
-    // non-premultiplied blend source color in sRGB space
+    // non-premultiplied blend source color
     private final float mR;
     private final float mG;
     private final float mB;
     private final float mA;
+    private final ColorSpace mColorSpace;
     private final BlendMode mMode;
 
-    BlendModeColorFilter(@Size(4) float[] color, BlendMode mode) {
-        mR = color[0];
-        mG = color[1];
-        mB = color[2];
-        mA = color[3];
+    // staying unpremul and source color space
+    // until the final dst color space is known when actually filtering.
+    BlendModeColorFilter(float r, float g, float b, float a,
+                         @Nullable ColorSpace colorSpace, @NonNull BlendMode mode) {
+        mR = r;
+        mG = g;
+        mB = b;
+        mA = a;
+        mColorSpace = colorSpace != null ? colorSpace : ColorSpaces.SRGB;
         mMode = mode;
     }
 
@@ -51,27 +55,27 @@ public final class BlendModeColorFilter extends ColorFilter {
     public static BlendModeColorFilter make(@Size(4) float[] color,
                                             @Nullable ColorSpace colorSpace,
                                             BlendMode mode) {
+        return make(color[0], color[1], color[2], color[3], colorSpace, mode);
+    }
+
+    @Nullable
+    public static BlendModeColorFilter make(float r, float g, float b, float a,
+                                            @Nullable ColorSpace colorSpace,
+                                            BlendMode mode) {
         if (mode == null) {
             return null;
         }
 
-        // First map to sRGB to simplify storage in the actual ColorFilter instance, staying unpremul
-        // until the final dst color space is known when actually filtering.
-        float[] srgb = Arrays.copyOfRange(color, 0, 4);
-        if (colorSpace != null && !colorSpace.isSRGB()) {
-            new ColorTransform(colorSpace, ColorSpaces.SRGB)
-                    .transform(srgb);
-        }
+        a = MathUtil.pin(a, 0.0f, 1.0f);
 
         // Next collapse some modes if possible
-        float alpha = srgb[3];
         if (mode == BlendMode.CLEAR) {
-            Arrays.fill(srgb, 0);
+            r = g = b = a = 0;
             mode = BlendMode.SRC;
         } else if (mode == BlendMode.SRC_OVER) {
-            if (alpha == 0.f) {
+            if (a == 0.f) {
                 mode = BlendMode.DST;
-            } else if (alpha == 1.f) {
+            } else if (a == 1.f) {
                 mode = BlendMode.SRC;
             }
             // else just stay src_over
@@ -81,7 +85,7 @@ public final class BlendModeColorFilter extends ColorFilter {
         if (mode == BlendMode.DST) {
             return null;
         }
-        if (alpha == 0.f) {
+        if (a == 0.f) {
             switch (mode) {
                 //case SRC_OVER:
                 case DST_OVER:
@@ -99,22 +103,26 @@ public final class BlendModeColorFilter extends ColorFilter {
                 return null;
             }
         }
-        if (alpha == 1.f && mode == BlendMode.DST_IN) {
+        if (a == 1.f && mode == BlendMode.DST_IN) {
             return null;
         }
 
-        return new BlendModeColorFilter(srgb, mode);
+        return new BlendModeColorFilter(r,g,b,a,colorSpace, mode);
     }
 
     /**
-     * @return a copy of non-premultiplied source color in sRGB space.
+     * @return a copy of non-premultiplied source color.
      */
     @Contract(value = " -> new", pure = true)
     public float @NonNull [] getColor() {
         return new float[]{mR, mG, mB, mA};
     }
 
-    public BlendMode getMode() {
+    public @NonNull ColorSpace getColorSpace() {
+        return mColorSpace;
+    }
+
+    public @NonNull BlendMode getMode() {
         return mMode;
     }
 
@@ -127,10 +135,10 @@ public final class BlendModeColorFilter extends ColorFilter {
     }
 
     @Override
-    public void filterColor4f(float[] col, float[] out, ColorSpace dstCS) {
+    public void filterColor4f(float[] col, float[] out, ColorSpace dstCS, int renderingIntent) {
         float[] blendColor = getColor();
-        if (dstCS != null && !dstCS.isSRGB()) {
-            new ColorTransform(ColorSpaces.SRGB, dstCS)
+        if (!mColorSpace.equals(dstCS)) {
+            new ColorTransform(mColorSpace, dstCS, renderingIntent)
                     .transform(blendColor);
         }
         for (int i = 0; i < 3; i++) {

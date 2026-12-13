@@ -19,10 +19,7 @@
 
 package icyllis.arc3d.sketch.effects;
 
-import icyllis.arc3d.core.Color;
-import icyllis.arc3d.core.ColorInt;
 import icyllis.arc3d.core.ColorSpace;
-import icyllis.arc3d.core.MathUtil;
 import icyllis.arc3d.core.Size;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -46,29 +43,6 @@ public abstract sealed class ColorFilter
     }
 
     /**
-     * Applies this color filter with ARGB color, un-premultiplied.
-     *
-     * @param col base color
-     * @return resulting color
-     */
-    @ColorInt
-    public final int filterColor(@ColorInt int col) {
-        float[] dst4 = Color.load_and_premul(col);
-        filterColor4f(dst4, dst4, null);
-        float a = MathUtil.clamp(dst4[3], 0, 1);
-        int result = (int) (a * 255.0f + 0.5f) << 24;
-        if (result == 0) {
-            return Color.TRANSPARENT;
-        }
-        // unpremul and store
-        a = 255.0f / a;
-        for (int i = 0; i < 3; i++) {
-            result |= (int) MathUtil.clamp(dst4[2 - i] * a + 0.5f, 0, 255) << (i << 3);
-        }
-        return result;
-    }
-
-    /**
      * Applies this color filter with RGBA colors. col and out store premultiplied
      * R,G,B,A components from index 0 to 3. col and out can be the same pointer.
      * col is read-only, out may be written multiple times.
@@ -76,11 +50,12 @@ public abstract sealed class ColorFilter
      * This method assumes that the input color col has already been transformed to the
      * destination space, and the out color will be also in the destination space.
      *
-     * @param col   base color
-     * @param out   resulting color
-     * @param dstCS destination color space
+     * @param col             base color
+     * @param out             resulting color
+     * @param dstCS           destination color space
+     * @param renderingIntent a rendering intent
      */
-    public abstract void filterColor4f(@Size(4) float[] col, @Size(4) float[] out, ColorSpace dstCS);
+    public abstract void filterColor4f(@Size(4) float[] col, @Size(4) float[] out, ColorSpace dstCS, int renderingIntent);
 
     /**
      * Returns a composed color filter that first applies the <var>before</var> filter

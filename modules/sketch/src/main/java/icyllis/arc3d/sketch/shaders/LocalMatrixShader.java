@@ -19,6 +19,7 @@
 
 package icyllis.arc3d.sketch.shaders;
 
+import icyllis.arc3d.core.ColorSpace;
 import icyllis.arc3d.sketch.Matrix;
 import icyllis.arc3d.sketch.Matrixc;
 import icyllis.arc3d.core.RawPtr;
@@ -68,7 +69,7 @@ public final class LocalMatrixShader implements Shader {
     }
 
     @Override
-    public float @Nullable [] getConstantColor(float @Nullable [] dst) {
+    public @NonNull ColorSpace getConstantColor(float @NonNull [] dst) {
         return mBase.getConstantColor(dst);
     }
 

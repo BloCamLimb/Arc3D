@@ -151,9 +151,9 @@ public class TestColorSpace {
 
         LOGGER.info("{}", ColorSpaces.ACESCG.fromXYZ(1, 0, 0));
 
-        assert ColorSpaces.SRGB.isSRGB();
+        /*assert ColorSpaces.SRGB.isSRGB();
         assert !ColorSpaces.LINEAR_SRGB.isSRGB();
-        assert !ColorSpaces.BT709.isSRGB();
+        assert !ColorSpaces.BT709.isSRGB();*/
 
         /*for (var that : ColorSpaces.getNamedColorSpaces()) {
             LOGGER.info("{} isWideGamut {}", that, that.isWideGamut());

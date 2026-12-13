@@ -113,7 +113,7 @@ public class FragmentHelpers {
 
         if (csXform) {
             float[] transform = ColorTransform.computeTransform(
-                    srcCS, dstCS, ColorTransform.RELATIVE_COLORIMETRIC,
+                    srcCS, dstCS, keyContext.renderingIntent,
                     ChromaticAdaptation.BRADFORD
             );
             if (transform != null) {
@@ -642,11 +642,7 @@ public class FragmentHelpers {
     private static void append_to_key(KeyContext keyContext,
                                       @RawPtr ColorShader shader) {
         float[] color = shader.getColor();
-        ColorSpace dstCS = keyContext.dstInfo.colorSpace();
-        if (dstCS != null && !shader.getColorSpace().equals(dstCS)) {
-            new ColorTransform(shader.getColorSpace(), dstCS)
-                    .transform(color);
-        }
+        PaintParams.prepareColorForDst(color, shader.getColorSpace(), keyContext.dstInfo, keyContext.renderingIntent);
         // premul
         for (int i = 0; i < 3; i++) {
             color[i] *= color[3];
@@ -819,7 +815,7 @@ public class FragmentHelpers {
     private static void append_to_key(KeyContext keyContext,
                                       @RawPtr BlendModeColorFilter colorFilter) {
         float[] blendColor = colorFilter.getColor();
-        PaintParams.prepareColorForDst(blendColor, keyContext.dstInfo);
+        PaintParams.prepareColorForDst(blendColor, colorFilter.getColorSpace(), keyContext.dstInfo, keyContext.renderingIntent);
         for (int i = 0; i < 3; i++) {
             blendColor[i] *= blendColor[3];
         }

@@ -29,7 +29,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -201,15 +200,20 @@ public class Paint implements AutoCloseable {
     private static final int ANTI_ALIAS_MASK = 0x10000;
     private static final int DITHER_MASK = 0x20000;
 
+    private static final int INTENT_SHIFT = 18;
+    private static final int INTENT_MASK = 0xC0000;
+
     private static final int DEFAULT_FLAGS = (FILL << STYLE_SHIFT) |
             (CAP_ROUND << CAP_SHIFT) | (JOIN_ROUND << JOIN_SHIFT) |
-            (ALIGN_CENTER << ALIGN_SHIFT) | ANTI_ALIAS_MASK;
+            (ALIGN_CENTER << ALIGN_SHIFT) | ANTI_ALIAS_MASK |
+            (ColorTransform.RELATIVE_COLORIMETRIC << INTENT_SHIFT);
 
     // color components using non-premultiplied alpha
     private float mR; // 0..1
     private float mG; // 0..1
     private float mB; // 0..1
     private float mA; // 0..1
+    private ColorSpace mColorSpace;
 
     private float mWidth;       // stroke-width
     private float mMiterLimit;  // stroke-miterlimit
@@ -240,6 +244,10 @@ public class Paint implements AutoCloseable {
      * |--------|--------|--------|
      *         1                    ANTI_ALIAS       (def)
      *        1                     DITHER
+     *      00                      PERCEPTUAL
+     *      01                      RELATIVE_COLORIMETRIC (def)
+     *      10                      SATURATION
+     *      11                      ABSOLUTE_COLORIMETRIC
      * |--------|--------|--------|
      */
     private int mFlags;
@@ -270,6 +278,7 @@ public class Paint implements AutoCloseable {
         mG = 1.0f;
         mB = 1.0f;
         mA = 1.0f; // opaque white
+        mColorSpace = ColorSpaces.SRGB;
         mWidth = 1.0f;
         mMiterLimit = 4.0f;
         mPathEffect = null;
@@ -292,6 +301,7 @@ public class Paint implements AutoCloseable {
             mG = paint.mG;
             mB = paint.mB;
             mA = paint.mA;
+            mColorSpace = paint.mColorSpace;
             mWidth = paint.mWidth;
             mMiterLimit = paint.mMiterLimit;
             mPathEffect = paint.mPathEffect;
@@ -311,11 +321,12 @@ public class Paint implements AutoCloseable {
 
     /**
      * Returns the value of the red component.
-     * It's in sRGB space and independent of alpha.
+     * It's independent of alpha.
      *
      * @see #getAlpha()
      * @see #getGreen()
      * @see #getBlue()
+     * @see #getColorSpace()
      */
     public final float getRed() {
         return mR;
@@ -323,11 +334,12 @@ public class Paint implements AutoCloseable {
 
     /**
      * Returns the value of the green component.
-     * It's in sRGB space and independent of alpha.
+     * It's independent of alpha.
      *
      * @see #getAlpha()
      * @see #getRed()
      * @see #getBlue()
+     * @see #getColorSpace()
      */
     public final float getGreen() {
         return mG;
@@ -335,11 +347,12 @@ public class Paint implements AutoCloseable {
 
     /**
      * Returns the value of the blue component.
-     * It's in sRGB space and independent of alpha.
+     * It's independent of alpha.
      *
      * @see #getAlpha()
      * @see #getRed()
      * @see #getGreen()
+     * @see #getColorSpace()
      */
     public final float getBlue() {
         return mB;
@@ -355,22 +368,36 @@ public class Paint implements AutoCloseable {
     }
 
     /**
+     * Returns the color space of paint color.
+     *
+     * @see #getRed()
+     * @see #getGreen()
+     * @see #getBlue()
+     */
+    public final @NonNull ColorSpace getColorSpace() {
+        return mColorSpace;
+    }
+
+    /**
      * Returns the color used when stroking and filling.
-     * Color is stored in <var>dst</var> array in sRGB space, un-premultiplied form.
+     * Color is stored in <var>dst</var> array in un-premultiplied form.
      *
      * @param dst an array that receives R,G,B,A color components
+     * @return the color space of the paint color
      */
-    public final void getColor4f( @Size(4) float @NonNull[] dst) {
+    public final @NonNull ColorSpace getColor4f(@Size(4) float @NonNull[] dst) {
         dst[0] = mR;
         dst[1] = mG;
         dst[2] = mB;
         dst[3] = mA;
+        return mColorSpace;
     }
 
     /**
      * Set the paint's solid color in sRGB. Note that the color is a 32-bit value
      * containing alpha as well as r,g,b. This 32-bit value is not premultiplied,
      * meaning that its alpha can be any value, regardless of the values of r,g,b.
+     * The color values are interpreted as being in the sRGB color space.
      *
      * @param color the new color (including alpha) to set in the paint.
      */
@@ -379,6 +406,7 @@ public class Paint implements AutoCloseable {
         mR = ((color >> 16) & 0xff) * (1 / 255.0f);
         mG = ((color >> 8) & 0xff) * (1 / 255.0f);
         mB = (color & 0xff) * (1 / 255.0f);
+        mColorSpace = ColorSpaces.SRGB;
     }
 
     /**
@@ -390,20 +418,15 @@ public class Paint implements AutoCloseable {
      * @param color      the color components and alpha at the end
      * @param colorSpace ColorSpace describing the encoding of color
      */
-    public final void setColor( @Size(min = 4) float @NonNull[] color,
-                                @Nullable ColorSpace colorSpace) {
-        if (colorSpace != null && !colorSpace.isSRGB()) {
-            float[] srgb = new ColorTransform(colorSpace, ColorSpaces.SRGB)
-                    .transform(Arrays.copyOfRange(color, 0, color.length - 1));
-            setColor4f(srgb[0], srgb[1], srgb[2], color[color.length - 1]);
-        } else {
-            setColor4f(color[0], color[1], color[2], color[3]);
-        }
+    public final void setColor(@Size(min = 4) float @NonNull[] color,
+                               @Nullable ColorSpace colorSpace) {
+        setColor4f(color[0], color[1], color[2], color[3], colorSpace);
     }
 
     /**
      * Sets color used when drawing solid fills. The color components range from 0 to 255.
      * The color is un-premultiplied; alpha sets the transparency independent of RGB.
+     * The color values are interpreted as being in the sRGB color space.
      *
      * @param r amount of red, from no red (0) to full red (255)
      * @param g amount of green, from no green (0) to full green (255)
@@ -415,6 +438,7 @@ public class Paint implements AutoCloseable {
         mG = MathUtil.clamp(g, 0, 255) * (1 / 255.0f);
         mB = MathUtil.clamp(b, 0, 255) * (1 / 255.0f);
         mA = MathUtil.clamp(a, 0, 255) * (1 / 255.0f);
+        mColorSpace = ColorSpaces.SRGB;
     }
 
     /**
@@ -432,6 +456,7 @@ public class Paint implements AutoCloseable {
         mG = g;
         mB = b;
         mA = MathUtil.pin(a, 0.0f, 1.0f);
+        mColorSpace = ColorSpaces.SRGB;
     }
 
     /**
@@ -448,13 +473,11 @@ public class Paint implements AutoCloseable {
      */
     public final void setColor4f(float r, float g, float b, float a,
                                  @Nullable ColorSpace colorSpace) {
-        if (colorSpace != null && !colorSpace.isSRGB()) {
-            float[] srgb = new ColorTransform(colorSpace, ColorSpaces.SRGB)
-                    .transform(new float[]{r, g, b});
-            setColor4f(srgb[0], srgb[1], srgb[2], a);
-        } else {
-            setColor4f(r, g, b, a);
-        }
+        mR = r;
+        mG = g;
+        mB = b;
+        mA = MathUtil.pin(a, 0.0f, 1.0f);
+        mColorSpace = colorSpace != null ? colorSpace : ColorSpaces.SRGB;
     }
 
     /**
@@ -523,6 +546,26 @@ public class Paint implements AutoCloseable {
         } else {
             mFlags &= ~DITHER_MASK;
         }
+    }
+
+    /**
+     * Returns the paint's rendering intent, used for color space transformation.
+     * The default is {@link ColorTransform#RELATIVE_COLORIMETRIC}.
+     *
+     * @return the paint's rendering intent
+     */
+    public final int getRenderingIntent() {
+        return (mFlags & INTENT_MASK) >>> INTENT_SHIFT;
+    }
+
+    /**
+     * Sets the paint's rendering intent, used for color space transformation.
+     * The default is {@link ColorTransform#RELATIVE_COLORIMETRIC}.
+     *
+     * @param intent the new rendering intent to set in the paint
+     */
+    public final void setRenderingIntent(int intent) {
+        mFlags = (mFlags & ~INTENT_MASK) | ((intent << INTENT_SHIFT) & INTENT_MASK);
     }
 
     /**

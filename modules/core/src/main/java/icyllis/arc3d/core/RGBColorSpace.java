@@ -155,8 +155,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
     @NonNull
     private final DoubleUnaryOperator mEOTF;
 
-    private final boolean mIsSRGB;
-
     @NonNull
     final TransferFunction mTransferFunction;
 
@@ -500,9 +498,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
         mEOTF = eotf;
 
         mTransferFunction = transferFunction;
-
-        assert id != 0 || isSRGB(mPrimaries, mWhitePoint, oetf, eotf);
-        mIsSRGB = id == 0 || isSRGB(mPrimaries, mWhitePoint, oetf, eotf);
     }
 
     /**
@@ -759,11 +754,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
         return mTransferFunction;
     }
 
-    @Override
-    public boolean isSRGB() {
-        return mIsSRGB;
-    }
-
 
     /**
      * <p>Decodes an RGB value to linear space. This is achieved by
@@ -905,7 +895,6 @@ public non-sealed class RGBColorSpace extends ColorSpace {
      * @param oetf       The opto-electronic transfer function
      * @param eotf       The electro-optical transfer function
      * @return True if the color space can be considered as the sRGB color space
-     * @see #isSRGB()
      */
     public static boolean isSRGB(
             @Size(6) float @NonNull [] primaries,

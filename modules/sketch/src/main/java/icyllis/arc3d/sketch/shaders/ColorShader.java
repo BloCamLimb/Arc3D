@@ -21,7 +21,6 @@ package icyllis.arc3d.sketch.shaders;
 
 import icyllis.arc3d.core.ColorSpace;
 import icyllis.arc3d.core.ColorSpaces;
-import icyllis.arc3d.core.ColorTransform;
 import icyllis.arc3d.core.MathUtil;
 import icyllis.arc3d.core.SharedPtr;
 import icyllis.arc3d.core.Size;
@@ -29,8 +28,6 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-
-import java.util.Arrays;
 
 /**
  * A Shader that represents a single color. In general, this effect can be accomplished by just
@@ -59,7 +56,7 @@ public final class ColorShader implements Shader {
     }
 
     /**
-     * Create a ColorShader wrapping the given sRGB color.
+     * Create a ColorShader wrapping the given color and color space.
      */
     @VisibleForTesting
     public ColorShader(float r, float g, float b, float a,
@@ -77,12 +74,6 @@ public final class ColorShader implements Shader {
         if (!MathUtil.isFinite(color, 0, color.length)) {
             return null;
         }
-        if (colorSpace != null && colorSpace.getModel() != ColorSpace.MODEL_RGB &&
-                colorSpace.getModel() != ColorSpace.MODEL_XYZ) {
-            float[] srgb = new ColorTransform(colorSpace, ColorSpaces.SRGB)
-                    .transform(Arrays.copyOfRange(color, 0, color.length - 1));
-            return new ColorShader(srgb[0], srgb[1], srgb[2], color[color.length - 1], null);
-        }
         return new ColorShader(color[0], color[1], color[2], color[3], colorSpace);
     }
 
@@ -91,12 +82,6 @@ public final class ColorShader implements Shader {
                                         @Nullable ColorSpace colorSpace) {
         if (!MathUtil.isFinite(r, g, b, a)) {
             return null;
-        }
-        if (colorSpace != null && colorSpace.getModel() != ColorSpace.MODEL_RGB &&
-                colorSpace.getModel() != ColorSpace.MODEL_XYZ) {
-            float[] srgb = new ColorTransform(colorSpace, ColorSpaces.SRGB)
-                    .transform(new float[]{r, g, b});
-            return new ColorShader(srgb[0], srgb[1], srgb[2], a, null);
         }
         return new ColorShader(r, g, b, a, colorSpace);
     }
@@ -112,18 +97,12 @@ public final class ColorShader implements Shader {
     }
 
     @Override
-    public float @Nullable [] getConstantColor(float @Nullable [] dst) {
-        if (!mColorSpace.isSRGB()) {
-            return null;
-        }
-        if (dst == null) {
-            return getColor();
-        }
+    public @NonNull ColorSpace getConstantColor(float @NonNull [] dst) {
         dst[0] = mR;
         dst[1] = mG;
         dst[2] = mB;
         dst[3] = mA;
-        return dst;
+        return mColorSpace;
     }
 
     /**

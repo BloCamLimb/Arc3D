@@ -19,6 +19,7 @@
 
 package icyllis.arc3d.granite;
 
+import icyllis.arc3d.core.ColorSpace;
 import icyllis.arc3d.core.ImageInfo;
 import icyllis.arc3d.core.RawPtr;
 import icyllis.arc3d.engine.Caps;
@@ -53,6 +54,14 @@ public final class KeyContext {
      */
     public final float[] paintColor = new float[4];
 
+    // By default, alpha-only image shaders are colorized by the paint's color. In the context of
+    // a runtime effect or simple image, this is disabled.
+    public static final int
+            kDisableAlphaOnlyImageColorization_Flag = 0x1;
+
+    public int flags;
+    public int renderingIntent;
+
     public KeyContext(@NonNull  @RawPtr RecordingContext context,
                       @NonNull @RawPtr SurfaceDrawContext drawContext,
                       @NonNull  KeyBuilder paintParamsKeyBuilder,
@@ -68,14 +77,16 @@ public final class KeyContext {
         this.dstInfo = dstInfo;
     }
 
-    public KeyContext reset(float @Nullable [] paintColor) {
+    public KeyContext reset(float @Nullable [] paintColor, @Nullable ColorSpace colorSpace,
+                            int renderingIntent) {
         paintParamsKeyBuilder.clear();
         uniformDataGatherer.reset();
         textureDataGatherer.resetForDraw();
         if (paintColor != null) {
             System.arraycopy(paintColor, 0, this.paintColor, 0, 4);
-            PaintParams.prepareColorForDst(this.paintColor, dstInfo);
+            PaintParams.prepareColorForDst(this.paintColor, colorSpace, dstInfo, renderingIntent);
         }
+        this.renderingIntent = renderingIntent;
         return this;
     }
 

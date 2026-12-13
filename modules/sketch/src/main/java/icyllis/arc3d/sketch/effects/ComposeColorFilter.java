@@ -54,8 +54,8 @@ public final class ComposeColorFilter extends ColorFilter {
     }
 
     @Override
-    public void filterColor4f(float[] col, float[] out, ColorSpace dstCS) {
-        mBefore.filterColor4f(col, out, dstCS); // col -> out
-        mAfter.filterColor4f(out, out, dstCS);  // out -> out
+    public void filterColor4f(float[] col, float[] out, ColorSpace dstCS, int renderingIntent) {
+        mBefore.filterColor4f(col, out, dstCS, renderingIntent); // col -> out
+        mAfter.filterColor4f(out, out, dstCS, renderingIntent);  // out -> out
     }
 }

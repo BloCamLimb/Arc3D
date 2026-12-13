@@ -19,6 +19,7 @@
 
 package icyllis.arc3d.sketch.shaders;
 
+import icyllis.arc3d.core.ColorSpace;
 import icyllis.arc3d.core.Size;
 import icyllis.arc3d.sketch.Matrix;
 import icyllis.arc3d.sketch.Matrixc;
@@ -106,16 +107,17 @@ public sealed interface Shader extends RefCounted
      * Returns non-null if the shader is guaranteed to produce only a single color.
      * Subclasses can override this to allow loop-hoisting optimization.
      * <p>
-     * Returned [r,g,b,a] color is in sRGB and non-premultiplied. This method is
-     * consistent with {@link #isConstant()}.
+     * Returned [r,g,b,a] color is in the returned color space and non-premultiplied.
+     * This method is consistent with {@link #isConstant()}.
      *
-     * @param dst the out constant color, if null, a new array is returned
-     * @return the constant color if shader is constant, or null if not constant
+     * @param dst the out constant color
+     * @return the color space of the constant color
      * @hidden
+     * @throws UnsupportedOperationException not a constant color
      */
     @ApiStatus.Internal
-    default float @Nullable [] getConstantColor(@Size(4) float @Nullable [] dst) {
-        return null;
+    default @NonNull ColorSpace getConstantColor(@Size(4) float @NonNull [] dst) {
+        throw new UnsupportedOperationException();
     }
 
     /**

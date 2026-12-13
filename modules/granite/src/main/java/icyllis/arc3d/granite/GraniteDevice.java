@@ -735,7 +735,7 @@ public final class GraniteDevice extends Device {
         assert (paint.getPrimitiveBlender() != null) == (renderer.emitsPrimitiveColor());
 
         // collect fragment data and pipeline key
-        KeyContext keyContext = mKeyContext.reset(paint.getColor());
+        KeyContext keyContext = mKeyContext.reset(paint.getColor(), paint.getColorSpace(), paint.getRenderingIntent());
         if (renderer.handlesSolidColor()) {
             draw.mSolidColor = paint.getSolidColor(keyContext);
             // solid color will be non-null if paint is

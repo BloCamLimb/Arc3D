@@ -414,35 +414,6 @@ public abstract sealed class ColorSpace permits XYZColorSpace, RGBColorSpace,
         return getComponentCount(mModel);
     }
 
-    /**
-     * <p>Indicates whether this color space is the sRGB color space or
-     * equivalent to the sRGB color space.</p>
-     * <p>A color space is considered sRGB if it meets all the following
-     * conditions:</p>
-     * <ul>
-     *     <li>Its color model is {@link #MODEL_RGB}.</li>
-     *     <li>
-     *         Its primaries are within 5e-4 of the true
-     *         {@link ColorSpaces#SRGB sRGB} primaries.
-     *     </li>
-     *     <li>
-     *         Its white point is within 5e-4 of the CIE standard
-     *         illuminant {@link #ILLUMINANT_D65 D65}.
-     *     </li>
-     *     <li>Its opto-electronic transfer function is not linear.</li>
-     *     <li>Its electro-optical transfer function is not linear.</li>
-     *     <li>Its transfer functions yield values within 5e-4 of {@link ColorSpaces#SRGB}.</li>
-     *     <li>Its range is \([0..1]\).</li>
-     * </ul>
-     * <p>This method always returns true for {@link ColorSpaces#SRGB}.</p>
-     *
-     * @return True if this color space is the sRGB color space (or a
-     * close approximation), false otherwise
-     */
-    public boolean isSRGB() {
-        return false;
-    }
-
 
     /**
      * Copies the non-adapted CIE xyY white point of this color space in

@@ -522,13 +522,4 @@ public final class Color {
                 ? lum * 24389.0f / 27.0f
                 : (float) Math.pow(lum, 1.0 / 3.0) * 116.0f - 16.0f;
     }
-
-    public static float @NonNull[] load_and_premul(int col) {
-        float[] col4 = new float[4];
-        float a = (col4[3] = (col >>> 24) * (1 / 255.0f)) * (1 / 255.0f);
-        col4[0] = ((col >> 16) & 0xFF) * a;
-        col4[1] = ((col >> 8) & 0xFF) * a;
-        col4[2] = (col & 0xFF) * a;
-        return col4;
-    }
 }

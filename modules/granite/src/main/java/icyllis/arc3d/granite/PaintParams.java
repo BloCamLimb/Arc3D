@@ -21,7 +21,6 @@ package icyllis.arc3d.granite;
 
 import icyllis.arc3d.core.ColorInfo;
 import icyllis.arc3d.core.ColorSpace;
-import icyllis.arc3d.core.ColorSpaces;
 import icyllis.arc3d.core.ColorTransform;
 import icyllis.arc3d.core.ImageInfo;
 import icyllis.arc3d.core.Rect2fc;
@@ -58,8 +57,9 @@ public final class PaintParams {
      */
     public static final int DST_USAGE_DST_READ_REQUIRED = 0x2;
 
-    // color components using non-premultiplied alpha, in sRGB space
+    // color components using non-premultiplied alpha
     private final float[] mColor = new float[4];
+    private ColorSpace mColorSpace;
     // A nullptr mPrimitiveBlender means there's no primitive color blending and it is skipped.
     // In the case where there is primitive blending, the primitive color is the source color and
     // the dest is the paint's color (or the paint's shader's computed color).
@@ -70,6 +70,7 @@ public final class PaintParams {
     // A nullptr here means SrcOver blending
     private @Nullable Blender mFinalBlender;
     private boolean mDither;
+    private int mRenderingIntent;
     // Skip primitive color space transform
     private boolean mSkipColorTransform;
 
@@ -80,20 +81,20 @@ public final class PaintParams {
                            @Nullable Blender primitiveBlender,
                            boolean skipColorTransform,
                            boolean ignoreShader) {
-        paint.getColor4f(mColor);
+        mColorSpace = paint.getColor4f(mColor);
         mPrimitiveBlender = primitiveBlender;
         mShader = ignoreShader ? null : paint.getShader();
-        if (mShader != null) {
+        if (mShader != null && mShader.isConstant()) {
             float origA = mColor[3];
-            if (mShader.getConstantColor(mColor) != null) {
-                // shader color is always modulated by paint's alpha, see handlePaintAlpha()
-                mColor[3] *= origA;
-                mShader = null;
-            }
+            mColorSpace = mShader.getConstantColor(mColor);
+            // shader color is always modulated by paint's alpha, see handlePaintAlpha()
+            mColor[3] *= origA;
+            mShader = null;
         }
         mColorFilter = paint.getColorFilter();
         mFinalBlender = paint.getBlender();
         mDither = paint.isDither();
+        mRenderingIntent = paint.getRenderingIntent();
         mSkipColorTransform = skipColorTransform;
         // antialias flag is already handled
         return this;
@@ -130,11 +131,15 @@ public final class PaintParams {
     }
 
     /**
-     * Returns the paint color, in sRGB space, non-premultiplied.
+     * Returns the paint color, non-premultiplied.
      * This is not a copy, don't modify.
      */
     public float[] getColor() {
         return mColor;
+    }
+
+    public ColorSpace getColorSpace() {
+        return mColorSpace;
     }
 
     @RawPtr
@@ -165,14 +170,20 @@ public final class PaintParams {
         return blendMode != null ? blendMode : BlendMode.SRC;
     }
 
+    public int getRenderingIntent() {
+        return mRenderingIntent;
+    }
+
     /**
      * Map into destination color space, in color and result color are non-premultiplied.
      */
     public static void prepareColorForDst(float[] color,
-                                          ImageInfo dstInfo) {
+                                          ColorSpace srcCS,
+                                          ImageInfo dstInfo,
+                                          int renderingIntent) {
         ColorSpace dstCS = dstInfo.colorSpace();
-        if (dstCS != null && !dstCS.isSRGB()) {
-            new ColorTransform(ColorSpaces.SRGB, dstCS)
+        if (dstCS != null && !srcCS.equals(dstCS)) {
+            new ColorTransform(srcCS, dstCS, renderingIntent)
                     .transform(color);
         }
     }
@@ -193,35 +204,11 @@ public final class PaintParams {
             }
             if (mColorFilter != null) {
                 // color filter is applied is the destination space
-                mColorFilter.filterColor4f(outColor, outColor, keyContext.dstInfo.colorSpace());
+                mColorFilter.filterColor4f(outColor, outColor, keyContext.dstInfo.colorSpace(), keyContext.renderingIntent);
             }
             return outColor;
         }
         return null;
-    }
-
-    /**
-     * Similar to {@link #getSolidColor(ImageInfo, float[])}, without a PaintParams instance.
-     */
-    public static boolean getSolidColor(Paint paint, ImageInfo dstInfo, float[] outColor) {
-        if (paint.getShader() == null) {
-            if (outColor != null) {
-                paint.getColor4f(outColor);
-                // color transform
-                prepareColorForDst(outColor, dstInfo);
-                // premul
-                for (int i = 0; i < 3; i++) {
-                    outColor[i] *= outColor[3];
-                }
-                var colorFilter = paint.getColorFilter();
-                if (colorFilter != null) {
-                    // color filter is applied is destination space
-                    colorFilter.filterColor4f(outColor, outColor, dstInfo.colorSpace());
-                }
-            }
-            return true;
-        }
-        return false;
     }
 
     private static boolean blend_depends_on_dst(BlendMode bm,
