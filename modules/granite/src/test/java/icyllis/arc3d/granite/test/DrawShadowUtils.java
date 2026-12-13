@@ -73,9 +73,9 @@ public class DrawShadowUtils {
                     rrect.getSimpleRadiusX()+strokeWidth, rrect.getSimpleRadiusY()+strokeWidth);
             paint.setColor(ambientColor);
             if (blurRadius > 0) {
-                blurRadius = blurRadius * 3;
+                blurRadius = blurRadius * 1.7f;
             }
-            canvas.drawBlurredRRect(r2, paint, blurRadius, 0.1f);
+            canvas.drawBlurredRRect(r2, paint, blurRadius, 0.f);
         }
 
         if (Color.alpha(spotColor) > 0) {
@@ -96,9 +96,9 @@ public class DrawShadowUtils {
 
             paint.setColor(spotColor);
             if (blurRadius > 0) {
-                blurRadius = blurRadius * 3;
+                blurRadius = blurRadius * 1.7f;
             }
-            canvas.drawBlurredRRect(rrect, paint, blurRadius, 0.1f);
+            canvas.drawBlurredRRect(rrect, paint, blurRadius, 0.f);
 
             canvas.setMatrix(oldLocalToDevice);
         }

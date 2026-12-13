@@ -32,7 +32,9 @@ import icyllis.arc3d.granite.geom.ArcShape;
 import icyllis.arc3d.granite.geom.BoundsManager;
 import icyllis.arc3d.granite.geom.BoxShape;
 import icyllis.arc3d.granite.geom.EdgeAAQuad;
+import icyllis.arc3d.granite.geom.GaussianCdfGenerator;
 import icyllis.arc3d.granite.geom.HybridBoundsManager;
+import icyllis.arc3d.granite.geom.RRectBlurMask;
 import icyllis.arc3d.granite.geom.Rect;
 import icyllis.arc3d.granite.geom.SubRunData;
 import icyllis.arc3d.granite.shading.UniformHandler;
@@ -606,14 +608,27 @@ public final class GraniteDevice extends Device {
             drawRRect(rr, paint);
             return true;
         }
-        if (!(noiseAlpha >= 0f)) {
-            noiseAlpha = 0f;
+
+        if (false) {
+            var shape = new BoxShape();
+            shape.setBlur(rr, blurRadius, noiseAlpha);
+            drawGeometry(getLocalToDevice33(), shape, false,
+                    mPaintParams.set(paint, null, false, false), null,
+                    mRendererProvider.getAnalyticBox(true));
+        } else {
+            @SharedPtr
+            ImageProxy lutTex = GaussianCdfGenerator.makeLutTexture(mContext);
+            if (lutTex == null) {
+                return false;
+            }
+
+            var shape = new RRectBlurMask(rr, blurRadius / 3, blurRadius / 3,
+                    lutTex);
+            drawGeometry(getLocalToDevice33(), shape, false,
+                    mPaintParams.set(paint, null, false, false), null,
+                    mRendererProvider.getAnalyticRRectBlur());
+            lutTex.unref();
         }
-        var shape = new BoxShape();
-        shape.setBlur(rr, blurRadius, noiseAlpha);
-        drawGeometry(getLocalToDevice33(), shape, false,
-                mPaintParams.set(paint, null, false, false), null,
-                mRendererProvider.getAnalyticBox(true));
         return true;
     }
 

@@ -21,15 +21,7 @@ package icyllis.arc3d.granite;
 
 import icyllis.arc3d.engine.Caps;
 import icyllis.arc3d.engine.Engine;
-import icyllis.arc3d.granite.geom.AnalyticArcStep;
-import icyllis.arc3d.granite.geom.AnalyticRRectStep;
-import icyllis.arc3d.granite.geom.AnalyticBoxStep;
-import icyllis.arc3d.granite.geom.ArcShape;
-import icyllis.arc3d.granite.geom.CoverBoundsStep;
-import icyllis.arc3d.granite.geom.PerEdgeAAQuadStep;
-import icyllis.arc3d.granite.geom.RasterTextStep;
-import icyllis.arc3d.granite.geom.SDFTextStep;
-import icyllis.arc3d.granite.geom.VerticesStep;
+import icyllis.arc3d.granite.geom.*;
 import icyllis.arc3d.sketch.Vertices;
 
 /**
@@ -52,6 +44,7 @@ public class RendererProvider {
     // blur variant
     private final GeometryRenderer[] mAnalyticBox = new GeometryRenderer[2];
     private final GeometryRenderer mAnalyticRRect;
+    private final GeometryRenderer mAnalyticRRectBlur;
     // mask format variant
     private final GeometryRenderer[] mRasterText = new GeometryRenderer[Engine.MASK_FORMAT_COUNT];
     private final GeometryRenderer mSDFText;
@@ -71,6 +64,9 @@ public class RendererProvider {
         );
         mAnalyticRRect = makeSingleStep(
                 new AnalyticRRectStep(staticBufferManager)
+        );
+        mAnalyticRRectBlur = makeSingleStep(
+                new AnalyticRRectBlurStep(staticBufferManager)
         );
         for (int i = 0; i < Engine.MASK_FORMAT_COUNT; i++) {
             if (i == Engine.MASK_FORMAT_A565) continue;
@@ -115,6 +111,10 @@ public class RendererProvider {
 
     public GeometryRenderer getAnalyticRRect() {
         return mAnalyticRRect;
+    }
+
+    public GeometryRenderer getAnalyticRRectBlur() {
+        return mAnalyticRRectBlur;
     }
 
     public GeometryRenderer getRasterText(int maskFormat) {

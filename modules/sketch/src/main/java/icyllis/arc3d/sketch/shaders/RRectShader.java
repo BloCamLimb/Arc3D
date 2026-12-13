@@ -31,7 +31,7 @@ import org.jspecify.annotations.Nullable;
  * by white alpha values.
  */
 @ApiStatus.Experimental
-// maybe make this a RuntimeShader
+//TODO maybe make this a RuntimeShader, or just delete
 public final class RRectShader implements Shader {
 
     private final float mLeft;
@@ -76,7 +76,7 @@ public final class RRectShader implements Shader {
             // empty, infinite or NaN
             return EmptyShader.INSTANCE;
         }
-        if (!RRect.allCornersAreCircular(rrect)) {
+        if (!RRect.allCornersAreCircular(rrect.getRadii())) {
             // elliptical corner is not supported
             return null;
         }

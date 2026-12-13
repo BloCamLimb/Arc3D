@@ -1261,12 +1261,23 @@ public class RRect implements Shape {
     }
 
     @ApiStatus.Internal
-    public static boolean allCornersAreCircular(RRect rr) {
-        var radii = rr.mRadii;
+    public static boolean allCornersAreCircular(float[] radii) {
         return radiiAlmostEqual(radii[0], radii[1]) &&
                radiiAlmostEqual(radii[2], radii[3]) &&
                radiiAlmostEqual(radii[4], radii[5]) &&
                radiiAlmostEqual(radii[6], radii[7]);
+    }
+
+    @ApiStatus.Internal
+    public static boolean isNearlySimpleCircular(float[] radii) {
+        float simpleRadius = radii[0];
+        return radiiAlmostEqual(simpleRadius, radii[1]) &&
+                radiiAlmostEqual(simpleRadius, radii[2]) &&
+                radiiAlmostEqual(simpleRadius, radii[3]) &&
+                radiiAlmostEqual(simpleRadius, radii[4]) &&
+                radiiAlmostEqual(simpleRadius, radii[5]) &&
+                radiiAlmostEqual(simpleRadius, radii[6]) &&
+                radiiAlmostEqual(simpleRadius, radii[7]);
     }
 
     public static boolean radiiAlmostEqual(float a, float b) {
