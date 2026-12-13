@@ -1219,50 +1219,58 @@ public class PixelUtils {
         return bpp;
     }
 
-    private static final int[] LOWP_CAN = {
-            ColorInfo.CT_BGR_565,
-            ColorInfo.CT_BGRA_5551,
-            ColorInfo.CT_R_8,
-            ColorInfo.CT_ALPHA_8,
-            ColorInfo.CT_GRAY_8,
-            ColorInfo.CT_RG_88,
-            ColorInfo.CT_GRAY_ALPHA_88,
-            ColorInfo.CT_RGBA_8888,
-            // ---
-            ColorInfo.CT_RGBA_1010102,
-            ColorInfo.CT_R_16,
-            ColorInfo.CT_ALPHA_16,
-            ColorInfo.CT_GRAY_16,
-            ColorInfo.CT_RG_1616,
-            ColorInfo.CT_GRAY_ALPHA_1616,
-            ColorInfo.CT_RGBA_16161616,
-    };
-
-    private static boolean useLowp(int srcCT, int dstCT) {
-        int si = -1;
-        for (int i = 0; i < LOWP_CAN.length; i++) {
-            if (LOWP_CAN[i] == srcCT) {
-                si = i;
-                break;
-            }
+    private static boolean useLowp(@ColorInfo.ColorType int srcCT, @ColorInfo.ColorType int dstCT) {
+        // ensure lowp exactly match highp
+        switch (srcCT) {
+            case ColorInfo.CT_BGR_565:
+            case ColorInfo.CT_BGRA_5551:
+            case ColorInfo.CT_R_8:
+            case ColorInfo.CT_ALPHA_8:
+            case ColorInfo.CT_GRAY_8:
+            case ColorInfo.CT_RG_88:
+            case ColorInfo.CT_GRAY_ALPHA_88:
+            case ColorInfo.CT_RGBA_8888:
+                switch (dstCT) {
+                    case ColorInfo.CT_BGR_565:
+                    case ColorInfo.CT_BGRA_5551:
+                    case ColorInfo.CT_R_8:
+                    case ColorInfo.CT_ALPHA_8:
+                    case ColorInfo.CT_GRAY_8:
+                    case ColorInfo.CT_RG_88:
+                    case ColorInfo.CT_GRAY_ALPHA_88:
+                    case ColorInfo.CT_RGBA_8888:
+                    case ColorInfo.CT_RGBA_1010102:
+                    case ColorInfo.CT_R_16:
+                    case ColorInfo.CT_ALPHA_16:
+                    case ColorInfo.CT_GRAY_16:
+                    case ColorInfo.CT_RG_1616:
+                    case ColorInfo.CT_GRAY_ALPHA_1616:
+                    case ColorInfo.CT_RGBA_16161616:
+                        return true;
+                    default:
+                        return false;
+                }
+            case ColorInfo.CT_RGBA_1010102:
+            case ColorInfo.CT_R_16:
+            case ColorInfo.CT_ALPHA_16:
+            case ColorInfo.CT_GRAY_16:
+            case ColorInfo.CT_RG_1616:
+            case ColorInfo.CT_GRAY_ALPHA_1616:
+            case ColorInfo.CT_RGBA_16161616:
+                switch (dstCT) {
+                    case ColorInfo.CT_R_8:
+                    case ColorInfo.CT_ALPHA_8:
+                    case ColorInfo.CT_GRAY_8:
+                    case ColorInfo.CT_RG_88:
+                    case ColorInfo.CT_GRAY_ALPHA_88:
+                    case ColorInfo.CT_RGBA_8888:
+                        return true;
+                    default:
+                        return false;
+                }
+            default:
+                return false;
         }
-        int di = -1;
-        for (int i = 0; i < LOWP_CAN.length; i++) {
-            if (LOWP_CAN[i] == dstCT) {
-                di = i;
-                break;
-            }
-        }
-        if (si == -1 || di == -1) {
-            // either is float
-            return false;
-        }
-        // 8 is CT_RGBA_1010102
-        if (si >= 8 && di >= 8) {
-            // both are higher than 8 bits
-            return false;
-        }
-        return true;
     }
 
     /**
@@ -1351,9 +1359,7 @@ public class PixelUtils {
             dstRowBytes = -dstRowBytes;
         }
 
-        if (flags == 0 && !csXform &&
-                ColorInfo.maxBitsPerChannel(srcCT) <= 8 &&
-                ColorInfo.maxBitsPerChannel(dstCT) <= 8) {
+        if (flags == 0 && !csXform && useLowp(srcCT, dstCT)) {
             // low precision pipeline
             final PixelLoad load = load(srcCT);
             final PixelStore store = store(dstCT);
