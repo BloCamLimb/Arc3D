@@ -317,7 +317,7 @@ public sealed class StrikeDesc {
 
             mFlags = flags;
 
-            mPathEffect = paint != null && mFrameWidth >= 0 ? paint.getPathEffect() : null;
+            mPathEffect = paint != null ? paint.getPathEffect() : null;
 
             // Allow the typeface to adjust the rec.
             mTypeface.onFilterStrikeDesc(this);
@@ -393,7 +393,7 @@ public sealed class StrikeDesc {
 
             mFlags = flags;
 
-            mPathEffect = paint != null && mFrameWidth >= 0 ? paint.getPathEffect() : null;
+            mPathEffect = paint != null ? paint.getPathEffect() : null;
 
             // Allow the typeface to adjust the rec.
             mTypeface.onFilterStrikeDesc(this);

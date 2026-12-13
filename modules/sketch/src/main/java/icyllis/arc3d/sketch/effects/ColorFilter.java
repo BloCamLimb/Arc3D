@@ -55,7 +55,7 @@ public abstract sealed class ColorFilter
      * @param dstCS           destination color space
      * @param renderingIntent a rendering intent
      */
-    public abstract void filterColor4f(@Size(4) float[] col, @Size(4) float[] out, ColorSpace dstCS, int renderingIntent);
+    public abstract void filterColor4f(@Size(4) float[] col, @Size(4) float[] out, @Nullable ColorSpace dstCS, int renderingIntent);
 
     /**
      * Returns a composed color filter that first applies the <var>before</var> filter

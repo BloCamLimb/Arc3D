@@ -135,9 +135,9 @@ public final class BlendModeColorFilter extends ColorFilter {
     }
 
     @Override
-    public void filterColor4f(float[] col, float[] out, ColorSpace dstCS, int renderingIntent) {
+    public void filterColor4f(float[] col, float[] out, @Nullable ColorSpace dstCS, int renderingIntent) {
         float[] blendColor = getColor();
-        if (!mColorSpace.equals(dstCS)) {
+        if (dstCS != null && !mColorSpace.equals(dstCS)) {
             new ColorTransform(mColorSpace, dstCS, renderingIntent)
                     .transform(blendColor);
         }

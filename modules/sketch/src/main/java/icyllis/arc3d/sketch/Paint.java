@@ -563,6 +563,10 @@ public class Paint implements AutoCloseable {
      * The default is {@link ColorTransform#RELATIVE_COLORIMETRIC}.
      *
      * @param intent the new rendering intent to set in the paint
+     * @see ColorTransform#PERCEPTUAL
+     * @see ColorTransform#RELATIVE_COLORIMETRIC
+     * @see ColorTransform#SATURATION
+     * @see ColorTransform#ABSOLUTE_COLORIMETRIC
      */
     public final void setRenderingIntent(int intent) {
         mFlags = (mFlags & ~INTENT_MASK) | ((intent << INTENT_SHIFT) & INTENT_MASK);
@@ -695,9 +699,9 @@ public class Paint implements AutoCloseable {
 
     /**
      * Returns the miter limit at which a sharp corner is drawn beveled.
-     * The default value is 4.0 px.
+     * The default value is 4.0.
      *
-     * @return zero and greater miter limit
+     * @return one and greater miter limit
      * @see #setStrokeMiter(float)
      */
     public float getStrokeMiter() {
@@ -706,12 +710,12 @@ public class Paint implements AutoCloseable {
 
     /**
      * Sets the miter limit at which a sharp corner is drawn beveled.
-     * The default value is 4.0 px.
+     * The default value is 4.0.
      *
-     * @param miter zero and greater miter limit
+     * @param miter one and greater miter limit
      */
     public void setStrokeMiter(float miter) {
-        if (miter >= 0) {
+        if (miter >= 1) {
             // do not use Math.max(), also capture NaN
             mMiterLimit = miter;
         }

@@ -61,7 +61,7 @@ public final class ColorMatrixColorFilter extends ColorFilter {
     }
 
     @Override
-    public void filterColor4f(float[] col, float[] out, ColorSpace dstCS, int renderingIntent) {
+    public void filterColor4f(float[] col, float[] out, @Nullable ColorSpace dstCS, int renderingIntent) {
         float a = 1.0f / col[3];
         if (!Float.isFinite(a)) { // NaN or Inf
             a = 0;
