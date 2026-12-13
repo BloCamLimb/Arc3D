@@ -95,6 +95,8 @@ public class RasterTextStep extends GeometryStep {
         }
         uniformHandler.addUniform(Engine.ShaderFlags.kVertex,
                 ShaderDataType.kFloat2, "u_InvAtlasSize", -1);
+        uniformHandler.addUniform(Engine.ShaderFlags.kFragment,
+                ShaderDataType.kFloat, "u_TextContrast", -1);
     }
 
     @Override
@@ -154,7 +156,7 @@ public class RasterTextStep extends GeometryStep {
         // A8 is always backed by R8 texture, paint colors are premultiplied
         fs.format("""
                 float a = texture(u_GlyphAtlas, f_TexCoords).r;
-                //a = 1 - pow(1-a,1+0.65);
+                a = 1 - pow(1-a,1+u_TextContrast);
                 """);
         fs.format("%s = float4(a);", outputCoverage);
     }
@@ -213,6 +215,9 @@ public class RasterTextStep extends GeometryStep {
         uniformDataGatherer.write2f(
                 1.f / textureView.getWidth(),
                 1.f / textureView.getHeight()
+        );
+        uniformDataGatherer.write1f(
+                subRunData.getTextContrast()
         );
 
         textureDataGatherer.add(textureView, SamplerDesc.make(subRunData.getFilter()));

@@ -38,18 +38,21 @@ public class SubRunData implements Bounded {
     private final int mGlyphCount;
     @RawPtr
     private final AtlasProvider mAtlasProvider;
+    private final float mTextContrast;
 
     // subRunToLocal is affine, no copy
     public SubRunData(AtlasSubRun subRun,
                       Matrix subRunToLocal, int filter,
                       int startGlyphIndex, int glyphCount,
-                      @RawPtr AtlasProvider atlasProvider) {
+                      @RawPtr AtlasProvider atlasProvider,
+                      float textContrast) {
         mSubRun = subRun;
         mSubRunToLocal = subRunToLocal;
         mFilter = filter;
         mStartGlyphIndex = startGlyphIndex;
         mGlyphCount = glyphCount;
         mAtlasProvider = atlasProvider;
+        mTextContrast = textContrast;
     }
 
     public AtlasSubRun getSubRun() {
@@ -83,9 +86,9 @@ public class SubRunData implements Bounded {
         return mAtlasProvider;
     }
 
-
-
-
+    public float getTextContrast() {
+        return mTextContrast;
+    }
 
     public Rect2fc getBounds() {
         return mSubRun.getBounds();

@@ -77,6 +77,8 @@ public final class GraniteDevice extends Device {
     private final RendererProvider mRendererProvider;
     @RawPtr
     private final PaintParams mPaintParams = new PaintParams();
+    // Improve contrast of small dark text on bright background, due to AA and linear blending
+    private final float mTextContrast;
 
     /**
      * Gatherer of {@link UniformHandler#GEOMETRY_UNIFORM_BLOCK_NAME} and {@link UniformHandler#FRAGMENT_UNIFORM_BLOCK_NAME}.
@@ -89,7 +91,8 @@ public final class GraniteDevice extends Device {
 
     private boolean mMustFlushDependencies;
 
-    private GraniteDevice(RecordingContext context, SurfaceDrawContext drawContext) {
+    private GraniteDevice(RecordingContext context, SurfaceDrawContext drawContext,
+                          float textContrast) {
         super(drawContext.getImageInfo());
         mContext = context;
         mDrawContext = drawContext;
@@ -115,6 +118,7 @@ public final class GraniteDevice extends Device {
 
         mKeyContext = new KeyContext(context, drawContext, new KeyBuilder(),
                 mUniformDataGatherer, drawContext.getTextureDataGatherer(), drawContext.getImageInfo());
+        mTextContrast = textContrast;
     }
 
     @Nullable
@@ -127,6 +131,7 @@ public final class GraniteDevice extends Device {
                                      int surfaceOrigin,
                                      byte initialLoadOp,
                                      String label,
+                                     float textContrast,
                                      boolean trackDevice) {
         if (context == null) {
             return null;
@@ -167,7 +172,7 @@ public final class GraniteDevice extends Device {
 
         return make(context, new ImageProxyView(target, // move
                         surfaceOrigin, readSwizzle), // move
-                deviceInfo, initialLoadOp, trackDevice);
+                deviceInfo, initialLoadOp, textContrast, trackDevice);
     }
 
     @Nullable
@@ -176,6 +181,7 @@ public final class GraniteDevice extends Device {
                                      @SharedPtr ImageProxyView targetView,
                                      ImageInfo deviceInfo,
                                      byte initialLoadOp,
+                                     float textContrast,
                                      boolean trackDevice) {
         if (rc == null) {
             return null;
@@ -193,7 +199,7 @@ public final class GraniteDevice extends Device {
         }
 
         @SharedPtr
-        GraniteDevice device = new GraniteDevice(rc, drawContext);
+        GraniteDevice device = new GraniteDevice(rc, drawContext, textContrast);
         if (trackDevice) {
             rc.trackDevice(RefCnt.create(device));
         }
@@ -644,6 +650,11 @@ public final class GraniteDevice extends Device {
 
         boolean ignoreShader = subRun.getMaskFormat() == Engine.MASK_FORMAT_ARGB;
         PaintParams p = mPaintParams.set(paint, ignoreShader ? BlendMode.DST_IN : null, false, ignoreShader);
+        float contrast = mTextContrast;
+        if (contrast > 0) {
+            // assume text background is opposite of paint's solid color
+            contrast *= MathUtil.pin(1f - p.computeLuminance(), 0, 1);
+        }
 
         int subRunEnd = subRun.getGlyphCount();
         boolean flushed = false;
@@ -667,7 +678,8 @@ public final class GraniteDevice extends Device {
                 SubRunData subRunData = new SubRunData(subRun,
                         subRunToLocal, filter,
                         subRunCursor, glyphsPrepared,
-                        mContext.getAtlasProvider());
+                        mContext.getAtlasProvider(),
+                        contrast);
 
                 drawGeometry(subRunToDevice, subRunData, false,
                         p, null,

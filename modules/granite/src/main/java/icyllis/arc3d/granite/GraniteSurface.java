@@ -70,11 +70,12 @@ public final class GraniteSurface extends Surface {
                                int surfaceOrigin,
                                byte initialLoadOp,
                                String label,
+                               float textContrast,
                                boolean trackDevice) {
         @SharedPtr
         GraniteDevice device = GraniteDevice.make(
                 context, info, budgeted, mipmapped, exact, surfaceOrigin,
-                initialLoadOp, label, trackDevice
+                initialLoadOp, label, textContrast, trackDevice
         );
         if (device == null) {
             return null;
@@ -93,9 +94,10 @@ public final class GraniteSurface extends Surface {
                                       boolean mipmapped,
                                       boolean exact,
                                       int surfaceOrigin,
-                                      String label) {
+                                      String label,
+                                      float textContrast) {
         return make(rc, info, budgeted, mipmapped, exact,
-                surfaceOrigin, Engine.LoadOp.kClear, label, true);
+                surfaceOrigin, Engine.LoadOp.kClear, label, textContrast, true);
     }
 
     /**
@@ -130,13 +132,14 @@ public final class GraniteSurface extends Surface {
                                                   @NonNull ImageInfo info,
                                                   boolean mipmapped,
                                                   int surfaceOrigin,
-                                                  @Nullable String label) {
+                                                  @Nullable String label,
+                                                  float textContrast) {
         if (label == null) {
             label = "SurfaceRenderTarget";
         }
         // create non-budgeted, exact-fit device
         return make(context, info, false, mipmapped, true,
-                surfaceOrigin, label);
+                surfaceOrigin, label, textContrast);
     }
 
     /**
@@ -144,14 +147,15 @@ public final class GraniteSurface extends Surface {
      * <p>
      * Surface origin should be LowerLeft, but Granite has limitations
      * when using LowerLeft origin. Additionally, the default framebuffer should
-     * have D24_S8 attachment already, we assume it; caller just needs to tell the
+     * have a depth attachment, we assume it; caller just needs to tell the
      * color info.
      */
     @Nullable
     @SharedPtr
     public static GraniteSurface wrapGLDefaultFramebuffer(RecordingContext context,
                                                           @NonNull ImageInfo info,
-                                                          int surfaceOrigin) {
+                                                          int surfaceOrigin,
+                                                          float textContrast) {
         if (context == null) {
             return null;
         }
@@ -182,7 +186,7 @@ public final class GraniteSurface extends Surface {
         GraniteDevice device = GraniteDevice.make(
                 context, view, // move
                 info, Engine.LoadOp.kLoad,
-                true
+                textContrast, true
         );
         if (device == null) {
             return null;
@@ -197,7 +201,8 @@ public final class GraniteSurface extends Surface {
                                                   @NonNull ImageInfo info,
                                                   int surfaceOrigin,
                                                   @Nullable Runnable releaseFn,
-                                                  @Nullable String label) {
+                                                  @Nullable String label,
+                                                  float textContrast) {
         try {
             if (context == null) {
                 return null;
@@ -241,7 +246,7 @@ public final class GraniteSurface extends Surface {
             GraniteDevice device = GraniteDevice.make(
                     context, view, // move
                     info, Engine.LoadOp.kLoad,
-                    true
+                    textContrast, true
             );
             if (device == null) {
                 return null;

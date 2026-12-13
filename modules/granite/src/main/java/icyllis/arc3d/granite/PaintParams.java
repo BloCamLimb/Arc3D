@@ -73,6 +73,7 @@ public final class PaintParams {
     private int mRenderingIntent;
     // Skip primitive color space transform
     private boolean mSkipColorTransform;
+    private final float[] mTmp3 = new float[3];
 
     public PaintParams() {
     }
@@ -172,6 +173,16 @@ public final class PaintParams {
 
     public int getRenderingIntent() {
         return mRenderingIntent;
+    }
+
+    public float computeLuminance() {
+        var t = mTmp3;
+        var c = mColor;
+        t[0] = c[0];
+        t[1] = c[1];
+        t[2] = c[2];
+        mColorSpace.toXYZ(t);
+        return t[1];
     }
 
     /**

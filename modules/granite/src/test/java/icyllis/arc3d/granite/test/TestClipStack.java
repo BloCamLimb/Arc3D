@@ -79,6 +79,7 @@ public class TestClipStack {
                 Engine.SurfaceOrigin.kLowerLeft,
                 Engine.LoadOp.kLoad,
                 "TestDevice",
+                0,
                 true
         );
         assert drawDevice != null;

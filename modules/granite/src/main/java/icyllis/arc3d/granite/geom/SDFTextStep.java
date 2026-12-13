@@ -66,6 +66,8 @@ public class SDFTextStep extends GeometryStep {
         }
         uniformHandler.addUniform(Engine.ShaderFlags.kVertex,
                 ShaderDataType.kFloat2, "u_InvAtlasSize", -1);
+        uniformHandler.addUniform(Engine.ShaderFlags.kFragment,
+                ShaderDataType.kFloat, "u_ContrastAdjust", -1);
     }
 
     @Override
@@ -124,8 +126,7 @@ public class SDFTextStep extends GeometryStep {
                                                 : float2(0.7071);
                 float2x2 jacobian = float2x2(dFdx(f_IntTexCoords), dFdy(f_IntTexCoords));
                 float2 grad = float2(jacobian * dist_grad);
-                float a = saturate(dist/length(grad)+0.5);
-                //a = 1 - pow(1-a,1+0.65);
+                float a = saturate(dist/length(grad)+0.5+u_ContrastAdjust);
                 """);
         fs.format("%s = float4(a);", outputCoverage);
     }
@@ -184,6 +185,11 @@ public class SDFTextStep extends GeometryStep {
         uniformDataGatherer.write2f(
                 1.f / textureView.getWidth(),
                 1.f / textureView.getHeight()
+        );
+        float c = subRunData.getTextContrast();
+        // this is used to fit the RasterTextStep
+        uniformDataGatherer.write1f(
+                0.6f * c / (2f + c)
         );
 
         textureDataGatherer.add(textureView, SamplerDesc.make(subRunData.getFilter()));
