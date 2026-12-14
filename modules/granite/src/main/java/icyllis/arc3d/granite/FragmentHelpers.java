@@ -229,7 +229,7 @@ public class FragmentHelpers {
                 // nearest-neighbor
                 assert sampling.mFilter == SamplingOptions.FILTER_MODE_NEAREST;
                 keyContext.uniformDataGatherer.writeMatrix4f(0,
-                        ImageShader.makeCubicMatrix(sampling.mCubicB, sampling.mCubicC));
+                        SamplingOptions.makeCubicMatrix(sampling.mCubicB, sampling.mCubicC));
                 keyContext.uniformDataGatherer.write1i(srcAT == ColorInfo.AT_PREMUL
                         ? kCubicClampPremul
                         : kCubicClampUnpremul);

@@ -67,4 +67,41 @@ public class Dithering {
     public static float r2(float x, float y) {
         return (float) ((x * A1 + y * A2 + 0.5) % 1.0);
     }
+
+    // Only dither UNorm targets
+    public static float getDitherRange(int dstCT) {
+        return switch (dstCT) {
+            case ColorInfo.CT_BGR_565,
+                 ColorInfo.CT_BGRA_5551 -> 1 / 31.f; // 5-bit
+            case ColorInfo.CT_ALPHA_8,
+                 ColorInfo.CT_GRAY_8,
+                 ColorInfo.CT_GRAY_ALPHA_88,
+                 ColorInfo.CT_R_8,
+                 ColorInfo.CT_RG_88,
+                 ColorInfo.CT_RGBA_8888 -> 1 / 255.f; // 8-bit
+            case ColorInfo.CT_RGBA_1010102 -> 1 / 1023.f; // 10-bit
+            case ColorInfo.CT_ALPHA_16,
+                 ColorInfo.CT_GRAY_16,
+                 ColorInfo.CT_GRAY_ALPHA_1616,
+                 ColorInfo.CT_R_16,
+                 ColorInfo.CT_RG_1616,
+                 ColorInfo.CT_RGBA_16161616 -> 1 / 32767.f; // 16-bit
+            case ColorInfo.CT_UNKNOWN,
+                 ColorInfo.CT_RGB_111110,
+                 ColorInfo.CT_RGBE_9995,
+                 ColorInfo.CT_ALPHA_F16,
+                 ColorInfo.CT_GRAY_F16,
+                 ColorInfo.CT_GRAY_ALPHA_F16,
+                 ColorInfo.CT_R_F16,
+                 ColorInfo.CT_RG_F16,
+                 ColorInfo.CT_RGBA_F16,
+                 ColorInfo.CT_ALPHA_F32,
+                 ColorInfo.CT_GRAY_F32,
+                 ColorInfo.CT_GRAY_ALPHA_F32,
+                 ColorInfo.CT_R_F32,
+                 ColorInfo.CT_RG_F32,
+                 ColorInfo.CT_RGBA_F32 -> 0.f; // no dithering
+            default -> throw new AssertionError(dstCT);
+        };
+    }
 }

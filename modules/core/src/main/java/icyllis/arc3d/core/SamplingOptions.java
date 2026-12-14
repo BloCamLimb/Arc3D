@@ -232,4 +232,18 @@ public final class SamplingOptions {
         }
         return false;
     }
+
+    /**
+     * Create a 4x4 row major matrix for Mitchell–Netravali filters.
+     */
+    //@formatter:off
+    public static float[] makeCubicMatrix(float B, float C) {
+        return new float[]{
+                  (1.f/6)*B      ,  1 - ( 2.f/6)*B    ,      ( 1.f/6)*B      ,      0       ,
+                - (3.f/6)*B - C  ,         0          ,      ( 3.f/6)*B + C  ,      0       ,
+                  (3.f/6)*B + 2*C, -3 + (12.f/6)*B + C,  3 - (15.f/6)*B - 2*C,     -C       ,
+                - (1.f/6)*B - C  ,  2 - ( 9.f/6)*B - C, -2 + ( 9.f/6)*B + C  , (1.f/6)*B + C
+        };
+    }
+    //@formatter:on
 }
