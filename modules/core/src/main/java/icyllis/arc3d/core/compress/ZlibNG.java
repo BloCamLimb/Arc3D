@@ -29,7 +29,7 @@ import org.lwjgl.system.SharedLibrary;
 import static org.lwjgl.system.APIUtil.apiGetFunctionAddress;
 
 /**
- * Native bindings to zlib-ng.
+ * Native bindings to zlib-ng (zlib-ng2 / libz-ng).
  */
 public class ZlibNG {
 
@@ -57,6 +57,7 @@ public class ZlibNG {
         public static final long
                 zng_inflateInit2 = apiGetFunctionAddress(ZLIB_NG, "zng_inflateInit2"),
                 zng_inflate = apiGetFunctionAddress(ZLIB_NG, "zng_inflate"),
+                zng_inflateSetDictionary = apiGetFunctionAddress(ZLIB_NG, "zng_inflateSetDictionary"),
                 zng_inflateEnd = apiGetFunctionAddress(ZLIB_NG, "zng_inflateEnd"),
                 zng_inflateReset = apiGetFunctionAddress(ZLIB_NG, "zng_inflateReset");
     }
@@ -64,6 +65,26 @@ public class ZlibNG {
     public static @Nullable SharedLibrary getLibrary() {
         return ZLIB_NG;
     }
+
+    public static final int
+            Z_NO_FLUSH = 0,
+            Z_PARTIAL_FLUSH = 1,
+            Z_SYNC_FLUSH = 2,
+            Z_FULL_FLUSH = 3,
+            Z_FINISH = 4,
+            Z_BLOCK = 5,
+            Z_TREES = 6;
+
+    public static final int
+            Z_OK = 0,
+            Z_STREAM_END = 1,
+            Z_NEED_DICT = 2,
+            Z_ERRNO = (-1),
+            Z_STREAM_ERROR = (-2),
+            Z_DATA_ERROR = (-3),
+            Z_MEM_ERROR = (-4),
+            Z_BUF_ERROR = (-5),
+            Z_VERSION_ERROR = (-6);
 
     public static int zng_inflateInit2(long strm, int windowBits) {
         long __functionAddress = Functions.zng_inflateInit2;
@@ -73,6 +94,11 @@ public class ZlibNG {
     public static int zng_inflate(long strm, int flush) {
         long __functionAddress = Functions.zng_inflate;
         return JNI.invokePI(strm, flush, __functionAddress);
+    }
+
+    public static int zng_inflateSetDictionary(long strm, long dictionary, int dictLength) {
+        long __functionAddress = Functions.zng_inflateSetDictionary;
+        return JNI.invokePPI(strm, dictionary, dictLength, __functionAddress);
     }
 
     public static int zng_inflateEnd(long strm) {

@@ -136,10 +136,14 @@ public class ZstdDecompressor implements Decompressor {
                     temp.position(0);
                     temp.limit(Math.min(tempCapacity, output.remaining()));
 
-                    int produced = decompressDirect(temp);
+                    int produced;
+                    try {
+                        produced = decompressDirect(temp);
+                    } finally {
+                        temp.flip();
+                        output.put(temp);
+                    }
 
-                    temp.flip();
-                    output.put(temp);
                     totalProduced += produced;
 
                     if (produced == 0 && input.remaining() == inputRemainingBefore) {
@@ -213,6 +217,7 @@ public class ZstdDecompressor implements Decompressor {
 
     @Override
     public void close() {
+        input = null;
         if (dstream != MemoryUtil.NULL) {
             ZSTD_freeDStream(dstream);
             dstream = MemoryUtil.NULL;
