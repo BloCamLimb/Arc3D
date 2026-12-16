@@ -154,8 +154,6 @@ public class PNGEncoder extends Encoder {
         int width = metadata.IHDR_width;
         int height = metadata.IHDR_height;
 
-        Object srcBase = srcPixels.getBase();
-
         boolean is16 = bitDepth == 16;
         int bytesPerPixel = metadata.numChannels() << (is16 ? 1 : 0);
 
@@ -178,24 +176,12 @@ public class PNGEncoder extends Encoder {
             currScanlineBuf.clear();
 
             long srcAddr = srcPixels.getAddress(0, i);
-            if (srcBase == null) {
-                var srcBuf = MemoryUtil.memByteBuffer(srcAddr, passRowBytes);
-                if (is16) {
-                    // copySwapMemory
-                    currScanlineBuf.asShortBuffer().put(srcBuf.asShortBuffer());
-                } else {
-                    currScanlineBuf.put(srcBuf);
-                }
+            var srcBuf = MemoryUtil.memByteBuffer(srcAddr, passRowBytes);
+            if (is16) {
+                // copySwapMemory
+                currScanlineBuf.asShortBuffer().put(srcBuf.asShortBuffer());
             } else {
-                if (is16) {
-                    // copySwapMemory
-                    currScanlineBuf.asShortBuffer().put(
-                            ShortBuffer.wrap((short[]) srcBase, (int) (srcAddr >> 1), (passRowBytes >> 1))
-                    );
-                } else {
-                    PixelUtils.mixedMemCopy(srcBase, srcAddr,
-                            currScanlineBuf.array(), 0, passRowBytes);
-                }
+                currScanlineBuf.put(srcBuf);
             }
             currScanlineBuf.position(0).limit(passRowBytes);
 

@@ -126,10 +126,6 @@ public class Pixmap {
         return mInfo.colorSpace();
     }
 
-    public Object getBase() {
-        return null;
-    }
-
     /**
      * The native memory address, the base address corresponding to the pixel origin;
      * may be NULL.

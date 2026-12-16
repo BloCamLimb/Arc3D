@@ -471,10 +471,7 @@ public class GIFDecoder extends Decoder {
 
         final int[] palette = readPalette(packedField);
 
-        final boolean hasAlpha = dstPixels.getColorType() == ColorInfo.CT_RGBA_8888;
-
-        final int minRB = dstPixels.getInfo().minRowBytes();
-        final Object dstBase = dstPixels.getBase();
+        assert dstPixels.getColorType() == ColorInfo.CT_RGBA_8888;
 
         final byte[] row = mTmpRow;
 
@@ -500,27 +497,20 @@ public class GIFDecoder extends Decoder {
                 }
 
                 long dstAddr = dstPixels.getAddress(left, realY + top);
-                ByteBuffer dst = dstBase == null
-                        ? MemoryUtil.memByteBuffer(dstAddr, minRB)
-                        : ByteBuffer.wrap((byte[]) dstBase, (int) dstAddr, minRB);
 
-                if (hasAlpha && transparentIndex < 0) {
+                if (transparentIndex < 0) {
                     for (int j = 0; j < width; j++) {
                         int index = row[j] & 0xFF;
-                        dst.putInt(palette[index]);
+                        MemoryUtil.memPutInt(dstAddr, palette[index]);
+                        dstAddr += 4;
                     }
                 } else {
                     for (int j = 0; j < width; j++) {
                         int index = row[j] & 0xFF;
                         if (index != transparentIndex) {
                             int color = palette[index];
-                            if (hasAlpha) {
-                                dst.putInt(j << 2, color);
-                            } else {
-                                dst.put(j * 3, (byte) (color & 0xFF))
-                                        .put(j * 3 + 1, (byte) ((color >> 8) & 0xFF))
-                                        .put(j * 3 + 2, (byte) ((color >> 16) & 0xFF));
-                            }
+                            //noinspection IntegerMultiplicationImplicitCastToLong
+                            MemoryUtil.memPutInt(dstAddr + j * 4, color);
                         }
                     }
                 }

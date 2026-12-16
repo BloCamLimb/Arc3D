@@ -20,24 +20,20 @@
 package icyllis.arc3d.image;
 
 import icyllis.arc3d.core.*;
+import icyllis.arc3d.core.compress.Decompressor;
+import icyllis.arc3d.core.compress.ZlibDecompressor;
 import icyllis.arc3d.core.compress.ZlibNG;
-import icyllis.arc3d.core.compress.ZngStream;
+import icyllis.arc3d.core.compress.ZngDecompressor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.IntBuffer;
-import java.nio.ShortBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.zip.DataFormatException;
-import java.util.zip.Deflater;
-import java.util.zip.Inflater;
 
 import static icyllis.arc3d.image.PNG.*;
 
@@ -51,6 +47,7 @@ import static icyllis.arc3d.image.PNG.*;
  * @author BloCamLimb
  */
 public class PNGDecoder extends Decoder {
+    //TODO update to PNG (Fourth Edition)
 
     private static final Predictor FILTER = Predictor.createInstance();
     private static final boolean ENABLE_ZNG = false;
@@ -71,8 +68,7 @@ public class PNGDecoder extends Decoder {
     private int chunkLength;
     private int chunkRemaining;
 
-    private Inflater inflater;
-    private ZngStream mZngStream;
+    private Decompressor inflater;
 
     private ColorProfile colorProfile;
     private ColorSpace colorSpace;
@@ -91,9 +87,6 @@ public class PNGDecoder extends Decoder {
         colorSpace = null;
         if (inflater != null) {
             inflater.reset();
-        }
-        if (mZngStream != null) {
-            ZlibNG.zng_inflateReset(mZngStream.address());
         }
     }
 
@@ -805,8 +798,6 @@ public class PNGDecoder extends Decoder {
             throw new DecoderException("Not IDAT");
         }
 
-        Object dstBase = dstPixels.getBase();
-
         int dstCT = dstPixels.getColorType();
         int bitDepth = metadata.IHDR_bitDepth;
         boolean interlace = metadata.IHDR_interlaceMethod != INTERLACE_METHOD_NONE;
@@ -852,20 +843,7 @@ public class PNGDecoder extends Decoder {
             }
         }
 
-        if (ENABLE_ZNG && ZlibNG.getLibrary() != null) {
-            if (mZngStream == null) {
-                mZngStream = ZngStream.calloc();
-                ZlibNG.zng_inflateInit2(mZngStream.address(), 15);
-            } else {
-                ZlibNG.zng_inflateReset(mZngStream.address());
-            }
-        } else {
-            if (inflater == null) {
-                inflater = new Inflater();
-            } else {
-                inflater.reset();
-            }
-        }
+        ensureInflater();
 
         int width = metadata.IHDR_width;
         int height = metadata.IHDR_height;
@@ -966,23 +944,12 @@ public class PNGDecoder extends Decoder {
 
                 if (noConversion) {
                     long dstAddr = dstPixels.getAddress(0, j);
-                    if (dstBase == null) {
-                        var dstBuf = MemoryUtil.memByteBuffer(dstAddr, passRowBytes);
-                        if (is16) {
-                            // copySwapMemory
-                            dstBuf.asShortBuffer().put(currScanlineBuf.asShortBuffer());
-                        } else {
-                            dstBuf.put(currScanlineBuf);
-                        }
+                    var dstBuf = MemoryUtil.memByteBuffer(dstAddr, passRowBytes);
+                    if (is16) {
+                        // copySwapMemory
+                        dstBuf.asShortBuffer().put(currScanlineBuf.asShortBuffer());
                     } else {
-                        if (is16) {
-                            // copySwapMemory
-                            ShortBuffer.wrap((short[]) dstBase, (int) (dstAddr>>1), (passRowBytes>>1))
-                                    .put(currScanlineBuf.asShortBuffer());
-                        } else {
-                            PixelUtils.mixedMemCopy(currScanlineBuf.array(), 0,
-                                    dstBase, dstAddr, passRowBytes);
-                        }
+                        dstBuf.put(currScanlineBuf);
                     }
                 } else {
                     processScanline(currScanlineBuf, dstPixels, j, passWidth, pass, metadata);
@@ -996,12 +963,35 @@ public class PNGDecoder extends Decoder {
             }
         }
 
-        if (inflater != null) {
-            if (!inflater.finished()) {
+        Decompressor inf = inflater;
+        if (!inf.finished()) {
+            // consume the end of zlib stream
+            if (inf.needsInput()) {
+                while (chunkRemaining == 0) {
+                    readChunkHeader();
+                    if (chunkType != IDAT_TYPE) {
+                        throw new DecoderException("ZLIB stream not finished after image data");
+                    }
+                }
+                if (!buffer.hasRemaining()) {
+                    refill();
+                }
+                int len = Math.min(buffer.remaining(), chunkRemaining);
+                int bufPos = buffer.position();
+                inf.setInput(buffer.slice(bufPos, len));
+                buffer.position(bufPos + len);
+                chunkRemaining -= len;
+                try {
+                    inf.decompress(currScanlineBuf);
+                } catch (DataFormatException e) {
+                    throw new DecoderException("Invalid ZLIB data: " + e.getMessage());
+                }
+            }
+            if (!inf.finished()) {
                 throw new DecoderException("ZLIB stream not finished after image data");
             }
-            inflater.reset();
         }
+        inf.reset();
 
         // Spec: Some images have unused trailing bytes at the end of the final IDAT chunk.
         // This could happen when an entire buffer is stored rather than just the portion
@@ -1015,7 +1005,7 @@ public class PNGDecoder extends Decoder {
         // do color xform
         var dstCS = dstPixels.getColorSpace();
         if (colorProfile != null && dstCS != null &&
-                !dstCS.equals(colorSpace, true) &&
+                !dstCS.equals(colorSpace) &&
                 (ColorInfo.colorTypeChannelFlags(dstCT) & Color.COLOR_CHANNEL_FLAGS_RGB) == Color.COLOR_CHANNEL_FLAGS_RGB) {
             if (colorSpace != null) {
                 // Arc3D CMS
@@ -1093,39 +1083,8 @@ public class PNGDecoder extends Decoder {
         boolean premul = dst.getInfo().alphaType() == ColorInfo.AT_PREMUL &&
                 (tRNS || colorType == COLOR_TYPE_RGB_ALPHA || colorType == COLOR_TYPE_GRAY_ALPHA);
 
-        ByteBuffer bdst = null;
-        ShortBuffer sdst = null;
         long dstAddr = dst.getAddress(0, dstRowNum);
-        int minRB = dst.getInfo().minRowBytes();
         int dstCT = dst.getColorType();
-        switch (dstCT) {
-            case ColorInfo.CT_GRAY_8:
-            case ColorInfo.CT_GRAY_ALPHA_88:
-            case ColorInfo.CT_RGBA_8888: {
-                Object dstBase = dst.getBase();
-                if (dstBase == null) {
-                    bdst = MemoryUtil.memByteBuffer(dstAddr, minRB);
-                } else {
-                    bdst = ByteBuffer.wrap((byte[]) dstBase, (int) dstAddr, minRB)
-                            .slice()
-                            .order(ByteOrder.nativeOrder());
-                }
-                break;
-            }
-            case ColorInfo.CT_GRAY_16:
-            case ColorInfo.CT_GRAY_ALPHA_1616:
-            case ColorInfo.CT_RGBA_16161616: {
-                Object dstBase = dst.getBase();
-                if (dstBase == null) {
-                    sdst = MemoryUtil.memByteBuffer(dstAddr, minRB)
-                            .asShortBuffer();
-                } else {
-                    sdst = ShortBuffer.wrap((short[]) dstBase, (int) (dstAddr>>1), minRB>>1)
-                            .slice();
-                }
-                break;
-            }
-        }
 
         int xStep = pass >= 0 ? adam7XStep[pass] : 1;
         int width = metadata.IHDR_width;
@@ -1245,30 +1204,28 @@ public class PNGDecoder extends Decoder {
 
             switch (dstCT) {
                 case ColorInfo.CT_GRAY_8 -> {
-                    bdst.put(j, (byte) r);
+                    MemoryUtil.memPutByte(dstAddr + j, (byte) r);
                 }
                 case ColorInfo.CT_GRAY_ALPHA_88 -> {
-                    bdst.put(j*2+0, (byte) r);
-                    bdst.put(j*2+1, (byte) a);
+                    MemoryUtil.memPutByte(dstAddr + j*2+0, (byte) r);
+                    MemoryUtil.memPutByte(dstAddr + j*2+1, (byte) a);
                 }
                 case ColorInfo.CT_RGBA_8888 -> {
-                    bdst.put(j*4+0, (byte) r);
-                    bdst.put(j*4+1, (byte) g);
-                    bdst.put(j*4+2, (byte) b);
-                    bdst.put(j*4+3, (byte) a);
+                    MemoryUtil.memPutInt(
+                            dstAddr + j*4, r | (g << 8) | (b << 16) | (a << 24)
+                    );
                 }
                 case ColorInfo.CT_GRAY_16 -> {
-                    sdst.put(j, (short) r);
+                    MemoryUtil.memPutShort(dstAddr + j*2, (short) r);
                 }
                 case ColorInfo.CT_GRAY_ALPHA_1616 -> {
-                    sdst.put(j*2+0, (short) r);
-                    sdst.put(j*2+1, (short) a);
+                    MemoryUtil.memPutShort(dstAddr + j*4+0, (short) r);
+                    MemoryUtil.memPutShort(dstAddr + j*4+2, (short) a);
                 }
                 case ColorInfo.CT_RGBA_16161616 -> {
-                    sdst.put(j*4+0, (short) r);
-                    sdst.put(j*4+1, (short) g);
-                    sdst.put(j*4+2, (short) b);
-                    sdst.put(j*4+3, (short) a);
+                    MemoryUtil.memPutLong(
+                            dstAddr + j*8, r | ((long) g << 16) | ((long) b << 32) | ((long) a << 48)
+                    );
                 }
             }
         }
@@ -1278,78 +1235,34 @@ public class PNGDecoder extends Decoder {
         return metadata.computeRowBytes(width, reserve, DecoderException::new);
     }
 
-    ByteBuffer input = null;
-
     private void readScanlineBytes(ByteBuffer dst) throws IOException {
-        if (inflater != null) {
-            Inflater inf = inflater;
-            do {
-                if (inf.finished() || inf.needsDictionary()) {
-                    throw new DecoderException("Not enough ZLIB data, want " + dst.remaining() + " bytes more");
-                }
-                if (inf.needsInput()) {
-                    while (chunkRemaining == 0) {
-                        readChunkHeader();
-                        if (chunkType != IDAT_TYPE) {
-                            throw new DecoderException("Not enough IDAT chunk");
-                        }
-                    }
-                    if (!buffer.hasRemaining()) {
-                        refill();
-                    }
-                    int len = Math.min(buffer.remaining(), chunkRemaining);
-                    int bufPos = buffer.position();
-                    inf.setInput(buffer.slice(bufPos, len));
-                    buffer.position(bufPos + len);
-                    chunkRemaining -= len;
-                }
-                try {
-                    inf.inflate(dst);
-                } catch (DataFormatException e) {
-                    throw new DecoderException("Invalid ZLIB data: " + e.getMessage());
-                }
-            } while (dst.hasRemaining());
-        } else {
-            ZngStream inf = mZngStream;
-            ByteBuffer realDst = dst;
-            try (var stack = MemoryStack.stackPush()) {
-                dst = stack.malloc(dst.remaining());
-                do {
-                    if (input == null || !input.hasRemaining()) {
-                        while (chunkRemaining == 0) {
-                            readChunkHeader();
-                            if (chunkType != IDAT_TYPE) {
-                                throw new DecoderException("Not enough IDAT chunk");
-                            }
-                        }
-                        if (!buffer.hasRemaining()) {
-                            refill();
-                        }
-                        int len = Math.min(buffer.remaining(), chunkRemaining);
-                        int bufPos = buffer.position();
-                        input = buffer.slice(bufPos, len);
-                        buffer.position(bufPos + len);
-                        chunkRemaining -= len;
-                    }
-
-                    inf.next_in(MemoryUtil.memAddress(input));
-                    inf.next_out(MemoryUtil.memAddress(dst));
-                    inf.avail_in(input.remaining());
-                    inf.avail_out(dst.remaining());
-
-                    int res = ZlibNG.zng_inflate(inf.address(), Deflater.SYNC_FLUSH);
-                    if (res != 0 && res != 1) {
-                        throw new AssertionError(res + " " + MemoryUtil.memUTF8Safe(inf.msg()));
-                    }
-
-                    input.position(input.position() + (input.remaining() - inf.avail_in()));
-                    dst.position(dst.position() + (dst.remaining() - inf.avail_out()));
-
-                } while (dst.hasRemaining());
-
-                realDst.put(dst.flip());
+        Decompressor inf = inflater;
+        do {
+            if (inf.finished() || inf.needsDictionary()) {
+                throw new DecoderException("Not enough ZLIB data, want " + dst.remaining() + " bytes more");
             }
-        }
+            if (inf.needsInput()) {
+                while (chunkRemaining == 0) {
+                    readChunkHeader();
+                    if (chunkType != IDAT_TYPE) {
+                        throw new DecoderException("Not enough IDAT chunk");
+                    }
+                }
+                if (!buffer.hasRemaining()) {
+                    refill();
+                }
+                int len = Math.min(buffer.remaining(), chunkRemaining);
+                int bufPos = buffer.position();
+                inf.setInput(buffer.slice(bufPos, len));
+                buffer.position(bufPos + len);
+                chunkRemaining -= len;
+            }
+            try {
+                inf.decompress(dst);
+            } catch (DataFormatException e) {
+                throw new DecoderException("Invalid ZLIB data: " + e.getMessage());
+            }
+        } while (dst.hasRemaining());
     }
 
     // Keywords shall contain only printable Latin-1 [ISO_8859-1] characters and
@@ -1418,15 +1331,11 @@ public class PNGDecoder extends Decoder {
     }
 
     private @NonNull ByteBuffer readCompressedData(String what) throws IOException {
-        if (inflater == null) {
-            inflater = new Inflater();
-        } else {
-            inflater.reset();
-        }
+        ensureInflater();
 
         ByteBuffer dst = ByteBuffer.allocate(512);
 
-        Inflater inf = inflater;
+        Decompressor inf = inflater;
         while (!inf.finished() && !inf.needsDictionary()) {
             if (inf.needsInput()) {
                 if (chunkRemaining == 0) {
@@ -1453,7 +1362,7 @@ public class PNGDecoder extends Decoder {
                 dst = newDst;
             }
             try {
-                inf.inflate(dst);
+                inf.decompress(dst);
             } catch (DataFormatException e) {
                 throw new DecoderException("Invalid ZLIB data: " + e.getMessage());
             }
@@ -1471,6 +1380,18 @@ public class PNGDecoder extends Decoder {
         return dst.flip();
     }
 
+    private void ensureInflater() {
+        if (inflater == null) {
+            if (ENABLE_ZNG && stream == null && ZlibNG.getLibrary() != null) {
+                inflater = new ZngDecompressor();
+            } else {
+                inflater = new ZlibDecompressor();
+            }
+        } else {
+            inflater.reset();
+        }
+    }
+
     /**
      * {@inheritDoc}
      */
@@ -1478,13 +1399,8 @@ public class PNGDecoder extends Decoder {
     public void close() {
         super.close();
         if (inflater != null) {
-            inflater.end();
+            inflater.close();
             inflater = null;
-        }
-        if (mZngStream != null) {
-            ZlibNG.zng_inflateEnd(mZngStream.address());
-            mZngStream.free();
-            mZngStream = null;
         }
     }
 

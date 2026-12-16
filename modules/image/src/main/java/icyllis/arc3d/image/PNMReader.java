@@ -169,20 +169,13 @@ public class PNMReader extends Decoder {
                             ColorInfo.colorTypeToString(dst.getColorType()));
                 }
 
-                Object base = dst.getBase();
                 long addr = dst.getAddress();
 
                 for (int j = 0; j < dst.getHeight(); j++) {
                     ByteBuffer dstBuffer;
-                    if (base != null) {
-                        dstBuffer = ByteBuffer.wrap(
-                                (byte[]) base, (int) addr, width
-                        );
-                    } else {
-                        dstBuffer = MemoryUtil.memByteBuffer(
-                                addr, width
-                        );
-                    }
+                    dstBuffer = MemoryUtil.memByteBuffer(
+                            addr, width
+                    );
 
                     switch (format) {
                         case PORTABLE_BITMAP_BINARY -> {
@@ -227,21 +220,14 @@ public class PNMReader extends Decoder {
                     throw new IOException("Dst gray channel width is too small");
                 }
 
-                Object base = dst.getBase();
                 long addr = dst.getAddress();
 
                 if (dstMax > 255) {
                     for (int j = 0; j < dst.getHeight(); j++) {
                         ShortBuffer dstBuffer;
-                        if (base != null) {
-                            dstBuffer = ShortBuffer.wrap(
-                                    (short[]) base, (int) (addr >> 1), width
-                            );
-                        } else {
-                            dstBuffer = MemoryUtil.memShortBuffer(
-                                    addr, width
-                            );
-                        }
+                        dstBuffer = MemoryUtil.memShortBuffer(
+                                addr, width
+                        );
                         readRowGray16(dstBuffer);
 
                         addr += dst.getRowBytes();
@@ -249,15 +235,9 @@ public class PNMReader extends Decoder {
                 } else {
                     for (int j = 0; j < dst.getHeight(); j++) {
                         ByteBuffer dstBuffer;
-                        if (base != null) {
-                            dstBuffer = ByteBuffer.wrap(
-                                    (byte[]) base, (int) (addr >> 1), width
-                            );
-                        } else {
-                            dstBuffer = MemoryUtil.memByteBuffer(
-                                    addr, width
-                            );
-                        }
+                        dstBuffer = MemoryUtil.memByteBuffer(
+                                addr, width
+                        );
                         readRowGray8(dstBuffer);
 
                         addr += dst.getRowBytes();
@@ -293,7 +273,6 @@ public class PNMReader extends Decoder {
                     throw new IOException("Dst color channel width is too small");
                 }
 
-                Object base = dst.getBase();
                 long addr = dst.getAddress();
 
                 if (dst.getColorType() == ColorInfo.CT_RGBA_1010102) {
@@ -304,15 +283,9 @@ public class PNMReader extends Decoder {
                     // Pack R | G<<10 | B<<20 | A<<30 into one int per pixel
                     for (int j = 0; j < dst.getHeight(); j++) {
                         IntBuffer dstBuffer;
-                        if (base != null) {
-                            dstBuffer = IntBuffer.wrap(
-                                    (int[]) base, (int) (addr >> 2), width
-                            );
-                        } else {
-                            dstBuffer = MemoryUtil.memIntBuffer(
-                                    addr, width
-                            );
-                        }
+                        dstBuffer = MemoryUtil.memIntBuffer(
+                                addr, width
+                        );
                         readRow1010102(dstBuffer);
 
                         addr += dst.getRowBytes();
@@ -321,15 +294,9 @@ public class PNMReader extends Decoder {
                     // Pack B | G<<5 | R<<10 | A<<15 into one short per pixel
                     for (int j = 0; j < dst.getHeight(); j++) {
                         ShortBuffer dstBuffer;
-                        if (base != null) {
-                            dstBuffer = ShortBuffer.wrap(
-                                    (short[]) base, (int) (addr >> 1), width
-                            );
-                        } else {
-                            dstBuffer = MemoryUtil.memShortBuffer(
-                                    addr, width
-                            );
-                        }
+                        dstBuffer = MemoryUtil.memShortBuffer(
+                                addr, width
+                        );
                         readRow5551(dstBuffer);
 
                         addr += dst.getRowBytes();
@@ -341,15 +308,9 @@ public class PNMReader extends Decoder {
                     }
                     for (int j = 0; j < dst.getHeight(); j++) {
                         ShortBuffer dstBuffer;
-                        if (base != null) {
-                            dstBuffer = ShortBuffer.wrap(
-                                    (short[]) base, (int) (addr >> 1), width * 4
-                            );
-                        } else {
-                            dstBuffer = MemoryUtil.memShortBuffer(
-                                    addr, width * 4
-                            );
-                        }
+                        dstBuffer = MemoryUtil.memShortBuffer(
+                                addr, width * 4
+                        );
                         readRowRGB16(dstBuffer, hasAlpha);
 
                         addr += dst.getRowBytes();
@@ -358,15 +319,9 @@ public class PNMReader extends Decoder {
                     // 8-bit: CT_RGB_888 or CT_RGBA_8888
                     for (int j = 0; j < dst.getHeight(); j++) {
                         ByteBuffer dstBuffer;
-                        if (base != null) {
-                            dstBuffer = ByteBuffer.wrap(
-                                    (byte[]) base, (int) addr, width * 4
-                            );
-                        } else {
-                            dstBuffer = MemoryUtil.memByteBuffer(
-                                    addr, width * 4
-                            );
-                        }
+                        dstBuffer = MemoryUtil.memByteBuffer(
+                                addr, width * 4
+                        );
                         readRowRGB8(dstBuffer, true);
 
                         addr += dst.getRowBytes();
