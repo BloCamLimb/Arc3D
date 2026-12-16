@@ -238,9 +238,9 @@ public class NWayCanvas extends NoDrawCanvas {
     }
 
     @Override
-    protected void onDrawBlurredRRect(RRect rr, Paint paint, float blurRadius, float noiseAlpha) {
+    protected void onDrawBlurredRRect(RRect rr, Paint paint, float localSigmaX, float localSigmaY) {
         for (int i = 0; i < mSize; i++) {
-            mList[i].onDrawBlurredRRect(rr, paint, blurRadius, noiseAlpha);
+            mList[i].onDrawBlurredRRect(rr, paint, localSigmaX, localSigmaY);
         }
     }
 }

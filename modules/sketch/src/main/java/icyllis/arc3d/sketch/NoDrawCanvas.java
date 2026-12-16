@@ -91,6 +91,6 @@ public class NoDrawCanvas extends Canvas {
     }
 
     @Override
-    protected void onDrawBlurredRRect(RRect rr, Paint paint, float blurRadius, float noiseAlpha) {
+    protected void onDrawBlurredRRect(RRect rr, Paint paint, float localSigmaX, float localSigmaY) {
     }
 }

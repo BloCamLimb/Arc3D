@@ -299,7 +299,7 @@ public abstract class Device extends RefCnt {
                                    @Nullable Paint paint, int constraint) {
     }
 
-    public boolean drawBlurredRRect(RRect rr, Paint paint, float blurRadius, float noiseAlpha) {
+    public boolean drawBlurredRRect(RRect rr, Paint paint, float localSigmaX, float localSigmaY) {
         return false;
     }
 

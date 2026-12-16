@@ -156,8 +156,8 @@ public class RecordCanvas extends NoDrawCanvas {
     }
 
     @Override
-    protected void onDrawBlurredRRect(RRect rr, Paint paint, float blurRadius, float noiseAlpha) {
-        mRecord.append(new DrawBlurredRRect(paint, rr, blurRadius, noiseAlpha));
+    protected void onDrawBlurredRRect(RRect rr, Paint paint, float localSigmaX, float localSigmaY) {
+        mRecord.append(new DrawBlurredRRect(paint, rr, localSigmaX, localSigmaY));
     }
 
     @Override

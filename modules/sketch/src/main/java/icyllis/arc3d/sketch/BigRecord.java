@@ -616,13 +616,13 @@ public final class BigRecord extends RefCnt {
     public static final class DrawBlurredRRect extends Rec {
         public final Paint paint;
         public final RRect rrect;
-        public float blurRadius, noiseAlpha;
+        public float localSigmaX, localSigmaY;
 
-        public DrawBlurredRRect(Paint paint, RRect rrect, float blurRadius, float noiseAlpha) {
+        public DrawBlurredRRect(Paint paint, RRect rrect, float localSigmaX, float localSigmaY) {
             this.paint = new Paint(paint);
             this.rrect = new RRect(rrect);
-            this.blurRadius = blurRadius;
-            this.noiseAlpha = noiseAlpha;
+            this.localSigmaX = localSigmaX;
+            this.localSigmaY = localSigmaY;
         }
 
         @Override
@@ -634,7 +634,7 @@ public final class BigRecord extends RefCnt {
         public void draw(@NonNull Canvas canvas,
                          @NonNull Matrix4c initialCTM,
                          Object[] drawables) {
-            canvas.drawBlurredRRect(rrect, paint, blurRadius, noiseAlpha);
+            canvas.drawBlurredRRect(rrect, paint, localSigmaX, localSigmaY);
         }
     }
 

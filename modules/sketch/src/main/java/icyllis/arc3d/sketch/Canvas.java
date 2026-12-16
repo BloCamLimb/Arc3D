@@ -1732,13 +1732,19 @@ public class Canvas implements AutoCloseable {
         cleanedPaint.reset();
     }
 
-    @ApiStatus.Internal
-    public final void drawBlurredRRect(RRect rr, Paint paint, float blurRadius, float noiseAlpha) {
+    public final void drawBlurredRRect(RRect rr, Paint paint, float localSigmaX, float localSigmaY) {
+        if (rr.isEmpty()) {
+            return;
+        }
+        if (!Float.isFinite(localSigmaX) ||
+                !Float.isFinite(localSigmaY)) {
+            return;
+        }
         var cleanedPaint = mTmpPaint;
         cleanedPaint.set(paint);
         cleanedPaint.setStyle(Paint.FILL);
         cleanedPaint.setPathEffect(null);
-        onDrawBlurredRRect(rr, cleanedPaint, blurRadius, noiseAlpha);
+        onDrawBlurredRRect(rr, cleanedPaint, localSigmaX, localSigmaY);
         cleanedPaint.reset();
     }
 
@@ -2227,9 +2233,9 @@ public class Canvas implements AutoCloseable {
         }
     }
 
-    protected void onDrawBlurredRRect(RRect rr, Paint paint, float blurRadius, float noiseAlpha) {
+    protected void onDrawBlurredRRect(RRect rr, Paint paint, float localSigmaX, float localSigmaY) {
         if (predrawNotify(false)) {
-            topDevice().drawBlurredRRect(rr, paint, blurRadius, noiseAlpha);
+            topDevice().drawBlurredRRect(rr, paint, localSigmaX, localSigmaY);
         }
     }
 

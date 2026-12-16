@@ -605,19 +605,15 @@ public final class GraniteDevice extends Device {
     }
 
     @Override
-    public boolean drawBlurredRRect(RRect rr, Paint paint, float blurRadius, float noiseAlpha) {
-        if (!Float.isFinite(blurRadius)) {
-            return true;
-        }
-        //TODO compute device blur radius
-        if (blurRadius < 0.1f) {
+    public boolean drawBlurredRRect(RRect rr, Paint paint, float localSigmaX, float localSigmaY) {
+        if (localSigmaX < 0.1f || localSigmaY < 0.1f) {
             drawRRect(rr, paint);
             return true;
         }
 
         if (false) {
             var shape = new BoxShape();
-            shape.setBlur(rr, blurRadius, noiseAlpha);
+            shape.setBlur(rr, localSigmaX * 3, 0.05f);
             drawGeometry(getLocalToDevice33(), shape, false,
                     mPaintParams.set(paint, null, false, false), null,
                     mRendererProvider.getAnalyticBox(true));
@@ -628,7 +624,7 @@ public final class GraniteDevice extends Device {
                 return false;
             }
 
-            var shape = new RRectBlurMask(rr, blurRadius / 3, blurRadius / 3,
+            var shape = new RRectBlurMask(rr, localSigmaX, localSigmaY,
                     lutTex);
             drawGeometry(getLocalToDevice33(), shape, false,
                     mPaintParams.set(paint, null, false, false), null,

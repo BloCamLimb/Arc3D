@@ -215,10 +215,10 @@ public abstract class PaintFilterCanvas extends NWayCanvas {
     }
 
     @Override
-    protected void onDrawBlurredRRect(RRect rr, Paint paint, float blurRadius, float noiseAlpha) {
+    protected void onDrawBlurredRRect(RRect rr, Paint paint, float localSigmaX, float localSigmaY) {
         mFilterPaint.set(paint);
         if (onFilter(mFilterPaint)) {
-            super.onDrawBlurredRRect(rr, mFilterPaint, blurRadius, noiseAlpha);
+            super.onDrawBlurredRRect(rr, mFilterPaint, localSigmaX, localSigmaY);
         }
         mFilterPaint.close();
     }
