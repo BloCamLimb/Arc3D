@@ -738,6 +738,21 @@ public final class GraniteDevice extends Device {
             draw.outsetBoundsForAA();
         }
 
+        int numNewRenderSteps = renderer.numSteps();
+        if (draw.mHalfWidth < 0 && renderer.useNonAAInnerFill()) {
+            assert mRendererProvider.getNonAABoundsFill().numSteps() == 1;
+            numNewRenderSteps += 1; // make it a compile-time constant
+        }
+
+        // Decide if we have any reason to flush pending work. We want to flush before updating the clip
+        // state or making any permanent changes to a path atlas, since otherwise clip operations and/or
+        // atlas entries for the current draw will be flushed.
+        final boolean needsFlush = needsFlushBeforeDraw(numNewRenderSteps);
+        //TODO can we remove this limit?
+        if (needsFlush) {
+            flushPendingWork();
+        }
+
         // A renderer that emits a primitive color should only be used by a drawX() call that sets a
         // non-null primitive blender.
         assert (paint.getPrimitiveBlender() != null) == (renderer.emitsPrimitiveColor());
@@ -780,20 +795,6 @@ public final class GraniteDevice extends Device {
             }
             mDrawContext.discard();
             // But then continue to render the flood fill with shading
-        }
-
-        int numNewRenderSteps = renderer.numSteps();
-        if (draw.mHalfWidth < 0 && renderer.useNonAAInnerFill()) {
-            assert mRendererProvider.getNonAABoundsFill().numSteps() == 1;
-            numNewRenderSteps += 1; // make it a compile-time constant
-        }
-
-        // Decide if we have any reason to flush pending work. We want to flush before updating the clip
-        // state or making any permanent changes to a path atlas, since otherwise clip operations and/or
-        // atlas entries for the current draw will be flushed.
-        final boolean needsFlush = needsFlushBeforeDraw(numNewRenderSteps);
-        if (needsFlush) {
-            flushPendingWork();
         }
 
         // we need to persist the Draw, so clone matrix first
