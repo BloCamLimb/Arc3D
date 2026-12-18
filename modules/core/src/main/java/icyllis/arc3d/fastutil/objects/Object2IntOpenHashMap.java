@@ -1215,6 +1215,36 @@ public class Object2IntOpenHashMap<K> implements Object2IntMap<K>, java.io.Seria
 		return h;
 	}
 
+    @Override
+    public boolean equals(Object o) {
+        if (o == this) return true;
+        if (!(o instanceof Map)) return false;
+        final Map<?, ?> m = (Map<?, ?>)o;
+        if (m.size() != size()) return false;
+        return object2IntEntrySet().containsAll(m.entrySet());
+    }
+
+    @Override
+    public String toString() {
+        final StringBuilder s = new StringBuilder();
+        final Iterator<Object2IntMap.Entry<K>> i = object2IntEntrySet().fastIterator();
+        int n = size();
+        Object2IntMap.Entry<K> e;
+        boolean first = true;
+        s.append("{");
+        while (n-- != 0) {
+            if (first) first = false;
+            else s.append(", ");
+            e = i.next();
+            if (this == e.getKey()) s.append("(this map)");
+            else s.append(e.getKey());
+            s.append("=>");
+            s.append(e.getIntValue());
+        }
+        s.append("}");
+        return s.toString();
+    }
+
 	private void writeObject(java.io.ObjectOutputStream s) throws java.io.IOException {
 		final K key[] = this.key;
 		final int value[] = this.value;

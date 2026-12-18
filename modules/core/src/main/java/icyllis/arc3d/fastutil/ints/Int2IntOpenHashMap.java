@@ -1226,6 +1226,35 @@ public class Int2IntOpenHashMap implements Int2IntMap, java.io.Serializable, Clo
 		return h;
 	}
 
+    @Override
+    public boolean equals(Object o) {
+        if (o == this) return true;
+        if (!(o instanceof Map)) return false;
+        final Map<?, ?> m = (Map<?, ?>)o;
+        if (m.size() != size()) return false;
+        return int2IntEntrySet().containsAll(m.entrySet());
+    }
+
+    @Override
+    public String toString() {
+        final StringBuilder s = new StringBuilder();
+        final Iterator<Int2IntMap.Entry> i = int2IntEntrySet().fastIterator();
+        int n = size();
+        Int2IntMap.Entry e;
+        boolean first = true;
+        s.append("{");
+        while (n-- != 0) {
+            if (first) first = false;
+            else s.append(", ");
+            e = i.next();
+            s.append(e.getIntKey());
+            s.append("=>");
+            s.append(e.getIntValue());
+        }
+        s.append("}");
+        return s.toString();
+    }
+
 	private void writeObject(java.io.ObjectOutputStream s) throws java.io.IOException {
 		final int key[] = this.key;
 		final int value[] = this.value;

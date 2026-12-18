@@ -456,6 +456,35 @@ public class FloatArrayList implements Cloneable, java.io.Serializable {
 		return cloned;
 	}
 
+    @Override
+    public String toString() {
+        final StringBuilder s = new StringBuilder();
+        int n = size();
+        boolean first = true;
+        s.append("[");
+        for (int i = 0; i < n; i++) {
+            if (first) first = false;
+            else s.append(", ");
+            s.append(a[i]);
+        }
+        s.append("]");
+        return s.toString();
+    }
+
+    /**
+     * Returns the hash code for this list, which is identical to {@link java.util.List#hashCode()}.
+     *
+     * @return the hash code for this list.
+     */
+    @Override
+    public int hashCode() {
+        int h = 1, s = size();
+        for (int j = 0; j < s; j++) {
+            h = 31 * h + Float.floatToRawIntBits(a[j]);
+        }
+        return h;
+    }
+
 	/**
 	 * Compares this type-specific array list to another one.
 	 *

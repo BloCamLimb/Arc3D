@@ -1211,6 +1211,36 @@ public class Object2LongOpenHashMap<K> implements Object2LongMap<K>, java.io.Ser
 		return h;
 	}
 
+    @Override
+    public boolean equals(Object o) {
+        if (o == this) return true;
+        if (!(o instanceof Map)) return false;
+        final Map<?, ?> m = (Map<?, ?>)o;
+        if (m.size() != size()) return false;
+        return object2LongEntrySet().containsAll(m.entrySet());
+    }
+
+    @Override
+    public String toString() {
+        final StringBuilder s = new StringBuilder();
+        final Iterator<Object2LongMap.Entry<K>> i = object2LongEntrySet().fastIterator();
+        int n = size();
+        Object2LongMap.Entry<K> e;
+        boolean first = true;
+        s.append("{");
+        while (n-- != 0) {
+            if (first) first = false;
+            else s.append(", ");
+            e = i.next();
+            if (this == e.getKey()) s.append("(this map)");
+            else s.append(e.getKey());
+            s.append("=>");
+            s.append(e.getLongValue());
+        }
+        s.append("}");
+        return s.toString();
+    }
+
 	private void writeObject(java.io.ObjectOutputStream s) throws java.io.IOException {
 		final K key[] = this.key;
 		final long value[] = this.value;

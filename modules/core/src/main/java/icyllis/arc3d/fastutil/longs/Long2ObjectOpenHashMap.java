@@ -1158,6 +1158,36 @@ public class Long2ObjectOpenHashMap<V> implements Long2ObjectMap<V>, java.io.Ser
 		return h;
 	}
 
+    @Override
+    public boolean equals(Object o) {
+        if (o == this) return true;
+        if (!(o instanceof Map)) return false;
+        final Map<?, ?> m = (Map<?, ?>)o;
+        if (m.size() != size()) return false;
+        return long2ObjectEntrySet().containsAll(m.entrySet());
+    }
+
+    @Override
+    public String toString() {
+        final StringBuilder s = new StringBuilder();
+        final Iterator<Long2ObjectMap.Entry<V>> i = long2ObjectEntrySet().fastIterator();
+        int n = size();
+        Long2ObjectMap.Entry<V> e;
+        boolean first = true;
+        s.append("{");
+        while (n-- != 0) {
+            if (first) first = false;
+            else s.append(", ");
+            e = i.next();
+            s.append(e.getLongKey());
+            s.append("=>");
+            if (this == e.getValue()) s.append("(this map)");
+            else s.append(e.getValue());
+        }
+        s.append("}");
+        return s.toString();
+    }
+
 	private void writeObject(java.io.ObjectOutputStream s) throws java.io.IOException {
 		final long key[] = this.key;
 		final V value[] = this.value;
