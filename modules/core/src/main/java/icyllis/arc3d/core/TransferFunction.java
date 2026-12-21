@@ -378,7 +378,7 @@ public class TransferFunction {
             return visual ? 1.890 : 1.933;
         }
         if (a == 1.0 && b == 0.0 &&
-                c == 0.0 && d == 0.0 && e == 0.0 && f == 0.0) {
+                d == 0.0 && e == 0.0 && f == 0.0) {
             return g;
         }
         // fallback to 2.2 exact

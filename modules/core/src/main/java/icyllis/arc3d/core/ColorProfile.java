@@ -846,8 +846,7 @@ public class ColorProfile {
         } else {
             int functionType;
             if (para.e == 0.0 && para.f == 0.0) {
-                if (para.a == 1.0 && para.b == 0.0 &&
-                        para.c == 0.0 && para.d == 0.0) {
+                if (para.a == 1.0 && para.b == 0.0 && para.d == 0.0) {
                     if (para.g == 1.0) {
                         functionType = -1;
                     } else {
@@ -929,7 +928,7 @@ public class ColorProfile {
                     }
                     return new TransferFunction(1.0, 0.0, 0.0, 0.0, gamma);
                 }
-                float a, b, c = 0, d = 0, e = 0, f = 0;
+                float a, b, c = 0, d, e = 0, f = 0;
                 switch (functionType) {
                     case 4:
                         if (size < 40) {
@@ -943,12 +942,15 @@ public class ColorProfile {
                             return null;
                         }
                         d = buffer.getInt(offset + 28) * (1.0f / 65536.0f);
-                        // fallthrough
+                        c = buffer.getInt(offset + 24) * (1.0f / 65536.0f);
+                        b = buffer.getInt(offset + 20) * (1.0f / 65536.0f);
+                        a = buffer.getInt(offset + 16) * (1.0f / 65536.0f);
+                        break;
                     case 2:
                         if (size < 28) {
                             return null;
                         }
-                        c = buffer.getInt(offset + 24) * (1.0f / 65536.0f);
+                        f = e = buffer.getInt(offset + 24) * (1.0f / 65536.0f);
                         // fallthrough
                     case 1:
                         if (size < 24) {
@@ -956,6 +958,7 @@ public class ColorProfile {
                         }
                         b = buffer.getInt(offset + 20) * (1.0f / 65536.0f);
                         a = buffer.getInt(offset + 16) * (1.0f / 65536.0f);
+                        d = -b / a;
                         break;
                     default:
                         return null;

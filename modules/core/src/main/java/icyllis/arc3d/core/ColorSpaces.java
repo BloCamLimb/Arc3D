@@ -1004,7 +1004,7 @@ public final class ColorSpaces {
             tn = "PQ";
         } else if (tf.g == TransferFunction.TYPE_HLG) {
             tn = "HLG";
-        } else if (tf.a == 1 && tf.b == 0 && tf.c == 0 && tf.d == 0 && tf.e == 0 && tf.f == 0) {
+        } else if (tf.a == 1 && tf.b == 0 && tf.d == 0 && tf.e == 0 && tf.f == 0) {
             tn = new DecimalFormat("0.0##").format(tf.g);
         } else {
             tn = null;
