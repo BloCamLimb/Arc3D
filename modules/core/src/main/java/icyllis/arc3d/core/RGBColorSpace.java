@@ -868,7 +868,7 @@ public non-sealed class RGBColorSpace extends ColorSpace {
 
     @Override
     public int hashCode() {
-        int result = super.hashCode();
+        int result = Arrays.hashCode(mWhitePoint);
         result = 31 * result + Arrays.hashCode(mPrimaries);
         result = 31 * result + mTransferFunction.hashCode();
         return result;
@@ -878,10 +878,10 @@ public non-sealed class RGBColorSpace extends ColorSpace {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
-        if (!super.equals(o)) return false;
 
         RGBColorSpace rgb = (RGBColorSpace) o;
 
+        if (!Arrays.equals(mWhitePoint, rgb.mWhitePoint)) return false;
         if (!Arrays.equals(mPrimaries, rgb.mPrimaries)) return false;
         return Objects.equals(mTransferFunction, rgb.mTransferFunction);
     }

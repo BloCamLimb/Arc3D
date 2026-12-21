@@ -322,8 +322,7 @@ public class TransferFunction {
             return TransferFunction::absRcpResponseHLG;
         }
         if (e == 0.0 && f == 0.0) {
-            if (a == 1.0 && b == 0.0 &&
-                    c == 0.0 && d == 0.0) {
+            if (a == 1.0 && b == 0.0 && d == 0.0) {
                 if (g == 1.0) {
                     return DoubleUnaryOperator.identity();
                 }
@@ -349,8 +348,7 @@ public class TransferFunction {
             return TransferFunction::absResponseHLG;
         }
         if (e == 0.0 && f == 0.0) {
-            if (a == 1.0 && b == 0.0 &&
-                    c == 0.0 && d == 0.0) {
+            if (a == 1.0 && b == 0.0 && d == 0.0) {
                 if (g == 1.0) {
                     return DoubleUnaryOperator.identity();
                 }

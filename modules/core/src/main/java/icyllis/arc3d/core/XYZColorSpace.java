@@ -22,6 +22,8 @@ package icyllis.arc3d.core;
 import org.jetbrains.annotations.Range;
 import org.jspecify.annotations.NonNull;
 
+import java.util.Arrays;
+
 /**
  * Implementation of the CIE XYZ color space.
  */
@@ -42,5 +44,18 @@ public final class XYZColorSpace extends ColorSpace {
     @Override
     public float @NonNull [] fromXYZ(@Size(min = 3) float @NonNull [] v) {
         return v;
+    }
+
+    @Override
+    public int hashCode() {
+        return Arrays.hashCode(mWhitePoint);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        XYZColorSpace xyz = (XYZColorSpace) o;
+        return Arrays.equals(mWhitePoint, xyz.mWhitePoint);
     }
 }

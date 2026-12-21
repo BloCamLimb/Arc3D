@@ -23,8 +23,6 @@ import org.intellij.lang.annotations.MagicConstant;
 import org.jetbrains.annotations.Range;
 import org.jspecify.annotations.NonNull;
 
-import java.util.Arrays;
-
 /**
  * <p>A {@link ColorSpace} is used to identify a specific organization of colors.
  * Each color space is characterized by a color model that defines
@@ -532,24 +530,6 @@ public abstract sealed class ColorSpace permits XYZColorSpace, RGBColorSpace,
     @Size(min = 3)
     public abstract float @NonNull[] fromXYZ(@Size(min = 3) float @NonNull[] v);
 
-    @Override
-    public int hashCode() {
-        int result = mId;
-        result = 31 * result + mModel;
-        result = 31 * result + Arrays.hashCode(mWhitePoint);
-        return result;
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        ColorSpace that = (ColorSpace) o;
-        return mId == that.mId &&
-                mModel == that.mModel &&
-                Arrays.equals(mWhitePoint, that.mWhitePoint);
-    }
-
     /**
      * <p>Returns a string representation of the object. This method returns
      * a string equal to the value of:</p>
@@ -584,7 +564,7 @@ public abstract sealed class ColorSpace permits XYZColorSpace, RGBColorSpace,
     static boolean compare(float @NonNull[] a, float @NonNull[] b) {
         if (a == b) return true;
         for (int i = 0; i < a.length; i++) {
-            if (Float.compare(a[i], b[i]) != 0 && Math.abs(a[i] - b[i]) > 5e-4f) return false;
+            if (Math.abs(a[i] - b[i]) > 5e-4f) return false;
         }
         return true;
     }
