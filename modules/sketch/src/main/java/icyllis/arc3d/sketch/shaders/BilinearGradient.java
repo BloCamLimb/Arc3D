@@ -19,6 +19,9 @@
 
 package icyllis.arc3d.sketch.shaders;
 
+/**
+ * Class for generating gradient colors using bilinear interpolation.
+ */
 //TODO
-public final class BilinearGradient extends Gradient2DShader {
+public final class BilinearGradient implements Shader {
 }

@@ -32,7 +32,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 /**
  * LinearGradient generates gradient colors linearly interpolated between two points.
  */
-public final class LinearGradient extends Gradient1DShader {
+public final class LinearGradient extends GradientShader {
 
     private final float mStartX;
     private final float mStartY;
@@ -129,7 +129,7 @@ public final class LinearGradient extends Gradient1DShader {
         if (!Float.isFinite(dist)) {
             return null;
         }
-        if (!checkGradient1D(colors, positions, colorCount, tileMode)) {
+        if (!checkGradient(colors, positions, colorCount, tileMode)) {
             return null;
         }
         if (colorCount == 1) {

@@ -38,13 +38,6 @@ public class TextureUtils {
             return null;
         }
 
-        ColorSpace colorSpace = imageInfo.colorSpace();
-        if (colorSpace != null) {
-            if (colorSpace.getModel() != ColorSpace.MODEL_RGB && colorSpace.getModel() != ColorSpace.MODEL_XYZ) {
-                return null;
-            }
-        }
-
         Caps caps = context.getCaps();
         @ColorInfo.ColorType
         int dstCT = imageInfo.colorType();
@@ -124,13 +117,6 @@ public class TextureUtils {
     ) {
         if (!pixmap.getInfo().isValid()) {
             return null;
-        }
-
-        ColorSpace colorSpace = pixmap.getColorSpace();
-        if (colorSpace != null) {
-            if (colorSpace.getModel() != ColorSpace.MODEL_RGB && colorSpace.getModel() != ColorSpace.MODEL_XYZ) {
-                return null;
-            }
         }
 
         Caps caps = context.getCaps();

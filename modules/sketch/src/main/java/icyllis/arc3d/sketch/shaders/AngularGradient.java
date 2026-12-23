@@ -31,7 +31,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 /**
  * The angular gradient, also known as sweep gradient, conic gradient.
  */
-public final class AngularGradient extends Gradient1DShader {
+public final class AngularGradient extends GradientShader {
 
     private final float mCenterX;
     private final float mCenterY;
@@ -127,7 +127,7 @@ public final class AngularGradient extends Gradient1DShader {
         if (!Float.isFinite(centerX) || !Float.isFinite(centerY)) {
             return null;
         }
-        if (!checkGradient1D(colors, positions, colorCount, tileMode)) {
+        if (!checkGradient(colors, positions, colorCount, tileMode)) {
             return null;
         }
         if (colorCount == 1) {

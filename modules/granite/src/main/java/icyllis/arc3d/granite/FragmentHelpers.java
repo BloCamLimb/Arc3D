@@ -42,25 +42,45 @@ import org.jspecify.annotations.Nullable;
  */
 public class FragmentHelpers {
 
+    // Additional special G(s) handled by shaders.
+    public static final float kSpecialG_Lab = -2;
+    public static final float kSpecialG_Oklab = -3;
+
+    // Ensure special G(s) are different from the public ones.
+    static {
+        assert !TransferFunction.isSpecialG(kSpecialG_Lab);
+        assert !TransferFunction.isSpecialG(kSpecialG_Oklab);
+    }
+
     private static void append_transfer_function_uniform(
-            RGBColorSpace rgb,
+            ColorSpace rgb,
             TransferFunction tf,
             float alphaOp,
-            boolean dst,
+            float[] ootf,
             UniformDataGatherer uniformDataGatherer
     ) {
-        if (tf == null || TransferFunction.LINEAR.equals(tf)) {
+        if (rgb.getModel() == ColorSpace.MODEL_LAB) {
+            assert ootf == null;
+            float type;
+            if (rgb instanceof LabColorSpace) {
+                type = kSpecialG_Lab;
+            } else {
+                type = kSpecialG_Oklab;
+            }
+            uniformDataGatherer.write4f(type, 0, 0, 0);
+            uniformDataGatherer.write4f(0, 0, 0, alphaOp);
+        } else if (tf == null || (tf.a == 1.0 && tf.b == 0.0 &&
+                tf.d == 0.0 && tf.e == 0.0 && tf.f == 0.0 && tf.g == 1.0)) {
+            assert ootf == null;
             uniformDataGatherer.write4f(0, 0, 0, 0);
             uniformDataGatherer.write4f(0, 0, 0, alphaOp);
+        } else if (ootf != null) {
+            assert TransferFunction.isSpecialG(tf.g);
+            uniformDataGatherer.write4f((float) tf.g, 0, 0, ootf[3]);
+            uniformDataGatherer.write4f(ootf[0], ootf[1], ootf[2], alphaOp);
         } else {
             uniformDataGatherer.write4f((float) tf.g, (float) tf.a, (float) tf.b, (float) tf.c);
-            float[] ootf;
-            if (TransferFunction.isSpecialG(tf.g) &&
-                    (ootf = ColorTransform.computeOOTF(rgb, dst)) != null) {
-                uniformDataGatherer.write4f(ootf[0], ootf[1], ootf[2], alphaOp);
-            } else {
-                uniformDataGatherer.write4f((float) tf.d, (float) tf.e, (float) tf.f, alphaOp);
-            }
+            uniformDataGatherer.write4f((float) tf.d, (float) tf.e, (float) tf.f, alphaOp);
         }
     }
 
@@ -85,19 +105,7 @@ public class FragmentHelpers {
             dstCS = srcCS;
         }
 
-        boolean srcXYZ = srcCS.getModel() == ColorSpace.MODEL_XYZ;
-        boolean dstXYZ = dstCS.getModel() == ColorSpace.MODEL_XYZ;
-        var srcRGB = srcCS.getModel() == ColorSpace.MODEL_RGB
-                ? (RGBColorSpace) srcCS : null;
-        var dstRGB = dstCS.getModel() == ColorSpace.MODEL_RGB
-                ? (RGBColorSpace) dstCS : null;
-        var srcTF = srcRGB != null ? srcRGB.getTransferFunction() : null;
-        var dstTF = dstRGB != null ? dstRGB.getTransferFunction() : null;
-
-        // we handle RGB space with known transfer parameters and XYZ space
-        boolean csXform = (srcXYZ || srcTF != null) &&
-                (dstXYZ || dstTF != null) &&
-                !srcCS.equals(dstCS);
+        boolean csXform = !srcCS.equals(dstCS);
 
         boolean doUnpremul = false;
         boolean doPremul = false;
@@ -112,28 +120,53 @@ public class FragmentHelpers {
         }
 
         if (csXform) {
-            float[] transform = ColorTransform.computeTransform(
+            var srcRGB = srcCS.getModel() == ColorSpace.MODEL_RGB
+                    ? (RGBColorSpace) srcCS : null;
+            var dstRGB = dstCS.getModel() == ColorSpace.MODEL_RGB
+                    ? (RGBColorSpace) dstCS : null;
+            var srcTF = srcRGB != null ? srcRGB.getTransferFunction() : null;
+            var dstTF = dstRGB != null ? dstRGB.getTransferFunction() : null;
+
+            var transform = ColorTransform.computeTransform(
                     srcCS, dstCS, keyContext.renderingIntent,
                     ChromaticAdaptation.BRADFORD
             );
+            float scale = ColorTransform.computeYScale(srcRGB, dstRGB);
+            if (scale != 1) {
+                if (transform != null) {
+                    for (int i = 0; i < transform.length; i++) {
+                        transform[i] *= scale;
+                    }
+                } else {
+                    transform = new float[]{
+                            scale, 0, 0,
+                            0, scale, 0,
+                            0, 0, scale
+                    };
+                }
+            }
             if (transform != null) {
                 keyContext.uniformDataGatherer.writeMatrix3f(0, transform);
             } else {
                 keyContext.uniformDataGatherer.writeMatrix3f(Matrix.identity());
             }
 
-            append_transfer_function_uniform(srcRGB, srcTF,
-                    doUnpremul ? -1 : 0, false,
+            var srcOOTF = ColorTransform.computeOOTF(srcRGB, false);
+            var dstOOTF = ColorTransform.computeOOTF(dstRGB, true);
+
+            append_transfer_function_uniform(srcCS, srcTF,
+                    doUnpremul ? -1 : 0, srcOOTF,
                     keyContext.uniformDataGatherer);
-            append_transfer_function_uniform(dstRGB, dstTF,
-                    doPremul ? 0 : 1, true,
+            append_transfer_function_uniform(dstCS, dstTF,
+                    doPremul ? 0 : 1, dstOOTF,
                     keyContext.uniformDataGatherer);
             keyContext.addBlock(FragmentStage.kCSXformColorFilter_BuiltinStageID);
         } else if (doUnpremul) {
-            // unconditional unpremul
+            assert !doPremul;
+            // unconditional unpremul (used only by WorkingFormatColorFilter)
             keyContext.addBlock(FragmentStage.kCSXformUnpremul_BuiltinStageID);
         } else {
-            // conditional premul
+            // conditional premul (common case)
             keyContext.uniformDataGatherer.write1f(doPremul ? 0 : 1);
             keyContext.addBlock(FragmentStage.kCSXformPremul_BuiltinStageID);
         }
@@ -281,11 +314,11 @@ public class FragmentHelpers {
         float[] mColors = new float[kNumInternalStorageStops * 4];
         float[] mOffsets = new float[kNumInternalStorageStops];
 
-        Gradient1DShader mSrcShader; // raw ptr
+        GradientShader mSrcShader; // raw ptr
 
         int mInterpolation;
 
-        GradientData(Gradient1DShader shader,
+        GradientData(GradientShader shader,
                      float bias, float scale,
                      int tileMode,
                      int numStops,
@@ -358,15 +391,16 @@ public class FragmentHelpers {
         uniformDataGatherer.write1i(gradientData.mTileMode);
         uniformDataGatherer.write1i(
                 GradientShader.Interpolation.getColorSpace(gradientData.mInterpolation));
-        uniformDataGatherer.write1i(
-                GradientShader.Interpolation.isInPremul(gradientData.mInterpolation) ? 1 : 0);
+        boolean doUnpremul = !gradientData.mSrcShader.colorsAreOpaque() &&
+                GradientShader.Interpolation.isInPremul(gradientData.mInterpolation);
+        uniformDataGatherer.write1i(doUnpremul ? 1 : 0);
     }
 
     public static void appendGradientShaderBlock(
             KeyContext keyContext,
             GradientData gradData
     ) {
-        //TODO texture-based gradient
+        //TODO uniform-texel-buffer-based gradient
         UniformDataGatherer uniformDataGatherer = keyContext.uniformDataGatherer;
         int stageID = FragmentStage.kError_BuiltinStageID;
         switch (gradData.mSrcShader.asGradient()) {
@@ -405,63 +439,40 @@ public class FragmentHelpers {
 
     private static void append_gradient_to_key(
             KeyContext keyContext,
-            Gradient1DShader shader,
+            GradientShader shader,
             float bias, float scale
     ) {
-        var colorTransformer = new Gradient1DShader.ColorTransformer(
-                shader, keyContext.dstInfo.colorSpace()
+        var preparedData = shader.getPreparedData(
+                keyContext.dstInfo.colorSpace(), keyContext.renderingIntent
         );
 
         GradientData data = new GradientData(
                 shader,
                 bias, scale,
                 shader.getTileMode(),
-                colorTransformer.mColorCount,
-                colorTransformer.mColors,
-                colorTransformer.mPositions,
+                preparedData.mColorCount,
+                preparedData.mColors,
+                preparedData.mPositions,
                 shader.getInterpolation()
         );
 
-        // Are we interpreting premul colors? We use this later to decide if we need to inject a final
-        // premultiplication step.
         boolean inputPremul = GradientShader.Interpolation.isInPremul(
                 shader.getInterpolation()
         );
 
         switch (GradientShader.Interpolation.getColorSpace(shader.getInterpolation())) {
-            case GradientShader.Interpolation.kLab_ColorSpace,
-                 GradientShader.Interpolation.kOKLab_ColorSpace,
-                 GradientShader.Interpolation.kOKLabGamutMap_ColorSpace,
-                 GradientShader.Interpolation.kHSL_ColorSpace,
+            case GradientShader.Interpolation.kHSL_ColorSpace,
                  GradientShader.Interpolation.kHWB_ColorSpace,
-                 GradientShader.Interpolation.kLCH_ColorSpace,
-                 GradientShader.Interpolation.kOKLCH_ColorSpace,
-                 GradientShader.Interpolation.kOKLCHGamutMap_ColorSpace ->
-                // In these exotic spaces, unpremul the colors if necessary (no need to do this if
-                // they're all opaque), and then convert them to the intermediate ColorSpace
-                    inputPremul = false;
+                 GradientShader.Interpolation.kLCH_ColorSpace -> inputPremul = false; // unpremul by shader
         }
 
-        // Now transform from intermediate to destination color space. There are two tricky things here:
-        // 1) Normally, we'd pass dstInfo to the transform effect. However, if someone is rendering to
-        //    a non-color managed surface (nullptr dst color space), and they chose to interpolate in
-        //    any of the exotic spaces, that transform would do nothing, and leave the colors in
-        //    whatever intermediate space we chose. That could even be something like XYZ, which will
-        //    produce nonsense. So, in this particular case, we break Skia's rules, and treat a null
-        //    destination as sRGB.
         ColorSpace dstColorSpace = keyContext.dstInfo.colorSpace();
         if (dstColorSpace == null) {
             dstColorSpace = ColorSpaces.SRGB;
         }
 
-        // 2) Alpha type: We already tweaked our idea of "inputPremul" above -- if we interpolated in a
-        //    non-RGB space, then we had to unpremul the colors to get proper conversion back to RGB.
-        //    Our final goal is to emit premul colors, but under certain conditions we don't need to do
-        //    anything to achieve that: i.e. its interpolating already premul colors (inputPremul) or
-        //    all the colors have a = 1, in which case premul is a no op. Note that this allOpaque check
-        //    is more permissive than SkGradientBaseShader's isOpaque(), since we can optimize away the
-        //    make-premul op for two point conical gradients (which report false for isOpaque).
-        int intermediateAlphaType = inputPremul ? ColorInfo.AT_PREMUL : ColorInfo.AT_UNPREMUL;
+        int intermediateAlphaType = shader.colorsAreOpaque() ? ColorInfo.AT_OPAQUE :
+                inputPremul ? ColorInfo.AT_PREMUL : ColorInfo.AT_UNPREMUL;
         int dstAlphaType = ColorInfo.AT_PREMUL;
 
         // The gradient block and colorSpace conversion block need to be combined
@@ -475,7 +486,7 @@ public class FragmentHelpers {
 
         appendColorSpaceTransformBlock(
                 keyContext,
-                colorTransformer.mIntermediateColorSpace, intermediateAlphaType,
+                preparedData.mIntermediateColorSpace, intermediateAlphaType,
                 dstColorSpace, dstAlphaType);
     }
 
@@ -599,9 +610,9 @@ public class FragmentHelpers {
         } else if (shader instanceof ColorShader) {
             append_to_key(keyContext,
                     (ColorShader) shader);
-        } else if (shader instanceof Gradient1DShader) {
+        } else if (shader instanceof GradientShader) {
             append_to_key(keyContext,
-                    (Gradient1DShader) shader);
+                    (GradientShader) shader);
         } else if (shader instanceof BlendShader) {
             append_to_key(keyContext,
                     (BlendShader) shader);
@@ -729,7 +740,7 @@ public class FragmentHelpers {
                     matrix.setScaleTranslate(1, -1, 0, view.getHeight());
                 }
             }
-        } else if (baseShader instanceof Gradient1DShader gradShader) {
+        } else if (baseShader instanceof GradientShader gradShader) {
             var gradMatrix = gradShader.getGradientMatrix();
 
             boolean res = gradMatrix.invert(matrix);
@@ -746,7 +757,7 @@ public class FragmentHelpers {
     }
 
     private static void append_to_key(KeyContext keyContext,
-                                      @RawPtr Gradient1DShader shader) {
+                                      @RawPtr GradientShader shader) {
         switch (shader.asGradient()) {
             case Shader.GRADIENT_TYPE_LINEAR, Shader.GRADIENT_TYPE_RADIAL -> {
                 append_gradient_to_key(

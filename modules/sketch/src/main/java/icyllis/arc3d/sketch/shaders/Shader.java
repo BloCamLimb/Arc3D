@@ -42,7 +42,7 @@ import java.lang.ref.Cleaner;
  * to be modified.
  */
 public sealed interface Shader extends RefCounted
-        permits BlendShader, ColorShader, EmptyShader,
+        permits BilinearGradient, BlendShader, ColorShader, EmptyShader,
         GradientShader, ImageShader, LocalMatrixShader, RRectShader {
 
     // TileModes sync with SamplerDesc::AddressMode
@@ -78,7 +78,8 @@ public sealed interface Shader extends RefCounted
             GRADIENT_TYPE_NONE = 0,
             GRADIENT_TYPE_LINEAR = 1,
             GRADIENT_TYPE_RADIAL = 2,
-            GRADIENT_TYPE_ANGULAR = 3;
+            GRADIENT_TYPE_ANGULAR = 3,
+            GRADIENT_TYPE_CONICAL = 4;
 
     /**
      * Returns true if the shader is guaranteed to produce only opaque

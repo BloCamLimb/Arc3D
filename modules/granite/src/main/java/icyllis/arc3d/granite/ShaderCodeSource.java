@@ -20,7 +20,6 @@
 package icyllis.arc3d.granite;
 
 import icyllis.arc3d.compiler.ShaderDataType;
-import icyllis.arc3d.core.*;
 import icyllis.arc3d.granite.shading.GraphicsPipelineBuilder;
 import icyllis.arc3d.sketch.BlendMode;
 import icyllis.arc3d.sketch.shaders.Shader;
@@ -177,6 +176,66 @@ public class ShaderCodeSource {
                 return s * x;
             }
             """;
+    private static String PRIV_LAB_XFORM = """
+            float3 _lab_to_xyz(float3 lab) {
+                const float B = 841.0 / 108.0;
+                const float C = 4.0 / 29.0;
+                const float D = 6.0 / 29.0;
+            
+                float3 f;
+                f[1] = (lab[0] + 16.0) / 116.0;
+                f[0] = f[1] + (lab[1] * 0.002);
+                f[2] = f[1] - (lab[2] * 0.005);
+            
+                float3 xyz = mix((1.0 / B) * (f - C), f * f * f, greaterThan(f, float3(D)));
+            
+                return xyz * float3(0.964212, 1.0, 0.825188);
+            }
+            float3 _xyz_to_lab(float3 xyz) {
+                const float A = 216.0 / 24389.0;
+                const float B = 841.0 / 108.0;
+                const float C = 4.0 / 29.0;
+
+                xyz = xyz / float3(0.964212, 1.0, 0.825188);
+            
+                float3 f = mix(B * xyz + C, sign(xyz) * pow(abs(xyz), float3(1/3.0)), greaterThan(xyz, float3(A)));
+            
+                return float3(
+                    116.0 * f.y - 16.0,
+                    500.0 * (f.x - f.y),
+                    200.0 * (f.y - f.z));
+            }
+            """;
+    private static String PRIV_OKLAB_XFORM = """
+            float3 _oklab_to_xyz(float3 oklab) {
+                float l_ = oklab.x + 0.3963377774 * oklab.y + 0.2158037573 * oklab.z,
+                      m_ = oklab.x - 0.1055613458 * oklab.y - 0.0638541728 * oklab.z,
+                      s_ = oklab.x - 0.0894841850 * oklab.y - 1.2914855480 * oklab.z;
+            
+                float l = l_*l_*l_,
+                      m = m_*m_*m_,
+                      s = s_*s_*s_;
+            
+                return float3(
+                    +1.2270138264 * l - 0.5577999949 * m + 0.2812561393 * s,
+                    -0.0405801795 * l + 1.1122568846 * m - 0.0716766790 * s,
+                    -0.0763812810 * l - 0.4214819670 * m + 1.5861631632 * s);
+            }
+            float3 _xyz_to_oklab(float3 xyz) {
+                float l = 0.8189330101 * xyz.x + 0.3618667424 * xyz.y - 0.1288597137 * xyz.z,
+                      m = 0.0329845436 * xyz.x + 0.9293118715 * xyz.y + 0.0361456387 * xyz.z,
+                      s = 0.0482003018 * xyz.x + 0.2643662691 * xyz.y + 0.6338517070 * xyz.z;
+            
+                float l_ = sign(l) * pow(abs(l), 1/3.0);
+                float m_ = sign(m) * pow(abs(m), 1/3.0);
+                float s_ = sign(s) * pow(abs(s), 1/3.0);
+            
+                return float3(
+                     0.2104542553f*l_ + 0.7936177850f*m_ - 0.0040720468f*s_,
+                     1.9779984951f*l_ - 2.4285922050f*m_ + 0.4505937099f*s_,
+                     0.0259040371f*l_ + 0.7827717662f*m_ - 0.8086757660f*s_);
+            }
+            """;
     // You may read PixelUtils, ColorTransform, TransferFunction, FragmentHelpers
     // to understand the parameters
     public static String ARC_COLOR_SPACE_TRANSFORM = """
@@ -193,40 +252,39 @@ public class ShaderCodeSource {
             
                 if (srcGABC.x > 0) {
                     col = _transfer_function(col, srcGABC, srcDEFW.xyz);
-                } else if (srcGABC.x < 0) {
-                    if (srcGABC.x < -5.5) {
-                        col = _hlg_transfer_function(col);
-                    } else if (srcGABC.x < -4.5) {
-                        col = _pq_transfer_function(col);
-                    }
-                    float systemGamma = srcGABC.w;
-                    if (systemGamma != 1) {
+                } else if (srcGABC.x == -6) {
+                    col = _hlg_transfer_function(col);
+                    if (srcGABC.w != 0) {
                         float lum = dot(col, srcDEFW.xyz);
-                        col *= pow(abs(lum), systemGamma - 1);
+                        col *= pow(abs(lum), srcGABC.w);
                     }
-                    col *= srcGABC[2] / srcGABC[1];
+                } else if (srcGABC.x == -5) {
+                    col = _pq_transfer_function(col);
+                } else if (srcGABC.x == -3) {
+                    col = _oklab_to_xyz(col);
+                } else if (srcGABC.x == -2) {
+                    col = _lab_to_xyz(col);
                 }
             
                 col = gamutTransform * col;
             
                 if (dstGABC.x > 0) {
                     col = _inv_transfer_function(col, dstGABC, dstDEFW.xyz);
-                } else if (dstGABC.x < 0) {
-                    col /= dstGABC[2] / dstGABC[1];
-                    float systemGamma = dstGABC.w;
-                    if (systemGamma != 1) {
+                } else if (dstGABC.x == -6) {
+                    if (dstGABC.w != 0) {
                         float lum = dot(col, dstDEFW.xyz);
-                        col *= pow(abs(lum), (1 / systemGamma) - 1);
+                        col *= pow(abs(lum), dstGABC.w);
                     }
-                    if (dstGABC.x < -5.5) {
-                        col = _inv_hlg_transfer_function(col);
-                    } else if (dstGABC.x < -4.5) {
-                        col = _inv_pq_transfer_function(col);
-                    }
+                    col = _inv_hlg_transfer_function(col);
+                } else if (dstGABC.x == -5) {
+                    col = _inv_pq_transfer_function(col);
+                } else if (dstGABC.x == -3) {
+                    col = _xyz_to_oklab(col);
+                } else if (dstGABC.x == -2) {
+                    col = _xyz_to_lab(col);
                 }
             
-                col *= max(color.a, dstDEFW.w);
-                return float4(col, color.a);
+                return float4(col * max(color.a, dstDEFW.w), color.a);
             }
             """;
     // premul or no-op, mode = 0 premul, mode = 1 no-op
@@ -388,23 +446,6 @@ public class ShaderCodeSource {
                 return vec2(t, 1);
             }
             """;
-    private static String PRIV_CSS_LAB_TO_XYZ = """
-            vec3 _css_lab_to_xyz(vec3 lab) {
-                const float B = 841.0 / 108.0;
-                const float C = 4.0 / 29.0;
-                const float D = 6.0 / 29.0;
-            
-                vec3 f;
-                f[1] = (lab[0] + 16.0) / 116.0;
-                f[0] = f[1] + (lab[1] * 0.002);
-                f[2] = f[1] - (lab[2] * 0.005);
-            
-                vec3 xyz = mix((1.0 / B) * (f - C), pow(f, vec3(3)), greaterThan(f, vec3(D)));
-            
-                const vec3 D50 = vec3(0.964212, 1.0, 0.825188);
-                return xyz * D50;
-            }
-            """;
     /**
      * We store all polar colors with hue in the first component, so this "LCH -> Lab" transform
      * actually takes "HCL". This is also used to do the same polar transform for OkHCL to OkLAB.
@@ -417,119 +458,6 @@ public class ShaderCodeSource {
                     hcl[1] * cos(radians(hcl[0])),
                     hcl[1] * sin(radians(hcl[0]))
                 );
-            }
-            """;
-    private static String PRIV_CSS_OKLAB_TO_LINEAR_SRGB = """
-            vec3 _css_oklab_to_linear_srgb(vec3 oklab) {
-                float l_ = oklab.x + 0.3963377774 * oklab.y + 0.2158037573 * oklab.z,
-                      m_ = oklab.x - 0.1055613458 * oklab.y - 0.0638541728 * oklab.z,
-                      s_ = oklab.x - 0.0894841775 * oklab.y - 1.2914855480 * oklab.z;
-            
-                float l = l_*l_*l_,
-                      m = m_*m_*m_,
-                      s = s_*s_*s_;
-            
-                return vec3(
-                    +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-                    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-                    -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
-                );
-            }
-            """;
-    private static String PRIV_OKLAB_GAMUT_MAP_TO_LINEAR_SRGB = """
-            vec3 _css_oklab_gamut_map_to_linear_srgb(vec3 oklab) {
-                // Constants for the normal vector of the plane formed by white, black, and
-                // the specified vertex of the gamut.
-                const vec2 normal_R = vec2(0.409702, -0.912219);
-                const vec2 normal_M = vec2(-0.397919, -0.917421);
-                const vec2 normal_B = vec2(-0.906800, 0.421562);
-                const vec2 normal_C = vec2(-0.171122, 0.985250);
-                const vec2 normal_G = vec2(0.460276, 0.887776);
-                const vec2 normal_Y = vec2(0.947925, 0.318495);
-            
-                // For the triangles formed by white (W) or black (K) with the vertices
-                // of Yellow and Red (YR), Red and Magenta (RM), etc, the constants to be
-                // used to compute the intersection of a line of constant hue and luminance
-                // with that plane.
-                const float c0_YR = 0.091132;
-                const vec2 cW_YR = vec2(0.070370, 0.034139);
-                const vec2 cK_YR = vec2(0.018170, 0.378550);
-                const float c0_RM = 0.113902;
-                const vec2 cW_RM = vec2(0.090836, 0.036251);
-                const vec2 cK_RM = vec2(0.226781, 0.018764);
-                const float c0_MB = 0.161739;
-                const vec2 cW_MB = vec2(-0.008202, -0.264819);
-                const vec2 cK_MB = vec2( 0.187156, -0.284304);
-                const float c0_BC = 0.102047;
-                const vec2 cW_BC = vec2(-0.014804, -0.162608);
-                const vec2 cK_BC = vec2(-0.276786,  0.004193);
-                const float c0_CG = 0.092029;
-                const vec2 cW_CG = vec2(-0.038533, -0.001650);
-                const vec2 cK_CG = vec2(-0.232572, -0.094331);
-                const float c0_GY = 0.081709;
-                const vec2 cW_GY = vec2(-0.034601, -0.002215);
-                const vec2 cK_GY = vec2( 0.012185,  0.338031);
-            
-                vec2 ab = oklab.yz;
-            
-                // Find the planes to intersect with and set the constants based on those
-                // planes.
-                float c0;
-                vec2 cW;
-                vec2 cK;
-                if (dot(ab, normal_R) < 0.0) {
-                    if (dot(ab, normal_G) < 0.0) {
-                        if (dot(ab, normal_C) < 0.0) {
-                            c0 = c0_BC; cW = cW_BC; cK = cK_BC;
-                        } else {
-                            c0 = c0_CG; cW = cW_CG; cK = cK_CG;
-                        }
-                    } else {
-                        if (dot(ab, normal_Y) < 0.0) {
-                            c0 = c0_GY; cW = cW_GY; cK = cK_GY;
-                        } else {
-                            c0 = c0_YR; cW = cW_YR; cK = cK_YR;
-                        }
-                    }
-                } else {
-                    if (dot(ab, normal_B) < 0.0) {
-                        if (dot(ab, normal_M) < 0.0) {
-                            c0 = c0_RM; cW = cW_RM; cK = cK_RM;
-                        } else {
-                            c0 = c0_MB; cW = cW_MB; cK = cK_MB;
-                        }
-                    } else {
-                        c0 = c0_BC; cW = cW_BC; cK = cK_BC;
-                    }
-                }
-            
-                // Perform the intersection.
-                float alpha = 1.0;
-            
-                // Intersect with the plane with white.
-                float w_denom = dot(cW, ab);
-                if (w_denom > 0.0) {
-                    float one_minus_L = 1.0 - oklab.r;
-                    float w_num = c0*one_minus_L;
-                    if (w_num < w_denom) {
-                        alpha = min(alpha, w_num / w_denom);
-                    }
-                }
-            
-                // Intersect with the plane with black.
-                float k_denom = dot(cK, ab);
-                if (k_denom > 0.0) {
-                    float L = oklab.r;
-                    float k_num = c0*L;
-                    if (k_num < k_denom) {
-                        alpha = min(alpha,  k_num / k_denom);
-                    }
-                }
-            
-                // Attenuate the ab coordinate by alpha.
-                oklab.yz *= alpha;
-            
-                return _css_oklab_to_linear_srgb(oklab);
             }
             """;
     private static String PRIV_CSS_HSL_TO_SRGB = """
@@ -566,40 +494,18 @@ public class ShaderCodeSource {
      */
     private static String PRIV_INTERPOLATED_TO_RGB_UNPREMUL = """
             vec4 _interpolated_to_rgb_unpremul(vec4 color, int colorSpace, int doUnpremul) {
-                const int kDestination   = 0;
-                const int kSRGB          = 1;
-                const int kSRGBLinear    = 2;
-                const int kLab           = 3;
-                const int kOKLab         = 4;
-                const int kOKLabGamutMap = 5;
-                const int kHSL           = 6;
-                const int kHWB           = 7;
-                const int kLCH           = 8;
-                const int kOKLCH         = 9;
-                const int kOKLCHGamutMap = 10;
+                const int kHSL           = 2;
+                const int kHWB           = 3;
+                const int kLCH           = 4;
             
                 if (bool(doUnpremul)) {
                     switch (colorSpace) {
-                        case kLab:
-                        case kOKLab:
-                        case kOKLabGamutMap: color.rgb /= max(color.a, 1e-6); break;
                         case kHSL:
                         case kHWB:
-                        case kLCH:
-                        case kOKLCH:
-                        case kOKLCHGamutMap: color.gb /= max(color.a, 1e-6); break;
+                        case kLCH: color.gb /= max(color.a, 1e-6); break;
                     }
                 }
                 switch (colorSpace) {
-                    case kLab:
-                        color.rgb = _css_lab_to_xyz(color.rgb);
-                        break;
-                    case kOKLab:
-                        color.rgb = _css_oklab_to_linear_srgb(color.rgb);
-                        break;
-                    case kOKLabGamutMap:
-                        color.rgb = _css_oklab_gamut_map_to_linear_srgb(color.rgb);
-                        break;
                     case kHSL:
                         color.rgb = _css_hsl_to_srgb(color.rgb);
                         break;
@@ -607,13 +513,7 @@ public class ShaderCodeSource {
                         color.rgb = _css_hwb_to_srgb(color.rgb);
                         break;
                     case kLCH:
-                        color.rgb = _css_lab_to_xyz(_css_hcl_to_lab(color.rgb));
-                        break;
-                    case kOKLCH:
-                        color.rgb = _css_oklab_to_linear_srgb(_css_hcl_to_lab(color.rgb));
-                        break;
-                    case kOKLCHGamutMap:
-                        color.rgb = _css_oklab_gamut_map_to_linear_srgb(_css_hcl_to_lab(color.rgb));
+                        color.rgb = _css_hcl_to_lab(color.rgb);
                         break;
                 }
                 return color;
@@ -1588,8 +1488,7 @@ public class ShaderCodeSource {
                 "arc_linear_grad_4_shader",
                 List.of(
                         PRIV_TILE_GRAD, PRIV_LINEAR_GRAD_LAYOUT, PRIV_COLORIZE_GRAD_4,
-                        PRIV_CSS_LAB_TO_XYZ, PRIV_CSS_HCL_TO_LAB,
-                        PRIV_CSS_OKLAB_TO_LINEAR_SRGB, PRIV_OKLAB_GAMUT_MAP_TO_LINEAR_SRGB,
+                        PRIV_CSS_HCL_TO_LAB,
                         PRIV_CSS_HSL_TO_SRGB, PRIV_CSS_HWB_TO_SRGB,
                         PRIV_INTERPOLATED_TO_RGB_UNPREMUL,
                         ARC_LINEAR_GRAD_4_SHADER
@@ -1611,8 +1510,7 @@ public class ShaderCodeSource {
                 "arc_linear_grad_8_shader",
                 List.of(
                         PRIV_TILE_GRAD, PRIV_LINEAR_GRAD_LAYOUT, PRIV_COLORIZE_GRAD_8,
-                        PRIV_CSS_LAB_TO_XYZ, PRIV_CSS_HCL_TO_LAB,
-                        PRIV_CSS_OKLAB_TO_LINEAR_SRGB, PRIV_OKLAB_GAMUT_MAP_TO_LINEAR_SRGB,
+                        PRIV_CSS_HCL_TO_LAB,
                         PRIV_CSS_HSL_TO_SRGB, PRIV_CSS_HWB_TO_SRGB,
                         PRIV_INTERPOLATED_TO_RGB_UNPREMUL,
                         ARC_LINEAR_GRAD_8_SHADER
@@ -1634,8 +1532,7 @@ public class ShaderCodeSource {
                 "arc_radial_grad_4_shader",
                 List.of(
                         PRIV_TILE_GRAD, PRIV_RADIAL_GRAD_LAYOUT, PRIV_COLORIZE_GRAD_4,
-                        PRIV_CSS_LAB_TO_XYZ, PRIV_CSS_HCL_TO_LAB,
-                        PRIV_CSS_OKLAB_TO_LINEAR_SRGB, PRIV_OKLAB_GAMUT_MAP_TO_LINEAR_SRGB,
+                        PRIV_CSS_HCL_TO_LAB,
                         PRIV_CSS_HSL_TO_SRGB, PRIV_CSS_HWB_TO_SRGB,
                         PRIV_INTERPOLATED_TO_RGB_UNPREMUL,
                         ARC_RADIAL_GRAD_4_SHADER
@@ -1657,8 +1554,7 @@ public class ShaderCodeSource {
                 "arc_radial_grad_8_shader",
                 List.of(
                         PRIV_TILE_GRAD, PRIV_RADIAL_GRAD_LAYOUT, PRIV_COLORIZE_GRAD_8,
-                        PRIV_CSS_LAB_TO_XYZ, PRIV_CSS_HCL_TO_LAB,
-                        PRIV_CSS_OKLAB_TO_LINEAR_SRGB, PRIV_OKLAB_GAMUT_MAP_TO_LINEAR_SRGB,
+                        PRIV_CSS_HCL_TO_LAB,
                         PRIV_CSS_HSL_TO_SRGB, PRIV_CSS_HWB_TO_SRGB,
                         PRIV_INTERPOLATED_TO_RGB_UNPREMUL,
                         ARC_RADIAL_GRAD_8_SHADER
@@ -1680,8 +1576,7 @@ public class ShaderCodeSource {
                 "arc_angular_grad_4_shader",
                 List.of(
                         PRIV_TILE_GRAD, PRIV_ANGULAR_GRAD_LAYOUT, PRIV_COLORIZE_GRAD_4,
-                        PRIV_CSS_LAB_TO_XYZ, PRIV_CSS_HCL_TO_LAB,
-                        PRIV_CSS_OKLAB_TO_LINEAR_SRGB, PRIV_OKLAB_GAMUT_MAP_TO_LINEAR_SRGB,
+                        PRIV_CSS_HCL_TO_LAB,
                         PRIV_CSS_HSL_TO_SRGB, PRIV_CSS_HWB_TO_SRGB,
                         PRIV_INTERPOLATED_TO_RGB_UNPREMUL,
                         ARC_ANGULAR_GRAD_4_SHADER
@@ -1705,8 +1600,7 @@ public class ShaderCodeSource {
                 "arc_angular_grad_8_shader",
                 List.of(
                         PRIV_TILE_GRAD, PRIV_ANGULAR_GRAD_LAYOUT, PRIV_COLORIZE_GRAD_8,
-                        PRIV_CSS_LAB_TO_XYZ, PRIV_CSS_HCL_TO_LAB,
-                        PRIV_CSS_OKLAB_TO_LINEAR_SRGB, PRIV_OKLAB_GAMUT_MAP_TO_LINEAR_SRGB,
+                        PRIV_CSS_HCL_TO_LAB,
                         PRIV_CSS_HSL_TO_SRGB, PRIV_CSS_HWB_TO_SRGB,
                         PRIV_INTERPOLATED_TO_RGB_UNPREMUL,
                         ARC_ANGULAR_GRAD_8_SHADER
@@ -1850,6 +1744,8 @@ public class ShaderCodeSource {
                         PRIV_TRANSFER_FUNCTION,
                         PRIV_PQ_TRANSFER_FUNCTION,
                         PRIV_HLG_TRANSFER_FUNCTION,
+                        PRIV_LAB_XFORM,
+                        PRIV_OKLAB_XFORM,
                         ARC_COLOR_SPACE_TRANSFORM
                 ),
                 List.of(

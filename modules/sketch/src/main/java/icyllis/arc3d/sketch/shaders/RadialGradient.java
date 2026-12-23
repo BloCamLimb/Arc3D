@@ -28,7 +28,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 
-public final class RadialGradient extends Gradient1DShader {
+public final class RadialGradient extends GradientShader {
 
     private final float mCenterX;
     private final float mCenterY;
@@ -118,7 +118,7 @@ public final class RadialGradient extends Gradient1DShader {
         if (!Float.isFinite(centerX) || !Float.isFinite(centerY)) {
             return null;
         }
-        if (!checkGradient1D(colors, positions, colorCount, tileMode)) {
+        if (!checkGradient(colors, positions, colorCount, tileMode)) {
             return null;
         }
         if (colorCount == 1) {
