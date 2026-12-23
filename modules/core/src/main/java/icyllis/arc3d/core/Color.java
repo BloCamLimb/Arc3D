@@ -520,6 +520,6 @@ public final class Color {
     public static float lightness(float lum) {
         return lum <= 216.0 / 24389.0
                 ? lum * 24389.0f / 27.0f
-                : (float) Math.pow(lum, 1.0 / 3.0) * 116.0f - 16.0f;
+                : (float) Math.cbrt(lum) * 116.0f - 16.0f;
     }
 }

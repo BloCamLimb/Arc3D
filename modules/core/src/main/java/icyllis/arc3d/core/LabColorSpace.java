@@ -63,9 +63,9 @@ public final class LabColorSpace extends ColorSpace {
         float Y = v[1] / ILLUMINANT_D50_XYZ[1];
         float Z = v[2] / ILLUMINANT_D50_XYZ[2];
 
-        float fx = X > A ? (float) Math.pow(X, 1.0 / 3.0) : B * X + C;
-        float fy = Y > A ? (float) Math.pow(Y, 1.0 / 3.0) : B * Y + C;
-        float fz = Z > A ? (float) Math.pow(Z, 1.0 / 3.0) : B * Z + C;
+        float fx = X > A ? (float) Math.cbrt(X) : B * X + C;
+        float fy = Y > A ? (float) Math.cbrt(Y) : B * Y + C;
+        float fz = Z > A ? (float) Math.cbrt(Z) : B * Z + C;
 
         float L = 116.0f * fy - 16.0f;
         float a = 500.0f * (fx - fy);

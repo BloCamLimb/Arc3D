@@ -578,32 +578,32 @@ public abstract sealed class ColorSpace permits XYZColorSpace, RGBColorSpace,
      */
     @Size(9)
     static float @NonNull[] inverse3x3(@Size(9) float @NonNull[] m) {
-        float a = m[0];
-        float b = m[3];
-        float c = m[6];
-        float d = m[1];
-        float e = m[4];
-        float f = m[7];
-        float g = m[2];
-        float h = m[5];
-        float i = m[8];
+        double a = m[0];
+        double b = m[3];
+        double c = m[6];
+        double d = m[1];
+        double e = m[4];
+        double f = m[7];
+        double g = m[2];
+        double h = m[5];
+        double i = m[8];
 
-        float A = e * i - f * h;
-        float B = f * g - d * i;
-        float C = d * h - e * g;
+        double A = e * i - f * h;
+        double B = f * g - d * i;
+        double C = d * h - e * g;
 
-        float det = a * A + b * B + c * C;
+        double det = a * A + b * B + c * C;
 
         float[] inverted = new float[m.length];
-        inverted[0] = A / det;
-        inverted[1] = B / det;
-        inverted[2] = C / det;
-        inverted[3] = (c * h - b * i) / det;
-        inverted[4] = (a * i - c * g) / det;
-        inverted[5] = (b * g - a * h) / det;
-        inverted[6] = (b * f - c * e) / det;
-        inverted[7] = (c * d - a * f) / det;
-        inverted[8] = (a * e - b * d) / det;
+        inverted[0] = (float) (A / det);
+        inverted[1] = (float) (B / det);
+        inverted[2] = (float) (C / det);
+        inverted[3] = (float) ((c * h - b * i) / det);
+        inverted[4] = (float) ((a * i - c * g) / det);
+        inverted[5] = (float) ((b * g - a * h) / det);
+        inverted[6] = (float) ((b * f - c * e) / det);
+        inverted[7] = (float) ((c * d - a * f) / det);
+        inverted[8] = (float) ((a * e - b * d) / det);
         return inverted;
     }
 
