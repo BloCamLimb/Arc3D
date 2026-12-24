@@ -222,12 +222,8 @@ public final class Draw implements Cloneable {
         if (mJoinLimit > 0) { // miter join
             multiplier = Math.max(multiplier, mJoinLimit);
         }
-        if (mStrokeAlign == Paint.ALIGN_CENTER) {
-            if (mStrokeCap == Paint.CAP_SQUARE) {
-                multiplier = Math.max(multiplier, MathUtil.SQRT2);
-            }
-        } else {
-            multiplier *= 2.0f;
+        if (mStrokeCap == Paint.CAP_SQUARE) {
+            multiplier = Math.max(multiplier, MathUtil.SQRT2);
         }
         return mHalfWidth * multiplier;
     }

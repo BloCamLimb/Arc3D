@@ -308,7 +308,6 @@ public abstract class ScalerContext {
             // we just pass something.
             strokeRec.setStrokeParams(Paint.CAP_BUTT,
                     mDesc.getStrokeJoin(),
-                    Paint.ALIGN_CENTER,
                     mDesc.getMiterLimit());
 
             // added by Arc3D, this is missing in Skia

@@ -340,11 +340,7 @@ public class AnalyticBoxStep extends GeometryStep {
             MemoryUtil.memPutFloat(instanceData + 32, radius);
             MemoryUtil.memPutFloat(instanceData + 36, draw.mHalfWidth);
             MemoryUtil.memPutFloat(instanceData + 40, draw.mAARadius);
-            int dir = switch (draw.mStrokeAlign) {
-                case Paint.ALIGN_INSIDE -> 0;
-                case Paint.ALIGN_OUTSIDE -> 8;
-                default -> 4;
-            };
+            int dir = 4;
             // only butt/square line and rect can have miter join
             int join = (type == 2 || radius == 0) && draw.mJoinLimit >= MathUtil.SQRT2 ? 16 : 0;
             MemoryUtil.memPutInt(instanceData + 44, (draw.clipDepth() << 16) | (join | dir | type));

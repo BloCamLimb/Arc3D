@@ -311,11 +311,7 @@ public class AnalyticArcStep extends GeometryStep {
             MemoryUtil.memPutFloat(instanceData + 44, shape.mHalfWidth);
             instanceData += 4;
         }
-        int dir = switch (draw.mStrokeAlign) {
-            default -> 4;
-            case Paint.ALIGN_INSIDE -> 0;
-            case Paint.ALIGN_OUTSIDE -> 8;
-        };
+        int dir = 4;
         // only butt and square arc can have miter join
         int join = (mType == ArcShape.kArc_Type || mType == ArcShape.kArcSquare_Type)
                 && draw.mJoinLimit >= MathUtil.SQRT2 ? 16 : 0;

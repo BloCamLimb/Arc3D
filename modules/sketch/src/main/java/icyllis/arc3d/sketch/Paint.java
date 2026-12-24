@@ -163,37 +163,6 @@ public class Paint implements AutoCloseable {
     private static final int JOIN_SHIFT = 4;
     private static final int JOIN_MASK = 0x30;
 
-    /**
-     * The {@code Align} specifies the treatment where the stroke is placed in relation
-     * to the object edge, this only applies to closed contours. The default is
-     * {@link #ALIGN_CENTER}.
-     */
-    @MagicConstant(intValues = {ALIGN_CENTER, ALIGN_INSIDE, ALIGN_OUTSIDE})
-    @Retention(RetentionPolicy.SOURCE)
-    public @interface Align {
-    }
-
-    /**
-     * The stroke is aligned to center.
-     */
-    public static final int ALIGN_CENTER = 0;
-
-    /**
-     * The stroke is aligned to inside.
-     */
-    public static final int ALIGN_INSIDE = 1;
-
-    /**
-     * The stroke is aligned to outside.
-     */
-    public static final int ALIGN_OUTSIDE = 2;
-
-    /**
-     * The number of align types.
-     */
-    @ApiStatus.Internal
-    public static final int ALIGN_COUNT = 3;
-
     private static final int ALIGN_SHIFT = 6;
     private static final int ALIGN_MASK = 0xC0;
 
@@ -205,7 +174,7 @@ public class Paint implements AutoCloseable {
 
     private static final int DEFAULT_FLAGS = (FILL << STYLE_SHIFT) |
             (CAP_ROUND << CAP_SHIFT) | (JOIN_ROUND << JOIN_SHIFT) |
-            (ALIGN_CENTER << ALIGN_SHIFT) | ANTI_ALIAS_MASK |
+            ANTI_ALIAS_MASK |
             (ColorTransform.RELATIVE_COLORIMETRIC << INTENT_SHIFT);
 
     // color components using non-premultiplied alpha
@@ -238,9 +207,6 @@ public class Paint implements AutoCloseable {
      *                      00      JOIN_MITER
      *                      01      JOIN_ROUND       (def)
      *                      10      JOIN_BEVEL
-     *                    00        ALIGN_CENTER     (def)
-     *                    01        ALIGN_INSIDE
-     *                    10        ALIGN_OUTSIDE
      * |--------|--------|--------|
      *         1                    ANTI_ALIAS       (def)
      *        1                     DITHER
@@ -650,30 +616,6 @@ public class Paint implements AutoCloseable {
     }
 
     /**
-     * Returns the paint's stroke align type. The default is {@link #ALIGN_CENTER}.
-     * Note that this only applies to closed contours, otherwise stroking behaves
-     * as {@link #ALIGN_CENTER}.
-     *
-     * @return the paint's Align
-     * @see #setStrokeAlign(int)
-     */
-    @Align
-    public final int getStrokeAlign() {
-        return (mFlags & ALIGN_MASK) >>> ALIGN_SHIFT;
-    }
-
-    /**
-     * Sets the paint's stroke align type. The default is {@link #ALIGN_CENTER}.
-     * Note that this only applies to closed contours, otherwise stroking behaves
-     * as {@link #ALIGN_CENTER}.
-     *
-     * @param align set the paint's Align
-     */
-    public final void setStrokeAlign(@Align int align) {
-        mFlags = (mFlags & ~ALIGN_MASK) | ((align << ALIGN_SHIFT) & ALIGN_MASK);
-    }
-
-    /**
      * Returns the thickness of the pen for stroking shapes. The default value is 1.0 px.
      *
      * @return the paint's stroke width; zero for hairline, greater than zero for pen thickness
@@ -925,7 +867,7 @@ public class Paint implements AutoCloseable {
 
         if (style != FILL) {
             float stroke = StrokeRec.getInflationRadius(mWidth,
-                    getStrokeCap(), getStrokeJoin(), getStrokeAlign(), mMiterLimit);
+                    getStrokeCap(), getStrokeJoin(), mMiterLimit);
             storage.outset(stroke, stroke);
         }
 
@@ -1009,15 +951,6 @@ public class Paint implements AutoCloseable {
             s.append("BEVEL");
         } else {
             s.append("MITER");
-        }
-        int align = getStrokeAlign();
-        s.append(", mAlign=");
-        if (align == ALIGN_CENTER) {
-            s.append("CENTER");
-        } else if (align == ALIGN_INSIDE) {
-            s.append("INSIDE");
-        } else {
-            s.append("OUTSIDE");
         }
         s.append(", mAntiAlias=");
         s.append(isAntiAlias());

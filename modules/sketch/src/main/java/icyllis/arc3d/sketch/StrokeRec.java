@@ -41,7 +41,7 @@ public class StrokeRec {
     private float mWidth;
     private float mMiterLimit;
     private float mResScale;
-    private byte mCap, mJoin, mAlign;
+    private byte mCap, mJoin;
     private boolean mStrokeAndFill;
 
     /**
@@ -53,7 +53,6 @@ public class StrokeRec {
         mResScale = 1;
         mCap = Paint.CAP_BUTT;
         mJoin = Paint.JOIN_ROUND;
-        mAlign = Paint.ALIGN_CENTER;
         mStrokeAndFill = false;
     }
 
@@ -112,7 +111,6 @@ public class StrokeRec {
         mMiterLimit = paint.getStrokeMiter();
         mCap = (byte) paint.getStrokeCap();
         mJoin = (byte) paint.getStrokeJoin();
-        mAlign = (byte) paint.getStrokeAlign();
     }
 
     public int getStyle() {
@@ -184,10 +182,6 @@ public class StrokeRec {
         return mJoin;
     }
 
-    public int getAlign() {
-        return mAlign;
-    }
-
     public float getMiterLimit() {
         return mMiterLimit;
     }
@@ -200,22 +194,17 @@ public class StrokeRec {
         mJoin = (byte) join;
     }
 
-    public void setAlign(@Paint.Align int align) {
-        mAlign = (byte) align;
-    }
-
     public void setMiterLimit(float miterLimit) {
         assert miterLimit >= 0;
         mMiterLimit = miterLimit;
     }
 
     public void setStrokeParams(@Paint.Cap int cap, @Paint.Join int join,
-                                @Paint.Align int align, float miterLimit) {
+                                float miterLimit) {
         assert miterLimit >= 0;
         mMiterLimit = miterLimit;
         mCap = (byte) cap;
         mJoin = (byte) join;
-        mAlign = (byte) align;
     }
 
     /**
@@ -339,7 +328,6 @@ public class StrokeRec {
         paint.setStrokeMiter(mMiterLimit);
         paint.setStrokeCap(mCap);
         paint.setStrokeJoin(mJoin);
-        paint.setStrokeAlign(mAlign);
     }
 
     /**
@@ -348,7 +336,7 @@ public class StrokeRec {
      * stroke to the geometry.
      */
     public float getInflationRadius() {
-        return getInflationRadius(mWidth, mCap, mJoin, mAlign, mMiterLimit);
+        return getInflationRadius(mWidth, mCap, mJoin, mMiterLimit);
     }
 
     /**
@@ -364,12 +352,11 @@ public class StrokeRec {
                 (mJoin != Paint.JOIN_MITER || mMiterLimit == other.mMiterLimit) &&
                 mCap == other.mCap &&
                 mJoin == other.mJoin &&
-                mAlign == other.mAlign &&
                 mStrokeAndFill == other.mStrokeAndFill;
     }
 
     public static float getInflationRadius(float strokeWidth,
-                                           int cap, int join, int align,
+                                           int cap, int join,
                                            float miterLimit) {
         if (strokeWidth < 0) { // fill
             return 0;
@@ -382,12 +369,10 @@ public class StrokeRec {
         if (join == Paint.JOIN_MITER) {
             multiplier = Math.max(multiplier, miterLimit);
         }
-        if (align == Paint.ALIGN_CENTER) {
-            if (cap == Paint.CAP_SQUARE) {
-                multiplier = Math.max(multiplier, MathUtil.SQRT2);
-            }
-            multiplier *= 0.5f;
+        if (cap == Paint.CAP_SQUARE) {
+            multiplier = Math.max(multiplier, MathUtil.SQRT2);
         }
+        multiplier *= 0.5f;
         return strokeWidth * multiplier;
     }
 }

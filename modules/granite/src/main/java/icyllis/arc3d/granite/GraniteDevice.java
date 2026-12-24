@@ -716,7 +716,6 @@ public final class GraniteDevice extends Device {
                 case Paint.JOIN_MITER -> draw.mJoinLimit = style.getStrokeMiter();
             }
             draw.mStrokeCap = (byte) style.getStrokeCap();
-            draw.mStrokeAlign = (byte) style.getStrokeAlign();
         }
 
         // Calculate the clipped bounds of the draw and determine the clip elements that affect the
