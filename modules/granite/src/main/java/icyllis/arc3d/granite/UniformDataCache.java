@@ -79,13 +79,13 @@ public final class UniformDataCache implements AutoCloseable {
         }
         // the key of HashMap and the given ByteBuffer will never be the same object
         // so we are hashing and comparing their contents via vectorizedMismatch()
-        int existing = mDataToIndex.getInt(block);
-        if (existing >= 0) {
-            return existing;
+        int pos = mDataToIndex.find(block);
+        if (pos >= 0) {
+            return mDataToIndex.value[pos];
         } else {
             int index = mIndexToData.size();
             IntBuffer copy = allocate(block);
-            mDataToIndex.put(copy, index);
+            mDataToIndex.insert(-pos - 1, copy, index);
             mIndexToData.add(new CacheSlot(copy));
             return index;
         }

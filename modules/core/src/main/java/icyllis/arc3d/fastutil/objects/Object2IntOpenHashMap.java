@@ -81,7 +81,7 @@ public class Object2IntOpenHashMap<K> implements Object2IntMap<K>, java.io.Seria
 	/** The array of keys. */
 	protected transient K[] key;
 	/** The array of values. */
-	protected transient int[] value;
+	public transient int[] value;
 	/** The mask for wrapping a position counter. */
 	protected transient int mask;
 	/** Whether this map contains the key zero. */
@@ -246,7 +246,7 @@ public class Object2IntOpenHashMap<K> implements Object2IntMap<K>, java.io.Seria
 	}
 
 	@SuppressWarnings("unchecked")
-	private int find(final K k) {
+	public final int find(final K k) {
 		if (((k) == null)) return containsNullKey ? n : -(n + 1);
 		K curr;
 		final K[] key = this.key;
@@ -261,7 +261,7 @@ public class Object2IntOpenHashMap<K> implements Object2IntMap<K>, java.io.Seria
 		}
 	}
 
-	private void insert(final int pos, final K k, final int v) {
+	public final void insert(final int pos, final K k, final int v) {
 		if (pos == n) containsNullKey = true;
 		key[pos] = k;
 		value[pos] = v;
