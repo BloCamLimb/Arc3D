@@ -346,7 +346,8 @@ public class FragmentHelpers {
                 // Extend the colors and offset, if necessary, to fill out the arrays.
                 // The unrolled binary search implementation assumes excess stops match the last real value.
                 int last = mNumStops - 1;
-                for (int i = mNumStops; i < kNumInternalStorageStops; ++i) {
+                int end = mNumStops <= 4 ? 4 : kNumInternalStorageStops;
+                for (int i = mNumStops; i < end; ++i) {
                     System.arraycopy(mColors, last * 4, mColors, i * 4, 4);
                     mOffsets[i] = mOffsets[last];
                 }

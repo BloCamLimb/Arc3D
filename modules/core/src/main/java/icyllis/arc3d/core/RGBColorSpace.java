@@ -881,9 +881,17 @@ public non-sealed class RGBColorSpace extends ColorSpace {
 
         RGBColorSpace rgb = (RGBColorSpace) o;
 
-        if (!Arrays.equals(mWhitePoint, rgb.mWhitePoint)) return false;
-        if (!Arrays.equals(mPrimaries, rgb.mPrimaries)) return false;
-        return Objects.equals(mTransferFunction, rgb.mTransferFunction);
+        for (int i = 0; i < 2; i++) {
+            if (mWhitePoint[i] != rgb.mWhitePoint[i]) {
+                return false;
+            }
+        }
+        for (int i = 0; i < 6; i++) {
+            if (mPrimaries[i] != rgb.mPrimaries[i]) {
+                return false;
+            }
+        }
+        return mTransferFunction.equals(rgb.mTransferFunction);
     }
 
     /**

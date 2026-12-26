@@ -393,13 +393,13 @@ public class TransferFunction {
 
         TransferFunction that = (TransferFunction) o;
 
-        if (Double.compare(that.a, a) != 0) return false;
-        if (Double.compare(that.b, b) != 0) return false;
-        if (Double.compare(that.c, c) != 0) return false;
-        if (Double.compare(that.d, d) != 0) return false;
-        if (Double.compare(that.e, e) != 0) return false;
-        if (Double.compare(that.f, f) != 0) return false;
-        return Double.compare(that.g, g) == 0;
+        return that.g == g &&
+                that.a == a &&
+                that.b == b &&
+                that.c == c &&
+                that.d == d &&
+                that.e == e &&
+                that.f == f;
     }
 
     @Override

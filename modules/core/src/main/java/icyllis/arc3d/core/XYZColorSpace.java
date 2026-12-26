@@ -56,6 +56,11 @@ public final class XYZColorSpace extends ColorSpace {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         XYZColorSpace xyz = (XYZColorSpace) o;
-        return Arrays.equals(mWhitePoint, xyz.mWhitePoint);
+        for (int i = 0; i < 2; i++) {
+            if (mWhitePoint[i] != xyz.mWhitePoint[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 }
