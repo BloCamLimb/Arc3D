@@ -1,7 +1,7 @@
 /*
  * This file is part of Arc3D.
  *
- * Copyright (C) 2025 BloCamLimb <pocamelards@gmail.com>
+ * Copyright (C) 2025-2026 BloCamLimb <pocamelards@gmail.com>
  *
  * Arc3D is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -243,7 +243,7 @@ public class AnalyticRRectStep extends GeometryStep {
                 vertexBuffer);
         if (vertexWriter != NULL) {
             final float[] template = get_vertex_corner_template();
-            final var dst = memFloatBuffer(vertexWriter, 4 * 6 * kVertexCount);
+            final var dst = memFloatBuffer(vertexWriter, 6 * kVertexCount);
             for (int i = 0; i < 4; i++) {
                 dst.put(template);
             }
@@ -255,7 +255,7 @@ public class AnalyticRRectStep extends GeometryStep {
                 indexBuffer);
         if (indexWriter != NULL) {
             final short[] indices = get_indices();
-            memShortBuffer(indexWriter, 2 * kIndexCount)
+            memShortBuffer(indexWriter, kIndexCount)
                     .put(indices);
         }
         mIndexBuffer = indexBuffer;
@@ -276,7 +276,7 @@ public class AnalyticRRectStep extends GeometryStep {
         varyingHandler.addVarying("f_YRadii",
                 ShaderDataType.kFloat4, VaryingHandler.kCanBeFlat_Interpolation);
         varyingHandler.addVarying("f_StrokeParams",
-                ShaderDataType.kFloat2);
+                ShaderDataType.kFloat2, VaryingHandler.kCanBeFlat_Interpolation);
         // 'perPixelControl' is a tightly packed description of how to
         // evaluate the possible edges that influence coverage in a pixel.
         // The decision points and encoded values are spread across X and Y

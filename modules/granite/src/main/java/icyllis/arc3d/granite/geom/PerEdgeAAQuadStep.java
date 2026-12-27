@@ -1,7 +1,7 @@
 /*
  * This file is part of Arc3D.
  *
- * Copyright (C) 2024-2025 BloCamLimb <pocamelards@gmail.com>
+ * Copyright (C) 2024-2026 BloCamLimb <pocamelards@gmail.com>
  *
  * Arc3D is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -107,26 +107,29 @@ public class PerEdgeAAQuadStep extends GeometryStep {
             AttributeSet.make(VertexInputLayout.INPUT_RATE_INSTANCE,
                     SOLID_COLOR, QUAD_XS, QUAD_YS, FLAGS_AND_DEPTH, MODEL_VIEW);
 
-    public static final int CORNER_COUNT = 4;
-    public static final int VERTEX_COUNT = 4 * CORNER_COUNT;
-    public static final int INDEX_COUNT = 29;
+    public static final int kCornerVertexCount = 4;
+    public static final int kVertexCount = 4 * kCornerVertexCount;
+    public static final int kIndexCount = 54;
 
     @SuppressWarnings("PointlessArithmeticExpression")
     //@formatter:off
     private static short @NonNull [] getIndices() {
-        final short kTL = 0 * 4;
-        final short kTR = 1 * 4;
-        final short kBR = 2 * 4;
-        final short kBL = 3 * 4;
+        final short kTL = 0 * kCornerVertexCount;
+        final short kTR = 1 * kCornerVertexCount;
+        final short kBR = 2 * kCornerVertexCount;
+        final short kBL = 3 * kCornerVertexCount;
         return new short[]{
                 // Exterior AA ramp outset
-                (short) (kTL+1), (short) (kTL+2), (short) (kTL+3), (short) (kTR+0), (short) (kTR+3), (short) (kTR+1),
-                (short) (kTR+1), (short) (kTR+2), (short) (kTR+3), (short) (kBR+0), (short) (kBR+3), (short) (kBR+1),
-                (short) (kBR+1), (short) (kBR+2), (short) (kBR+3), (short) (kBL+0), (short) (kBL+3), (short) (kBL+1),
-                (short) (kBL+1), (short) (kBL+2), (short) (kBL+3), (short) (kTL+0), (short) (kTL+3), (short) (kTL+1),
-                (short) (kTL+3),
+                (short) (kTL+0), (short) (kTL+3), (short) (kTL+1), (short) (kTL+1), (short) (kTL+3), (short) (kTL+2),
+                (short) (kTL+2), (short) (kTL+3), (short) (kTR+0), (short) (kTR+0), (short) (kTL+3), (short) (kTR+3),
+                (short) (kTR+0), (short) (kTR+3), (short) (kTR+1), (short) (kTR+1), (short) (kTR+3), (short) (kTR+2),
+                (short) (kTR+2), (short) (kTR+3), (short) (kBR+0), (short) (kBR+0), (short) (kTR+3), (short) (kBR+3),
+                (short) (kBR+0), (short) (kBR+3), (short) (kBR+1), (short) (kBR+1), (short) (kBR+3), (short) (kBR+2),
+                (short) (kBR+2), (short) (kBR+3), (short) (kBL+0), (short) (kBL+0), (short) (kBR+3), (short) (kBL+3),
+                (short) (kBL+0), (short) (kBL+3), (short) (kBL+1), (short) (kBL+1), (short) (kBL+3), (short) (kBL+2),
+                (short) (kBL+2), (short) (kBL+3), (short) (kTL+0), (short) (kTL+0), (short) (kBL+3), (short) (kTL+3),
                 // Fill triangles
-                (short) (kTL+3), (short) (kTR+3), (short) (kBL+3), (short) (kBR+3)
+                (short) (kTL+3), (short) (kBL+3), (short) (kTR+3), (short) (kTR+3), (short) (kBL+3), (short) (kBR+3)
         };
     }
     //@formatter:on
@@ -140,40 +143,41 @@ public class PerEdgeAAQuadStep extends GeometryStep {
                 VERTEX_ATTRIBS, INSTANCE_ATTRIBS,
                 FLAG_PERFORM_SHADING | FLAG_EMIT_COVERAGE | FLAG_OUTSET_BOUNDS_FOR_AA |
                 FLAG_USE_NON_AA_INNER_FILL | FLAG_HANDLE_SOLID_COLOR,
-                PrimitiveType.kTriangleStrip,
+                PrimitiveType.kTriangleList,
                 CommonDepthStencilSettings.kDirectDepthGreaterPass
         );
 
         var vertexBuffer = new BufferSliceInfo();
-        var vertexWriter = bufferManager.getVertexWriter(4 * 2 * VERTEX_COUNT,
+        var vertexWriter = bufferManager.getVertexWriter(4 * 2 * kVertexCount,
                 vertexBuffer);
         if (vertexWriter != NULL) {
             // This template is repeated 4 times in the vertex buffer, for each of the four corners.
             // The vertex ID is used to lookup per-corner instance properties such as positions,
             // but otherwise this vertex data produces a consistent clockwise mesh from
             // TL -> TR -> BR -> BL.
+            final float kHR2 = 0.5f * MathUtil.SQRT2; // "half root 2"
             for (int i = 0; i < 4; i++) {
                 // Normals for device-space AA outsets from outer curve
                 memPutFloat(vertexWriter+0 , 1.0f);
                 memPutFloat(vertexWriter+4 , 0.0f);
-                memPutFloat(vertexWriter+8 , MathUtil.INV_SQRT2);
-                memPutFloat(vertexWriter+12, MathUtil.INV_SQRT2);
+                memPutFloat(vertexWriter+8 , kHR2);
+                memPutFloat(vertexWriter+12, kHR2);
                 memPutFloat(vertexWriter+16, 0.0f);
                 memPutFloat(vertexWriter+20, 1.0f);
                 // Normal for outer anchor (zero length to signal no local or device-space normal outset)
                 memPutFloat(vertexWriter+24, 0.0f);
                 memPutFloat(vertexWriter+28, 0.0f);
-                vertexWriter += 4 * 2 * CORNER_COUNT;
+                vertexWriter += 4 * 2 * kCornerVertexCount;
             }
         }
         mVertexBuffer = vertexBuffer;
 
         var indexBuffer = new BufferSliceInfo();
-        var indexWriter = bufferManager.getIndexWriter(2 * INDEX_COUNT,
+        var indexWriter = bufferManager.getIndexWriter(2 * kIndexCount,
                 indexBuffer);
         if (indexWriter != NULL) {
             final short[] indices = getIndices();
-            memShortBuffer(indexWriter, 2 * INDEX_COUNT)
+            memShortBuffer(indexWriter, kIndexCount)
                     .put(indices);
         }
         mIndexBuffer = indexBuffer;
@@ -375,7 +379,7 @@ public class PerEdgeAAQuadStep extends GeometryStep {
     @Override
     public void writeMesh(MeshDrawWriter writer, Draw draw,
                           float @Nullable [] solidColor, boolean mayRequireLocalCoords) {
-        writer.beginInstances(mVertexBuffer, mIndexBuffer, INDEX_COUNT);
+        writer.beginInstances(mVertexBuffer, mIndexBuffer, kIndexCount);
         long instanceData = writer.appendInstances(1);
         if (solidColor != null) {
             memPutFloat(instanceData, solidColor[0]);

@@ -208,7 +208,7 @@ public class AnalyticRRectBlurStep extends GeometryStep {
                 vertexBuffer);
         if (vertexWriter != NULL) {
             final int[] part1 = get_vertices_part1();
-            final var dst = memIntBuffer(vertexWriter, 4 * 5 * kVertexCount);
+            final var dst = memIntBuffer(vertexWriter, 5 * kVertexCount);
             dst.put(part1);
             write_vertices_part2(dst);
         }
@@ -218,7 +218,7 @@ public class AnalyticRRectBlurStep extends GeometryStep {
         var indexWriter = bufferManager.getIndexWriter(2 * kIndexCount,
                 indexBuffer);
         if (indexWriter != NULL) {
-            final var dst = memShortBuffer(indexWriter, 2 * kIndexCount);
+            final var dst = memShortBuffer(indexWriter, kIndexCount);
             write_index_buffer(dst);
         }
         mIndexBuffer = indexBuffer;

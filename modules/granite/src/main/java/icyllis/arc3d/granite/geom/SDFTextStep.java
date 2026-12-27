@@ -118,6 +118,9 @@ public class SDFTextStep extends GeometryStep {
      */
     @Override
     public void emitFragmentCoverageCode(Formatter fs, String outputCoverage) {
+        // See AnalyticSDFGenerator.putDistanceFieldVal()
+        // (255 / (256 / (2 * distanceMagnitude))) == 7.96875
+        // ScalerContext, setDistanceFieldMagnitude = Glyph.kSDFPadding = 4
         fs.format("""
                 float dist = 7.96875 * texture(u_GlyphAtlas, f_TexCoords).r - 4;
                 float2 dist_grad = float2(dFdx(dist), dFdy(dist));
