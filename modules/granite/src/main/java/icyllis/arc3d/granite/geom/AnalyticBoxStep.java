@@ -51,6 +51,7 @@ import static org.lwjgl.system.MemoryUtil.*;
  * support lines in local coordinates, supports any local-to-device transforms.
  */
 public class AnalyticBoxStep extends GeometryStep {
+    // this renderer is always (GPU side) faster than AnalyticRRectStep
 
     /*
      * Per-vertex attributes.
@@ -216,7 +217,7 @@ public class AnalyticBoxStep extends GeometryStep {
                     
                     float localAARadius = Stroke.y;
                     float strokeRad = max(Stroke.x, 0.0);
-                    float2 strokeParams = float2(Stroke.x, -join * strokeRad);
+                    float2 strokeParams = float2(Stroke.x, join * strokeRad);
 
                     float2 size;
                     float4 radii;
@@ -229,7 +230,7 @@ public class AnalyticBoxStep extends GeometryStep {
                         radii = Radii;
                     }
                     
-                    f_Size = float4(size + join * strokeRad, strokeParams);
+                    f_Size = float4(size + strokeParams.y, strokeParams);
                     f_Radii = radii;
                     
                     float ring = Position.z;
@@ -240,7 +241,8 @@ public class AnalyticBoxStep extends GeometryStep {
                     float2 localEdge;
                     if (ring > 0) {
                         float e = strokeRad + localAARadius;
-                        localEdge = dir * (size - R) + pos * (R + e);
+                        // use sharp angles if miter join
+                        localEdge = dir * (size - R) + mix(pos, sign(pos), join) * (R + e);
                     } else if (strokeParams.x < 0.0) {
                         localEdge = float2(0);
                     } else {
@@ -345,23 +347,28 @@ public class AnalyticBoxStep extends GeometryStep {
                 """);
 
         // apply stroke offset and stroke radius
-        fs.format("""
-                    float2 strokeParams = f_Size.zw;
-                    if (strokeParams.x >= 0.0) {
-                        grad *= s;
-                        d -= strokeParams.y;
-                        d = abs(d) - strokeParams.x;
-                    }
-                    """);
-
         // use L2-norm of device gradient and linear interpolation
         fs.format("""
+                    float2 strokeParams = f_Size.zw;
+                    float strokeRad = strokeParams.x;
+                    d += strokeParams.y;
+                    
                     float2 devGrad = grad * float2x2(dFdx(p), dFdy(p));
                     float invlen = inversesqrt(dot(devGrad, devGrad));
-                    float edgeAlpha = 1.0 - saturate(d*invlen+0.5);
+                    float D = d*invlen;
+                    
+                    float a,b;
+                    if (strokeRad >= 0.0) {
+                        float W = mix(strokeRad * invlen, 0.5, strokeRad == 0.0);
+                        a = D - W;
+                        b = D + W;
+                    } else {
+                        a = D;
+                        b = D + 2.0 * min(size.x, size.y) * invlen;
+                    }
                     """);
         assert outputCoverage != null;
-        fs.format("%s = float4(edgeAlpha);\n", outputCoverage);
+        fs.format("%s = float4(saturate(b + 0.5) - saturate(a + 0.5));\n", outputCoverage);
 
         if (false) {
             // close to Gaussian
