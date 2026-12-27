@@ -83,7 +83,7 @@ public class RoundRectOp extends MeshDrawOp {
     @Override
     protected GraphicsPipelineDesc_Old onCreatePipelineInfo(ImageProxyView writeView, int pipelineFlags) {
         return new GraphicsPipelineDesc_Old(writeView,
-                new AnalyticBoxStep(false), null, null, null,
+                null, null, null, null,
                 pipelineFlags);
     }
 

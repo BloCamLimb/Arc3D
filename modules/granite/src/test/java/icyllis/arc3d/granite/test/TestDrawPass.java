@@ -103,7 +103,7 @@ public class TestDrawPass {
         MeshDrawWriter drawWriter = new MeshDrawWriter(recordingContext.getDynamicBufferManager(),
                 commandList);
 
-        var step = new AnalyticBoxStep(false);
+        GeometryStep step = null;//new AnalyticBoxStep(false);
 
         drawWriter.newPipelineState(
                 step.vertexBinding(),

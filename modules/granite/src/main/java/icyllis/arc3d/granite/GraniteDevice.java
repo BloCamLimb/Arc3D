@@ -409,7 +409,7 @@ public final class GraniteDevice extends Device {
         shape.setLine(x0, y0, x1, y1, cap, width);
         drawGeometry(getLocalToDevice33(), shape, false,
                 mPaintParams.set(paint, null, false, false), paint,
-                mRendererProvider.getAnalyticBox(false));
+                mRendererProvider.getAnalyticBox());
     }
 
     @Override
@@ -436,7 +436,7 @@ public final class GraniteDevice extends Device {
         }
         drawGeometry(getLocalToDevice33(), new Rect(r), false,
                 p, paint,
-                mRendererProvider.getAnalyticBox(false));
+                mRendererProvider.getAnalyticBox());
     }
 
     @Override
@@ -444,7 +444,7 @@ public final class GraniteDevice extends Device {
         //TODO stroking an ellipse requires new renderer
         boolean complex = switch (rr.getType()) {
             case RRect.kOval_Type, RRect.kSimple_Type -> !rr.isSimpleCircular() && !rr.isCircle();
-            case RRect.kNineSlice_Type, RRect.kComplex_Type -> true;
+            case RRect.kNineSlice_Type, RRect.kComplex_Type -> !RRect.allCornersAreCircular(rr.getRadii());
             default -> false; // empty and rect
         };
         PaintParams p = mPaintParams.set(paint, null, false, false);
@@ -453,9 +453,9 @@ public final class GraniteDevice extends Device {
                     p, paint,
                     mRendererProvider.getAnalyticRRect());
         } else {
-            drawGeometry(getLocalToDevice33(), new BoxShape(rr), false,
+            drawGeometry(getLocalToDevice33(), rr.getType() > RRect.kSimple_Type ? new RRect(rr) : new BoxShape(rr), false,
                     p, paint,
-                    mRendererProvider.getAnalyticBox(false));
+                    mRendererProvider.getAnalyticBox());
         }
     }
 
@@ -474,7 +474,7 @@ public final class GraniteDevice extends Device {
             shape.setCircle(cx, cy, rx);
             drawGeometry(getLocalToDevice33(), shape, false,
                     p, paint,
-                    mRendererProvider.getAnalyticBox(false));
+                    mRendererProvider.getAnalyticBox());
         }
     }
 
@@ -611,24 +611,18 @@ public final class GraniteDevice extends Device {
             return true;
         }
 
-        if (false) {
-            var shape = new BoxShape();
-            shape.setBlur(rr, localSigmaX * 3, 0.05f);
-            drawGeometry(getLocalToDevice33(), shape, false,
-                    mPaintParams.set(paint, null, false, false), null,
-                    mRendererProvider.getAnalyticBox(true));
-        } else {
-            @SharedPtr
-            ImageProxy lutTex = GaussianCdfGenerator.makeLutTexture(mContext);
-            if (lutTex == null) {
-                return false;
-            }
-
+        @SharedPtr
+        ImageProxy lutTex = GaussianCdfGenerator.makeLutTexture(mContext);
+        if (lutTex == null) {
+            return false;
+        }
+        try {
             var shape = new RRectBlurMask(rr, localSigmaX, localSigmaY,
                     lutTex);
             drawGeometry(getLocalToDevice33(), shape, false,
                     mPaintParams.set(paint, null, false, false), null,
                     mRendererProvider.getAnalyticRRectBlur());
+        } finally {
             lutTex.unref();
         }
         return true;

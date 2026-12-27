@@ -42,7 +42,7 @@ public class RendererProvider {
     }
 
     // blur variant
-    private final GeometryRenderer[] mAnalyticBox = new GeometryRenderer[2];
+    private final GeometryRenderer mAnalyticBox;
     private final GeometryRenderer mAnalyticRRect;
     private final GeometryRenderer mAnalyticRRectBlur;
     // mask format variant
@@ -56,11 +56,8 @@ public class RendererProvider {
     private final GeometryRenderer mNonAABoundsFill;
 
     public RendererProvider(Caps caps, StaticBufferManager staticBufferManager) {
-        mAnalyticBox[0] = makeSingleStep(
-                new AnalyticBoxStep(false)
-        );
-        mAnalyticBox[1] = makeSingleStep(
-                new AnalyticBoxStep(true)
+        mAnalyticBox = makeSingleStep(
+                new AnalyticBoxStep(staticBufferManager)
         );
         mAnalyticRRect = makeSingleStep(
                 new AnalyticRRectStep(staticBufferManager)
@@ -105,8 +102,8 @@ public class RendererProvider {
         );
     }
 
-    public GeometryRenderer getAnalyticBox(boolean blur) {
-        return mAnalyticBox[blur ? 1 : 0];
+    public GeometryRenderer getAnalyticBox() {
+        return mAnalyticBox;
     }
 
     public GeometryRenderer getAnalyticRRect() {

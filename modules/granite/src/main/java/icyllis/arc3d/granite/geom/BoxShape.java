@@ -38,8 +38,7 @@ public class BoxShape implements Bounded {
     public static final int
             kBox_Type = 0,
             kLine_Type = 1,        // butt cap or square cap, and LTBR is projected
-            kLineRound_Type = 2,   // round cap, and LTBR is projected
-            kBlurBox_Type = 3;
+            kLineRound_Type = 2;   // round cap, and LTBR is projected
 
     public float mLeft;
     public float mTop;
@@ -47,8 +46,6 @@ public class BoxShape implements Bounded {
     public float mBottom;
 
     public float mRadius;
-    public float mBlurRadius;
-    public float mNoiseAlpha;
 
     public int mType;
 
@@ -108,7 +105,7 @@ public class BoxShape implements Bounded {
         setLine(x0, y0, x1, y1, radius, cap == Paint.CAP_ROUND);
     }
 
-    public void setBlur(RRect rr, float blurRadius, float noiseAlpha) {
+    private void setBlur(RRect rr, float blurRadius, float noiseAlpha) {
         assert Float.isFinite(blurRadius) && Float.isFinite(noiseAlpha);
         assert blurRadius > 0 && noiseAlpha >= 0;
         float minDim = Math.min(rr.width(), rr.height());
@@ -123,9 +120,6 @@ public class BoxShape implements Bounded {
         float t = Math.min(radius / Math.min(minDim, blurRadius), 1.0f);
         radius += MathUtil.lerp(0.36f, 0.09f, t) * blurRadius;
         mRadius = radius;
-        mBlurRadius = blurRadius;
-        mNoiseAlpha = noiseAlpha;
-        mType = kBlurBox_Type;
     }
 
     @Override
@@ -137,7 +131,6 @@ public class BoxShape implements Bounded {
                 float outset = mRadius;
                 dest.outset(outset, outset);
             }
-            case kBlurBox_Type -> dest.outset(mBlurRadius, mBlurRadius);
         }
     }
 
