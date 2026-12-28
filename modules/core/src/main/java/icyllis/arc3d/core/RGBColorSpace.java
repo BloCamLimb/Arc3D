@@ -1176,55 +1176,54 @@ public non-sealed class RGBColorSpace extends ColorSpace {
     public static float @NonNull [] computeXYZMatrix(
             @Size(6) float @NonNull [] primaries,
             @Size(2) float @NonNull [] whitePoint) {
-        float Rx = primaries[0];
-        float Ry = primaries[1];
-        float Gx = primaries[2];
-        float Gy = primaries[3];
-        float Bx = primaries[4];
-        float By = primaries[5];
-        float Wx = whitePoint[0];
-        float Wy = whitePoint[1];
+        double Wx = whitePoint[0];
+        double Wy = whitePoint[1];
 
-        if (Rx == 1f && Ry == 0f &&
-                Gx == 0f && Gy == 1f &&
-                Bx == 0f && By == 0f) {
+        if (compare(primaries, XYZ_PRIMARIES)) {
             // XYZ primaries
-            return Wx == 1 / 3f && Wy == 1 / 3f
+            return compare(whitePoint, ILLUMINANT_E)
                     ? new float[]{
                     1, 0, 0,
                     0, 1, 0,
                     0, 0, 1}
                     : new float[]{
-                    Wx / Wy, 0, 0,
+                    (float) (Wx / Wy), 0, 0,
                     0, 1, 0,
-                    0, 0, (1 - Wx - Wy) / Wy
+                    0, 0, (float) ((1 - Wx - Wy) / Wy)
             };
         }
 
-        float oneRxRy = (1 - Rx) / Ry;
-        float oneGxGy = (1 - Gx) / Gy;
-        float oneBxBy = (1 - Bx) / By;
-        float oneWxWy = (1 - Wx) / Wy;
+        double Rx = primaries[0];
+        double Ry = primaries[1];
+        double Gx = primaries[2];
+        double Gy = primaries[3];
+        double Bx = primaries[4];
+        double By = primaries[5];
 
-        float RxRy = Rx / Ry;
-        float GxGy = Gx / Gy;
-        float BxBy = Bx / By;
-        float WxWy = Wx / Wy;
+        double oneRxRy = (1 - Rx) / Ry;
+        double oneGxGy = (1 - Gx) / Gy;
+        double oneBxBy = (1 - Bx) / By;
+        double oneWxWy = (1 - Wx) / Wy;
 
-        float BY =
+        double RxRy = Rx / Ry;
+        double GxGy = Gx / Gy;
+        double BxBy = Bx / By;
+        double WxWy = Wx / Wy;
+
+        double BY =
                 ((oneWxWy - oneRxRy) * (GxGy - RxRy) - (WxWy - RxRy) * (oneGxGy - oneRxRy)) /
                         ((oneBxBy - oneRxRy) * (GxGy - RxRy) - (BxBy - RxRy) * (oneGxGy - oneRxRy));
-        float GY = (WxWy - RxRy - BY * (BxBy - RxRy)) / (GxGy - RxRy);
-        float RY = 1 - GY - BY;
+        double GY = (WxWy - RxRy - BY * (BxBy - RxRy)) / (GxGy - RxRy);
+        double RY = 1 - GY - BY;
 
-        float RYRy = RY / Ry;
-        float GYGy = GY / Gy;
-        float BYBy = BY / By;
+        double RYRy = RY / Ry;
+        double GYGy = GY / Gy;
+        double BYBy = BY / By;
 
         return new float[]{
-                RYRy * Rx, RY, RYRy * (1 - Rx - Ry),
-                GYGy * Gx, GY, GYGy * (1 - Gx - Gy),
-                BYBy * Bx, BY, BYBy * (1 - Bx - By)
+                (float) (RYRy * Rx), (float) RY, (float) (RYRy * (1 - Rx - Ry)),
+                (float) (GYGy * Gx), (float) GY, (float) (GYGy * (1 - Gx - Gy)),
+                (float) (BYBy * Bx), (float) BY, (float) (BYBy * (1 - Bx - By))
         };
     }
 }
