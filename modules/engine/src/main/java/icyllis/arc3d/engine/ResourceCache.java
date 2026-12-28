@@ -179,6 +179,10 @@ public final class ResourceCache {
 
         processReturnedResources();
 
+        if (mImageProxyCache != null) {
+            mImageProxyCache.purgeAll();
+        }
+
         while (mNonPurgeableSize > 0) {
             Resource back = mNonPurgeableList[mNonPurgeableSize - 1];
             assert !back.isDestroyed();

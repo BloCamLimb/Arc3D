@@ -41,7 +41,7 @@ public final class ImageProxyCache {
 
     // This holds the texture proxies that have unique keys. The resourceCache does not get a ref
     // on these proxies, but they must send a message to the resourceCache when they are deleted.
-    private final Object2ObjectOpenHashMap<IUniqueKey, ImageProxy> mUniquelyKeyedProxies;
+    private final Object2ObjectOpenHashMap<IUniqueKey, @SharedPtr ImageProxy> mUniquelyKeyedProxies;
 
     public ImageProxyCache(Context context) {
         mContext = context;
@@ -52,6 +52,11 @@ public final class ImageProxyCache {
         }*/
 
         mUniquelyKeyedProxies = new Object2ObjectOpenHashMap<>();
+    }
+
+    public void purgeAll() {
+        mUniquelyKeyedProxies.values().forEach(ImageProxy::unref);
+        mUniquelyKeyedProxies.clear();
     }
 
     @Nullable
