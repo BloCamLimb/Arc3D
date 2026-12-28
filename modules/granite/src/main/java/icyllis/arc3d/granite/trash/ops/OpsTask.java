@@ -167,10 +167,10 @@ public class OpsTask extends RenderTask {
             assert renderTargetProxy != null;
             int msaaTop;
             int msaaBottom;
-            if (mWriteView.getOrigin() == SurfaceOrigin.kLowerLeft) {
+            /*if (mWriteView.getOrigin() == SurfaceOrigin.kLowerLeft) {
                 msaaTop = rtHeight - mContentBounds.bottom();
                 msaaBottom = rtHeight - mContentBounds.top();
-            } else {
+            } else */{
                 msaaTop = mContentBounds.top();
                 msaaBottom = mContentBounds.bottom();
             }

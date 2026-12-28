@@ -231,8 +231,6 @@ public final class VKUtil {
             case VK_FORMAT_R16G16_UNORM              -> ImageFormat.kRG16;
             case VK_FORMAT_R16G16_SFLOAT             -> ImageFormat.kRG16F;
             case VK_FORMAT_R32G32_SFLOAT             -> ImageFormat.kRG32F;
-            case VK_FORMAT_R8G8B8_UNORM              -> ImageFormat.kRGB8;
-            case VK_FORMAT_R16G16B16_UNORM           -> ImageFormat.kRGB16;
             case VK_FORMAT_R5G6B5_UNORM_PACK16       -> ImageFormat.kB5_G6_R5;
             case VK_FORMAT_R8G8B8A8_UNORM            -> ImageFormat.kRGBA8;
             case VK_FORMAT_R16G16B16A16_UNORM        -> ImageFormat.kRGBA16;
@@ -241,7 +239,6 @@ public final class VKUtil {
             case VK_FORMAT_A2B10G10R10_UNORM_PACK32  -> ImageFormat.kRGB10_A2;
             case VK_FORMAT_A1R5G5B5_UNORM_PACK16     -> ImageFormat.kBGR5_A1;
             case VK_FORMAT_B8G8R8A8_UNORM            -> ImageFormat.kBGRA8;
-            case VK_FORMAT_A2R10G10B10_UNORM_PACK32  -> ImageFormat.kBGR10_A2;
             case VK_FORMAT_E5B9G9R9_UFLOAT_PACK32    -> ImageFormat.kRGB9_E5;
             case VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK   -> ImageFormat.kRGB8_ETC2;
             case VK_FORMAT_BC1_RGB_UNORM_BLOCK       -> ImageFormat.kRGB8_BC1;
@@ -271,8 +268,6 @@ public final class VKUtil {
             case ImageFormat.kRG16           -> VK_FORMAT_R16G16_UNORM;
             case ImageFormat.kRG16F          -> VK_FORMAT_R16G16_SFLOAT;
             case ImageFormat.kRG32F          -> VK_FORMAT_R32G32_SFLOAT;
-            case ImageFormat.kRGB8           -> VK_FORMAT_R8G8B8_UNORM;
-            case ImageFormat.kRGB16          -> VK_FORMAT_R16G16B16_UNORM;
             case ImageFormat.kB5_G6_R5       -> VK_FORMAT_R5G6B5_UNORM_PACK16;
             case ImageFormat.kRGBA8          -> VK_FORMAT_R8G8B8A8_UNORM;
             case ImageFormat.kRGBA16         -> VK_FORMAT_R16G16B16A16_UNORM;
@@ -281,7 +276,6 @@ public final class VKUtil {
             case ImageFormat.kRGB10_A2       -> VK_FORMAT_A2B10G10R10_UNORM_PACK32;
             case ImageFormat.kBGR5_A1        -> VK_FORMAT_A1R5G5B5_UNORM_PACK16;
             case ImageFormat.kBGRA8          -> VK_FORMAT_B8G8R8A8_UNORM;
-            case ImageFormat.kBGR10_A2       -> VK_FORMAT_A2R10G10B10_UNORM_PACK32;
             case ImageFormat.kRGB9_E5        -> VK_FORMAT_E5B9G9R9_UFLOAT_PACK32;
             case ImageFormat.kRGB8_ETC2      -> VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK;
             case ImageFormat.kRGB8_BC1       -> VK_FORMAT_BC1_RGB_UNORM_BLOCK;

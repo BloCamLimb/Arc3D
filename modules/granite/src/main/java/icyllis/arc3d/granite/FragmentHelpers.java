@@ -734,14 +734,7 @@ public class FragmentHelpers {
         var baseShader = shader.getBase();
 
         var matrix = new Matrix();
-        if (baseShader instanceof ImageShader imageShader) {
-            if (imageShader.getImage() instanceof GraniteImage textureImage) {
-                var view = textureImage.getImageProxyView();
-                if (view.getOrigin() == Engine.SurfaceOrigin.kLowerLeft) {
-                    matrix.setScaleTranslate(1, -1, 0, view.getHeight());
-                }
-            }
-        } else if (baseShader instanceof GradientShader gradShader) {
+        if (baseShader instanceof GradientShader gradShader) {
             var gradMatrix = gradShader.getGradientMatrix();
 
             boolean res = gradMatrix.invert(matrix);

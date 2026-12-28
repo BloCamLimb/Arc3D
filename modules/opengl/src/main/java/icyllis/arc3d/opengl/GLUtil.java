@@ -256,7 +256,6 @@ public final class GLUtil {
         return switch (glFormat) {
             case GL_R8                            -> ImageFormat.kR8;
             case GL_RG8                           -> ImageFormat.kRG8;
-            case GL_RGB8                          -> ImageFormat.kRGB8;
             case GL_RGBA8                         -> ImageFormat.kRGBA8;
             case GL_RGB565                        -> ImageFormat.kB5_G6_R5;
             case GL_RGB5_A1                       -> ImageFormat.kBGR5_A1;
@@ -267,7 +266,6 @@ public final class GLUtil {
             case GL_COMPRESSED_RGBA_S3TC_DXT1_EXT -> ImageFormat.kRGBA8_BC1;
             case GL_R16                           -> ImageFormat.kR16;
             case GL_RG16                          -> ImageFormat.kRG16;
-            case GL_RGB16                         -> ImageFormat.kRGB16;
             case GL_RGBA16                        -> ImageFormat.kRGBA16;
             case GL_R16F                          -> ImageFormat.kR16F;
             case GL_RG16F                         -> ImageFormat.kRG16F;
@@ -292,7 +290,6 @@ public final class GLUtil {
         return switch (imageFormat) {
             case ImageFormat.kR8        -> GL_R8;
             case ImageFormat.kRG8       -> GL_RG8;
-            case ImageFormat.kRGB8      -> GL_RGB8;
             case ImageFormat.kRGBA8     -> GL_RGBA8;
             case ImageFormat.kB5_G6_R5  -> GL_RGB565;
             case ImageFormat.kBGR5_A1   -> GL_RGB5_A1;
@@ -303,7 +300,6 @@ public final class GLUtil {
             case ImageFormat.kRGBA8_BC1 -> GL_COMPRESSED_RGBA_S3TC_DXT1_EXT;
             case ImageFormat.kR16       -> GL_R16;
             case ImageFormat.kRG16      -> GL_RG16;
-            case ImageFormat.kRGB16     -> GL_RGB16;
             case ImageFormat.kRGBA16    -> GL_RGBA16;
             case ImageFormat.kR16F      -> GL_R16F;
             case ImageFormat.kRG16F     -> GL_RG16F;

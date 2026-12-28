@@ -24,8 +24,6 @@ import icyllis.arc3d.engine.*;
 import icyllis.arc3d.granite.FragmentStage;
 import icyllis.arc3d.granite.GeometryStep;
 
-import static icyllis.arc3d.engine.Engine.SurfaceOrigin;
-
 /**
  * This immutable object contains all information needed to build a pipeline
  * and set pipeline state for a draw. It is used along with a source of geometric
@@ -69,7 +67,6 @@ public final class GraphicsPipelineDesc_Old {
 
     private final BackendFormat mBackendFormat;
     private final int mSampleCount;
-    private final int mOrigin;
     private final short mWriteSwizzle;
     private final GeometryStep mGeomProc;
     private final UserStencilSettings mUserStencilSettings;
@@ -93,7 +90,6 @@ public final class GraphicsPipelineDesc_Old {
         //FIXME
         mBackendFormat = null;//writeView.getProxy().getBackendFormat();
         mSampleCount = writeView.getProxy().getSampleCount();
-        mOrigin = writeView.getOrigin();
         mWriteSwizzle = writeView.getSwizzle();
         mGeomProc = geomProc;
         mUserStencilSettings = userStencilSettings;
@@ -106,13 +102,6 @@ public final class GraphicsPipelineDesc_Old {
 
     public BackendFormat backendFormat() {
         return mBackendFormat;
-    }
-
-    /**
-     * @see SurfaceOrigin
-     */
-    public int origin() {
-        return mOrigin;
     }
 
     /**

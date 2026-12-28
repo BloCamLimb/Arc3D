@@ -76,7 +76,6 @@ public class TestClipStack {
                 true,
                 false,
                 true,
-                Engine.SurfaceOrigin.kLowerLeft,
                 Engine.LoadOp.kLoad,
                 "TestDevice",
                 0,

@@ -59,11 +59,11 @@ public final class GLOpsRenderPass extends OpsRenderPass {
     }
 
     public GLOpsRenderPass set(GpuRenderTarget renderTarget,
-                               Rect2i bounds, int origin,
+                               Rect2i bounds,
                                byte colorOps,
                                byte stencilOps,
                                float[] clearColor) {
-        set(renderTarget, origin);
+        set(renderTarget);
         mColorOps = colorOps;
         mStencilOps = stencilOps;
         mClearColor = clearColor;

@@ -129,7 +129,7 @@ public final class GraniteImage extends Image {
 
         rc.addTask(copyTask); // move
 
-        return new GraniteImage(rc, new ImageProxyView(dst, srcView.getOrigin(), srcView.getSwizzle()), // move
+        return new GraniteImage(rc, new ImageProxyView(dst, srcView.getSwizzle()), // move
                 srcInfo.colorType(), srcInfo.alphaType(), srcInfo.colorSpace());
     }
 

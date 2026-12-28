@@ -128,7 +128,6 @@ public final class GraniteDevice extends Device {
                                      boolean budgeted,
                                      boolean mipmapped,
                                      boolean exact,
-                                     int surfaceOrigin,
                                      byte initialLoadOp,
                                      String label,
                                      float textContrast,
@@ -171,7 +170,7 @@ public final class GraniteDevice extends Device {
                 deviceInfo.colorType(), desc);
 
         return make(context, new ImageProxyView(target, // move
-                        surfaceOrigin, readSwizzle), // move
+                        readSwizzle), // move
                 deviceInfo, initialLoadOp, textContrast, trackDevice);
     }
 

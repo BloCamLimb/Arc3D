@@ -197,7 +197,7 @@ public abstract class GLCaps extends Caps {
         }
 
         // Format: RGB8
-        {
+        /*{
             FormatInfo info = getFormatInfo(ImageFormat.kRGB8);
             info.mInternalFormatForRenderbuffer = GL_RGB8;
 
@@ -224,15 +224,15 @@ public abstract class GLCaps extends Caps {
             }
             info.mInternalFormatForTexture = GL_RGB8;
 
-            /*info.mColorTypeInfos = new ColorTypeInfo[1];
+            *//*info.mColorTypeInfos = new ColorTypeInfo[1];
             // Format: RGB8, Surface: kRGB_888
             {
                 ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
                 ctInfo.mColorType = ColorInfo.CT_RGB_888;
                 // disallow rendering to this format
                 ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-            }*/
-        }
+            }*//*
+        }*/
 
         // Format: RGBA8
         {
@@ -368,7 +368,7 @@ public abstract class GLCaps extends Caps {
         }
 
         // Format: RGB16
-        {
+        /*{
             FormatInfo info = getFormatInfo(ImageFormat.kRGB16);
             info.mInternalFormatForRenderbuffer = GL_RGB16;
 
@@ -392,7 +392,7 @@ public abstract class GLCaps extends Caps {
             }
             info.mInternalFormatForTexture = GL_RGB16;
 
-            /*if ((info.mFlags & FormatInfo.TEXTURABLE_FLAG) != 0) {
+            *//*if ((info.mFlags & FormatInfo.TEXTURABLE_FLAG) != 0) {
                 info.mColorTypeInfos = new ColorTypeInfo[1];
                 // Format: RGB16, Surface: kRGB_161616
                 {
@@ -401,8 +401,8 @@ public abstract class GLCaps extends Caps {
                     // disallow rendering to this format
                     ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
                 }
-            }*/
-        }
+            }*//*
+        }*/
 
         // Format: RGBA16
         {

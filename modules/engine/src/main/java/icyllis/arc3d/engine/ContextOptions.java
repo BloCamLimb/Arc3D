@@ -81,7 +81,7 @@ public final class ContextOptions {
     /**
      * The maximum size of cache textures used for Glyph cache.
      */
-    public long mGlyphCacheTextureMaximumBytes = 2048 * 2048;
+    public long mGlyphCacheTextureMaximumBytes = 2048 * 4096;
 
     /**
      * Can the glyph atlas use multiple textures. If allowed, each texture's size is bound by

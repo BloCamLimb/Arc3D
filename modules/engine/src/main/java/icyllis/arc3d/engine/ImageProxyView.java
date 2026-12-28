@@ -25,28 +25,23 @@ import icyllis.arc3d.core.SharedPtr;
 
 import java.util.Objects;
 
-import static icyllis.arc3d.engine.Engine.SurfaceOrigin;
-
 /**
  * Image views contain additional metadata for pipeline operations on images.
- * This class is a tuple of {@link ImageProxy}, SurfaceOrigin and Swizzle.
+ * This class is a tuple of {@link ImageProxy} and Swizzle.
  */
 public final class ImageProxyView implements RefCounted {
 
     @SharedPtr
     private final ImageProxy mProxy;
-    private final int mOrigin;
     private final short mSwizzle;
 
     public ImageProxyView(@SharedPtr ImageProxy proxy) {
         mProxy = proxy; // std::move()
-        mOrigin = SurfaceOrigin.kUpperLeft;
         mSwizzle = Swizzle.RGBA;
     }
 
-    public ImageProxyView(@SharedPtr ImageProxy proxy, int origin, short swizzle) {
+    public ImageProxyView(@SharedPtr ImageProxy proxy, short swizzle) {
         mProxy = proxy; // std::move()
-        mOrigin = origin;
         mSwizzle = swizzle;
     }
 
@@ -80,13 +75,6 @@ public final class ImageProxyView implements RefCounted {
     }
 
     /**
-     * @see SurfaceOrigin
-     */
-    public int getOrigin() {
-        return mOrigin;
-    }
-
-    /**
      * @see Swizzle
      */
     public short getSwizzle() {
@@ -110,7 +98,6 @@ public final class ImageProxyView implements RefCounted {
     @Override
     public int hashCode() {
         int result = Objects.hashCode(mProxy);
-        result = 31 * result + mOrigin;
         result = 31 * result + mSwizzle;
         return result;
     }
@@ -121,8 +108,7 @@ public final class ImageProxyView implements RefCounted {
         if (o == null || getClass() != o.getClass()) return false;
 
         ImageProxyView that = (ImageProxyView) o;
-        return mOrigin == that.mOrigin &&
-                mSwizzle == that.mSwizzle &&
+        return mSwizzle == that.mSwizzle &&
                 Objects.equals(mProxy, that.mProxy);
     }
 
@@ -130,7 +116,6 @@ public final class ImageProxyView implements RefCounted {
     public String toString() {
         return "ImageProxyView{" +
                 "mProxy=" + mProxy +
-                ", mOrigin=" + mOrigin +
                 ", mSwizzle=" + Swizzle.toString(mSwizzle) +
                 '}';
     }

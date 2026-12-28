@@ -92,15 +92,10 @@ public final class SurfaceDrawContext implements AutoCloseable {
         mFragmentUniformDataCache = new UniformDataCache();
 
         int surfaceHeight = readView.getHeight();
-        int surfaceOrigin = readView.getOrigin();
         float projX = 2.0f / readView.getWidth();
         float projY = -1.0f;
         float projZ = 2.0f / surfaceHeight;
         float projW = -1.0f;
-        if (surfaceOrigin == SurfaceOrigin.kLowerLeft) {
-            projZ = -projZ;
-            projW = -projW;
-        }
         mProjection = new float[]{projX, projY, projZ, projW};
     }
 
@@ -193,15 +188,6 @@ public final class SurfaceDrawContext implements AutoCloseable {
 
     public boolean isMipmapped() {
         return mReadView.isMipmapped();
-    }
-
-    /**
-     * Read view and write view have the same origin.
-     *
-     * @see SurfaceOrigin
-     */
-    public int getOrigin() {
-        return mReadView.getOrigin();
     }
 
     /**
@@ -363,9 +349,6 @@ public final class SurfaceDrawContext implements AutoCloseable {
                 return null;
             }
 
-            int surfaceHeight = mReadView.getHeight();
-            int surfaceOrigin = mReadView.getOrigin();
-
             // BM Quicksort - unstable
             mSortKeys.unstableSort(null);
 
@@ -373,7 +356,7 @@ public final class SurfaceDrawContext implements AutoCloseable {
             Rect2i currentScissor = new Rect2i(deviceBounds);
             int lastPipelineIndex = DrawPass.INVALID_INDEX;
 
-            commandList.setScissor(currentScissor, surfaceHeight, surfaceOrigin);
+            commandList.setScissor(currentScissor);
 
             for (int i = 0, e = mSortKeys.size(); i < e; i++) {
                 var key = mSortKeys.get(i);
@@ -415,7 +398,7 @@ public final class SurfaceDrawContext implements AutoCloseable {
                 }
                 if (dynamicStateChange) {
                     if (scissorChange) {
-                        commandList.setScissor(currentScissor, surfaceHeight, surfaceOrigin);
+                        commandList.setScissor(currentScissor);
                     }
                     if (geometryBindingChange) {
                         geometryUniformTracker.bindUniforms(

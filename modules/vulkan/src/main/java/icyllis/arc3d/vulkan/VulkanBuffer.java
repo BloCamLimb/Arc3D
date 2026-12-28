@@ -81,7 +81,12 @@ public final class VulkanBuffer extends Buffer {
             if ((usage & BufferUsageFlags.kStorage) != 0) {
                 vkUsage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
             }
-            //TODO texel buffer hint
+            if ((usage & BufferUsageFlags.kUniformTexel) != 0) {
+                vkUsage |= VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT;
+            }
+            if ((usage & BufferUsageFlags.kStorageTexel) != 0) {
+                vkUsage |= VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT;
+            }
 
             if ((usage & BufferUsageFlags.kDeviceLocal) != 0) {
                 vkUsage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;

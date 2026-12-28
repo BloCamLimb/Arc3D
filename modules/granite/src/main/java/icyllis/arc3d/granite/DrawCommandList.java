@@ -136,26 +136,13 @@ public class DrawCommandList {
 
     /**
      * Flush scissor.
-     *
-     * @param surfaceHeight the effective height of color attachment
-     * @param origin        the surface origin
-     * @see Engine.SurfaceOrigin
      */
-    public final void setScissor(Rect2ic scissor, int surfaceHeight, int origin) {
-        int y;
-        int height = scissor.height();
-        if (origin == Engine.SurfaceOrigin.kLowerLeft) {
-            y = surfaceHeight - scissor.bottom();
-        } else {
-            assert (origin == Engine.SurfaceOrigin.kUpperLeft);
-            y = scissor.y();
-        }
-        assert (y >= 0);
+    public final void setScissor(Rect2ic scissor) {
         mPrimitives.add(CMD_SET_SCISSOR);
         mPrimitives.add(scissor.x());
-        mPrimitives.add(y);
+        mPrimitives.add(scissor.y());
         mPrimitives.add(scissor.width());
-        mPrimitives.add(height);
+        mPrimitives.add(scissor.height());
     }
 
     public final void bindUniformBuffer(int binding,

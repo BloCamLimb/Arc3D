@@ -338,7 +338,7 @@ public class VulkanCaps extends Caps {
             }
         }*/
 
-        // Format: VK_FORMAT_R16G16B16_UNORM
+        // Format: VK_FORMAT_R16G16B16A16_UNORM
         {
             FormatInfo info = getFormatInfo(ImageFormat.kRGBA16);
             info.init(logger, physDev, physProps, VK_FORMAT_R16G16B16A16_UNORM, stack);

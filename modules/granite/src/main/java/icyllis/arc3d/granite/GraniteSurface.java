@@ -67,14 +67,13 @@ public final class GraniteSurface extends Surface {
                                boolean budgeted,
                                boolean mipmapped,
                                boolean exact,
-                               int surfaceOrigin,
                                byte initialLoadOp,
                                String label,
                                float textContrast,
                                boolean trackDevice) {
         @SharedPtr
         GraniteDevice device = GraniteDevice.make(
-                context, info, budgeted, mipmapped, exact, surfaceOrigin,
+                context, info, budgeted, mipmapped, exact,
                 initialLoadOp, label, textContrast, trackDevice
         );
         if (device == null) {
@@ -93,11 +92,10 @@ public final class GraniteSurface extends Surface {
                                       boolean budgeted,
                                       boolean mipmapped,
                                       boolean exact,
-                                      int surfaceOrigin,
                                       String label,
                                       float textContrast) {
         return make(rc, info, budgeted, mipmapped, exact,
-                surfaceOrigin, Engine.LoadOp.kClear, label, textContrast, true);
+                Engine.LoadOp.kClear, label, textContrast, true);
     }
 
     /**
@@ -110,19 +108,11 @@ public final class GraniteSurface extends Surface {
      * not become a scratch (i.e., reusable) resource but, if it does, it will be counted against
      * the budget.
      * <p>
-     * When MSAA is required, the implementation uses dynamic/discardable MSAA.
-     * There's no way to request explicit MSAA for this method.
-     * <p>
-     * <code>origin</code> pins either the top-left or the bottom-left corner to the origin.
-     * Note that bottom-left origin is deprecated, shaders that require device space coordinates
-     * will not be working properly.
-     * <p>
      * <code>mipmapped</code> hints that Image returned by makeImageSnapshot() has mipmaps.
      *
      * @param context       GPU context
      * @param info          width, height, ColorType, AlphaType; width, or height, or both, may be zero
      * @param mipmapped     hint that Surface will host mipmap images
-     * @param surfaceOrigin see {@link Engine.SurfaceOrigin}
      * @param label         the GPU object label; null to use a default label, empty to clear label
      * @return Surface if all parameters are valid; otherwise, null
      */
@@ -131,7 +121,6 @@ public final class GraniteSurface extends Surface {
     public static GraniteSurface makeRenderTarget(RecordingContext context,
                                                   @NonNull ImageInfo info,
                                                   boolean mipmapped,
-                                                  int surfaceOrigin,
                                                   @Nullable String label,
                                                   float textContrast) {
         if (label == null) {
@@ -139,14 +128,13 @@ public final class GraniteSurface extends Surface {
         }
         // create non-budgeted, exact-fit device
         return make(context, info, false, mipmapped, true,
-                surfaceOrigin, label, textContrast);
+                label, textContrast);
     }
 
     /**
      * Wraps OpenGL default framebuffer.
      * <p>
-     * Surface origin should be LowerLeft, but Granite has limitations
-     * when using LowerLeft origin. Additionally, the default framebuffer should
+     * The default framebuffer should
      * have a depth attachment, we assume it; caller just needs to tell the
      * color info.
      */
@@ -154,7 +142,6 @@ public final class GraniteSurface extends Surface {
     @SharedPtr
     public static GraniteSurface wrapGLDefaultFramebuffer(RecordingContext context,
                                                           @NonNull ImageInfo info,
-                                                          int surfaceOrigin,
                                                           float textContrast) {
         if (context == null) {
             return null;
@@ -181,7 +168,7 @@ public final class GraniteSurface extends Surface {
                 info.colorType(), desc);
 
         @SharedPtr
-        ImageProxyView view = new ImageProxyView(proxy, surfaceOrigin, readSwizzle); // move
+        ImageProxyView view = new ImageProxyView(proxy, readSwizzle); // move
 
         GraniteDevice device = GraniteDevice.make(
                 context, view, // move
@@ -199,7 +186,6 @@ public final class GraniteSurface extends Surface {
     public static GraniteSurface wrapBackendImage(RecordingContext context,
                                                   BackendImage backendImage,
                                                   @NonNull ImageInfo info,
-                                                  int surfaceOrigin,
                                                   @Nullable Runnable releaseFn,
                                                   @Nullable String label,
                                                   float textContrast) {
@@ -241,7 +227,7 @@ public final class GraniteSurface extends Surface {
                     info.colorType(), image.getDesc());
 
             @SharedPtr
-            ImageProxyView view = new ImageProxyView(proxy, surfaceOrigin, readSwizzle); // move
+            ImageProxyView view = new ImageProxyView(proxy, readSwizzle); // move
 
             GraniteDevice device = GraniteDevice.make(
                     context, view, // move

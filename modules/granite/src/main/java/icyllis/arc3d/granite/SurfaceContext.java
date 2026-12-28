@@ -27,8 +27,6 @@ import icyllis.arc3d.engine.Caps;
 import icyllis.arc3d.engine.ImageProxyView;
 import icyllis.arc3d.engine.Swizzle;
 
-import static icyllis.arc3d.engine.Engine.SurfaceOrigin;
-
 /**
  * Helper to orchestrate commands for a particular surface.
  * <p>
@@ -104,15 +102,6 @@ public class SurfaceContext implements AutoCloseable {
 
     public final boolean isMipmapped() {
         return mReadView.isMipmapped();
-    }
-
-    /**
-     * Read view and write view have the same origin.
-     *
-     * @see SurfaceOrigin
-     */
-    public final int getOrigin() {
-        return mReadView.getOrigin();
     }
 
     /**

@@ -276,6 +276,8 @@ public final class GLBuffer extends Buffer {
             return GL_SHADER_STORAGE_BUFFER;
         } else if ((mUsage & BufferUsageFlags.kUniform) != 0) {
             return GL_UNIFORM_BUFFER;
+        } else if ((mUsage & (BufferUsageFlags.kUniformTexel | BufferUsageFlags.kStorageTexel)) != 0) {
+            return GL_TEXTURE_BUFFER;
         } else if ((mUsage & BufferUsageFlags.kDrawIndirect) != 0) {
             return GL_DRAW_INDIRECT_BUFFER;
         } else if ((mUsage & BufferUsageFlags.kReadback) != 0) {
@@ -292,6 +294,8 @@ public final class GLBuffer extends Buffer {
             return GL_SHADER_STORAGE_BUFFER_BINDING;
         } else if ((mUsage & BufferUsageFlags.kUniform) != 0) {
             return GL_UNIFORM_BUFFER_BINDING;
+        } else if ((mUsage & (BufferUsageFlags.kUniformTexel | BufferUsageFlags.kStorageTexel)) != 0) {
+            return GL_TEXTURE_BUFFER_BINDING;
         } else if ((mUsage & BufferUsageFlags.kDrawIndirect) != 0) {
             return GL_DRAW_INDIRECT_BUFFER_BINDING;
         } else if ((mUsage & BufferUsageFlags.kReadback) != 0) {

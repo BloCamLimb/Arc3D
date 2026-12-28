@@ -21,8 +21,6 @@ package icyllis.arc3d.engine;
 
 import icyllis.arc3d.core.*;
 
-import static icyllis.arc3d.engine.Engine.SurfaceOrigin;
-
 /**
  * The {@code OpsRenderPass} is a series of commands (draws, clears, and discards), which all target the
  * same render target.
@@ -41,17 +39,15 @@ public abstract class OpsRenderPass {
     private int mDrawPipelineStatus = kNotConfigured_DrawPipelineStatus;
 
     protected GpuRenderTarget mRenderTarget;
-    protected int mSurfaceOrigin;
 
     private ImageProxy[] mGeomTextures = new ImageProxy[1];
 
     public OpsRenderPass() {
-        this(null, SurfaceOrigin.kUpperLeft);
+        this(null);
     }
 
-    public OpsRenderPass(GpuRenderTarget fs, int origin) {
+    public OpsRenderPass(GpuRenderTarget fs) {
         mRenderTarget = fs;
-        mSurfaceOrigin = origin;
     }
 
     public void begin() {
@@ -222,10 +218,9 @@ public abstract class OpsRenderPass {
         }
     }
 
-    protected void set(GpuRenderTarget renderTarget, int origin) {
+    protected void set(GpuRenderTarget renderTarget) {
         assert (mRenderTarget == null);
         mRenderTarget = renderTarget;
-        mSurfaceOrigin = origin;
     }
 
     protected abstract Device getDevice();

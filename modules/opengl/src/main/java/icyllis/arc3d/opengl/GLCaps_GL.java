@@ -490,7 +490,7 @@ public final class GLCaps_GL extends GLCaps {
         }
 
         // Format: BGR10_A2
-        {
+        /*{
             FormatInfo info = getFormatInfo(Engine.ImageFormat.kBGR10_A2);
             // both OpenGL and OpenGL ES do not have BGR10_A2 format;
             // but OpenGL accepts GL_BGRA as external format, use RGB10_A2 instead
@@ -517,7 +517,7 @@ public final class GLCaps_GL extends GLCaps {
                 ctInfo.mColorType = ColorInfo.CT_RGBA_1010102;
                 ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
             }
-        }
+        }*/
 
         // Format: COMPRESSED_RGB8_ETC2
         if (caps.OpenGL43 || caps.GL_ARB_ES3_compatibility) {

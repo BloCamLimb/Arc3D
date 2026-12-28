@@ -102,7 +102,6 @@ public class TextureUtils {
 
         proxy.ref();
         return new ImageProxyView(proxy, // move
-                Engine.SurfaceOrigin.kUpperLeft,
                 readSwizzle); // move
     }
 
@@ -196,7 +195,6 @@ public class TextureUtils {
         proxy.ref();
         actualColorType[0] = dstCT;
         return new ImageProxyView(proxy, // move
-                Engine.SurfaceOrigin.kUpperLeft,
                 readSwizzle); // move
     }
 

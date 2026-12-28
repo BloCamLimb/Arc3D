@@ -45,7 +45,7 @@ public interface Engine {
          */
         int kOpenGL = 0;
         /**
-         * Vulkan 1.1 to 1.3 (desktop and mobile)
+         * Vulkan 1.1 and above (desktop and mobile)
          */
         int kVulkan = 1;
         /**
@@ -61,16 +61,6 @@ public interface Engine {
                 default -> String.valueOf(value);
             };
         }
-    }
-
-    /**
-     * Image and Surfaces can be stored such that (0, 0) in texture space may correspond to
-     * either the upper-left or lower-left content pixel.
-     */
-    interface SurfaceOrigin {
-
-        int kUpperLeft = 0; // top left, Vulkan
-        int kLowerLeft = 1; // bottom left, OpenGL
     }
 
     /**
@@ -119,21 +109,18 @@ public interface Engine {
                 kRG16 = 6,
                 kRG16F = 7,
                 kRG32F = 8,
-                kRGB8 = 9,
-                kRGB16 = 10,
-                kRGBA8 = 11,
-                kRGBA16 = 12,
-                kRGBA16F = 13,
-                kRGBA32F = 14,
-                kRGBA8_sRGB = 15,
-                kBGRA8 = 16,
-                kBGRA8_sRGB = 17,
-                kB5_G6_R5 = 18,
-                kBGR5_A1 = 19,
-                kRGB10_A2 = 20,
-                kBGR10_A2 = 21,
-                kR11F_G11F_B10F = 22,
-                kRGB9_E5 = 23;
+                kRGBA8 = 9,
+                kRGBA16 = 10,
+                kRGBA16F = 11,
+                kRGBA32F = 12,
+                kRGBA8_sRGB = 13,
+                kBGRA8 = 14,
+                kBGRA8_sRGB = 15,
+                kB5_G6_R5 = 16,
+                kBGR5_A1 = 17,
+                kRGB10_A2 = 18,
+                kR11F_G11F_B10F = 19,
+                kRGB9_E5 = 20;
 
         int kLastPacked = kRGB9_E5;
 
@@ -177,8 +164,6 @@ public interface Engine {
                 case kRG16F:
                 case kRG32F:          return Color.COLOR_CHANNEL_FLAGS_RG;
 
-                case kRGB8:
-                case kRGB16:
                 case kB5_G6_R5:
                 case kR11F_G11F_B10F:
                 case kRGB9_E5:
@@ -196,7 +181,6 @@ public interface Engine {
                 case kBGRA8_sRGB:
                 case kBGR5_A1:
                 case kRGB10_A2:
-                case kBGR10_A2:
                 case kRGBA8_BC1:       return Color.COLOR_CHANNEL_FLAGS_RGBA;
 
                 case kS8:
@@ -248,8 +232,6 @@ public interface Engine {
                 case kRG16:           return 4;
                 case kRG16F:          return 4;
                 case kRG32F:          return 8;
-                case kRGB8:           return 3;
-                case kRGB16:          return 6;
                 case kRGBA8:          return 4;
                 case kRGBA16:         return 8;
                 case kRGBA16F:        return 8;
@@ -260,7 +242,6 @@ public interface Engine {
                 case kB5_G6_R5:       return 2;
                 case kBGR5_A1:        return 2;
                 case kRGB10_A2:       return 4;
-                case kBGR10_A2:       return 4;
                 case kR11F_G11F_B10F: return 4;
                 case kRGB9_E5:        return 4;
                 case kS8:             return 1;
@@ -327,6 +308,73 @@ public interface Engine {
             return format == kYUV8_P2_420 || format == kYUV8_P3_420;
         }
 
+        static short getReadSwizzle(@ColorInfo.ColorType int colorType, int format) {
+            int colorChannels = ColorInfo.colorTypeChannelFlags(colorType);
+            if (colorChannels == Color.COLOR_CHANNEL_FLAG_ALPHA) {
+                // alpha textures are always backed by red-only textures
+                assert channelFlags(format) == Color.COLOR_CHANNEL_FLAG_RED;
+                return Swizzle.make("000r");
+            } else if (colorChannels == Color.COLOR_CHANNEL_FLAG_GRAY) {
+                // gray textures are always backed by red-only textures
+                assert channelFlags(format) == Color.COLOR_CHANNEL_FLAG_RED;
+                // hardware expansion R to RGBA is (r, 0, 0, 1)
+                return Swizzle.make("rrra");
+            } else {
+                // nothing special
+                return Swizzle.RGBA;
+            }
+        }
+
+        static short getWriteSwizzle(@ColorInfo.ColorType int colorType, int format) {
+            int colorChannels = ColorInfo.colorTypeChannelFlags(colorType);
+            if (colorChannels == Color.COLOR_CHANNEL_FLAG_ALPHA) {
+                // alpha textures are always backed by red-only textures
+                assert channelFlags(format) == Color.COLOR_CHANNEL_FLAG_RED;
+                return Swizzle.make("a000");
+            } else if ((colorChannels & Color.COLOR_CHANNEL_FLAG_GRAY) != 0) {
+                return Swizzle.make("ggga");
+            } else {
+                // nothing special
+                return Swizzle.RGBA;
+            }
+        }
+
+        static int getPreferredFormat(@ColorInfo.ColorType int colorType) {
+            return switch (colorType) {
+                case ColorInfo.CT_UNKNOWN         -> kUnsupported;
+                case ColorInfo.CT_R_8             -> kR8;
+                case ColorInfo.CT_RG_88           -> kRG8;
+                case ColorInfo.CT_RGBA_8888       -> kRGBA8;
+                case ColorInfo.CT_R_16            -> kR16;
+                case ColorInfo.CT_RG_1616         -> kRG16;
+                case ColorInfo.CT_RGBA_16161616   -> kRGBA16;
+                case ColorInfo.CT_R_F16           -> kR16F;
+                case ColorInfo.CT_RG_F16          -> kRG16F;
+                case ColorInfo.CT_RGBA_F16        -> kRGBA16F;
+                case ColorInfo.CT_R_F32           -> kR32F;
+                case ColorInfo.CT_RG_F32          -> kRG32F;
+                case ColorInfo.CT_RGBA_F32        -> kRGBA32F;
+                case ColorInfo.CT_ALPHA_8         -> kR8;
+                case ColorInfo.CT_ALPHA_16        -> kR16;
+                case ColorInfo.CT_ALPHA_F16       -> kR16F;
+                case ColorInfo.CT_ALPHA_F32       -> kR32F;
+                case ColorInfo.CT_GRAY_8          -> kR8;
+                case ColorInfo.CT_GRAY_16         -> kR16;
+                case ColorInfo.CT_GRAY_F16        -> kR16F;
+                case ColorInfo.CT_GRAY_F32        -> kR32F;
+                case ColorInfo.CT_GRAY_ALPHA_88   -> kRGBA8;
+                case ColorInfo.CT_GRAY_ALPHA_1616 -> kRGBA16;
+                case ColorInfo.CT_GRAY_ALPHA_F16  -> kRGBA16F;
+                case ColorInfo.CT_GRAY_ALPHA_F32  -> kRGBA32F;
+                case ColorInfo.CT_BGR_565         -> kB5_G6_R5;
+                case ColorInfo.CT_BGRA_5551       -> kBGR5_A1;
+                case ColorInfo.CT_RGBA_1010102    -> kRGB10_A2;
+                case ColorInfo.CT_RGB_111110      -> kR11F_G11F_B10F;
+                case ColorInfo.CT_RGBE_9995       -> kRGB9_E5;
+                default -> throw new AssertionError(colorType);
+            };
+        }
+
         @Contract(pure = true)
         static @NonNull String toString(int format) {
             return switch (format) {
@@ -339,8 +387,6 @@ public interface Engine {
                 case kRG16 -> "RG16";
                 case kRG16F -> "RG16F";
                 case kRG32F -> "RG32F";
-                case kRGB8 -> "RGB8";
-                case kRGB16 -> "RGB16";
                 case kRGBA8 -> "RGBA8";
                 case kRGBA16 -> "RBGA16";
                 case kRGBA16F -> "RGBA16F";
@@ -351,7 +397,6 @@ public interface Engine {
                 case kB5_G6_R5 -> "B5_G6_R5";
                 case kBGR5_A1 -> "BGR5_A1";
                 case kRGB10_A2 -> "RGB10_A2";
-                case kBGR10_A2 -> "BGR10_A2";
                 case kR11F_G11F_B10F -> "R11F_G11F_B10F";
                 case kRGB9_E5 -> "RGB9_E5";
                 case kRGB8_ETC2 -> "RGB8_ETC2";
@@ -475,6 +520,14 @@ public interface Engine {
          * Shader storage buffer, may be combined with other type flags.
          */
         int kStorage = 1 << 6;
+        /**
+         * Uniform texel buffer.
+         */
+        int kUniformTexel = 1 << 7;
+        /**
+         * Storage texel buffer.
+         */
+        int kStorageTexel = 1 << 8;
 
         // Note: shader storage buffers may not be supported by the backend API.
 

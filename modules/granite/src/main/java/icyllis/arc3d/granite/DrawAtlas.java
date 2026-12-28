@@ -1199,9 +1199,7 @@ public class DrawAtlas implements AutoCloseable {
         if (texture == null) {
             return false;
         }
-        mPages[mNumActivePages].mTextureView = new ImageProxyView(texture, // move
-                Engine.SurfaceOrigin.kUpperLeft,
-                Swizzle.RGBA);
+        mPages[mNumActivePages].mTextureView = new ImageProxyView(texture); // move
 
         ++mNumActivePages;
         return true;
