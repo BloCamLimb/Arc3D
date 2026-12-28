@@ -26,6 +26,30 @@ import org.jspecify.annotations.Nullable;
 
 public class TextureUtils {
 
+    @ColorInfo.ColorType
+    private static int chooseFallback(@ColorInfo.ColorType int ct) {
+        return switch (ct) {
+            case ColorInfo.CT_R_16            -> ColorInfo.CT_R_F16;
+            case ColorInfo.CT_RG_1616         -> ColorInfo.CT_RG_F16;
+            case ColorInfo.CT_RGBA_16161616   -> ColorInfo.CT_RGBA_F16;
+            case ColorInfo.CT_R_F32           -> ColorInfo.CT_R_F16;
+            case ColorInfo.CT_RG_F32          -> ColorInfo.CT_RG_F16;
+            case ColorInfo.CT_RGBA_F32        -> ColorInfo.CT_RGBA_F16;
+            case ColorInfo.CT_ALPHA_16        -> ColorInfo.CT_ALPHA_F16;
+            case ColorInfo.CT_ALPHA_F32       -> ColorInfo.CT_ALPHA_F16;
+            case ColorInfo.CT_GRAY_16         -> ColorInfo.CT_GRAY_F16;
+            case ColorInfo.CT_GRAY_F32        -> ColorInfo.CT_GRAY_F16;
+            case ColorInfo.CT_GRAY_ALPHA_1616 -> ColorInfo.CT_GRAY_ALPHA_F16;
+            case ColorInfo.CT_GRAY_ALPHA_F32  -> ColorInfo.CT_GRAY_ALPHA_F16;
+            case ColorInfo.CT_BGR_565         -> ColorInfo.CT_RGBA_8888;
+            case ColorInfo.CT_BGRA_5551       -> ColorInfo.CT_RGBA_8888;
+            case ColorInfo.CT_RGBA_1010102    -> ColorInfo.CT_RGBA_F16;
+            case ColorInfo.CT_RGB_111110      -> ColorInfo.CT_RGBA_F16;
+            case ColorInfo.CT_RGBE_9995       -> ColorInfo.CT_RGBA_F16;
+            default -> ct;
+        };
+    }
+
     @Nullable
     public static @SharedPtr ImageProxyView makeGeneratorProxyView(
             RecordingContext context,
@@ -52,8 +76,7 @@ public class TextureUtils {
                 Engine.ImageUsageFlags.kSampled
         );
         if (desc == null) {
-            //TODO better handling fallback: such as UNORM16 to F16 first
-            dstCT = ColorInfo.CT_RGBA_8888;
+            dstCT = chooseFallback(dstCT);
             desc = caps.getDefaultColorImageDesc(
                     Engine.ImageType.k2D,
                     dstCT,
@@ -64,13 +87,11 @@ public class TextureUtils {
                     Engine.ImageUsageFlags.kSampled
             );
         }
-        assert desc != null;
+        if (desc == null) {
+            return null;
+        }
 
         short readSwizzle = Engine.ImageFormat.getReadSwizzle(dstCT, desc.getViewFormat());
-        // If the color type is alpha-only, propagate the alpha value to the other channels.
-        if (ColorInfo.colorTypeIsAlphaOnly(dstCT)) {
-            readSwizzle = Swizzle.concat(readSwizzle, Swizzle.AAAA);
-        }
 
         @SharedPtr
         ImageProxy proxy = ImageProxy.make(
@@ -140,8 +161,7 @@ public class TextureUtils {
                 Engine.ImageUsageFlags.kSampled
         );
         if (desc == null) {
-            //TODO better handling fallback: such as UNORM16 to F16 first
-            dstCT = ColorInfo.CT_RGBA_8888;
+            dstCT = chooseFallback(dstCT);
             desc = caps.getDefaultColorImageDesc(
                     Engine.ImageType.k2D,
                     dstCT,
@@ -152,13 +172,11 @@ public class TextureUtils {
                     Engine.ImageUsageFlags.kSampled
             );
         }
-        assert desc != null;
+        if (desc == null) {
+            return null;
+        }
 
         short readSwizzle = Engine.ImageFormat.getReadSwizzle(dstCT, desc.getViewFormat());
-        // If the color type is alpha-only, propagate the alpha value to the other channels.
-        if (ColorInfo.colorTypeIsAlphaOnly(dstCT)) {
-            readSwizzle = Swizzle.concat(readSwizzle, Swizzle.AAAA);
-        }
 
         @SharedPtr
         ImageProxy proxy = ImageProxy.make(

@@ -129,6 +129,13 @@ public class ImageUploadTask extends Task {
             return null;
         }
 
+        if (ColorInfo.colorTypeChannelFlags(dstColorType) ==
+                (Color.COLOR_CHANNEL_FLAG_GRAY | Color.COLOR_CHANNEL_FLAG_ALPHA)) {
+            dstColorType = Engine.ImageFormat.getDefaultColorType(imageProxy.getDesc().getViewFormat());
+        } else {
+            assert Engine.ImageFormat.bytesPerBlock(imageProxy.getDesc().getViewFormat()) == ColorInfo.bytesPerPixel(dstColorType);
+        }
+
         int bpp = ColorInfo.bytesPerPixel(dstColorType);
 
         long[] mipOffsetsAndRowBytes = new long[2 + 2];
@@ -224,6 +231,13 @@ public class ImageUploadTask extends Task {
                 dstColorType == ColorInfo.CT_UNKNOWN) {
             imageProxy.unref();
             return null;
+        }
+
+        if (ColorInfo.colorTypeChannelFlags(dstColorType) ==
+                (Color.COLOR_CHANNEL_FLAG_GRAY | Color.COLOR_CHANNEL_FLAG_ALPHA)) {
+            dstColorType = Engine.ImageFormat.getDefaultColorType(imageProxy.getDesc().getViewFormat());
+        } else {
+            assert Engine.ImageFormat.bytesPerBlock(imageProxy.getDesc().getViewFormat()) == ColorInfo.bytesPerPixel(dstColorType);
         }
 
         int bpp = ColorInfo.bytesPerPixel(dstColorType);
