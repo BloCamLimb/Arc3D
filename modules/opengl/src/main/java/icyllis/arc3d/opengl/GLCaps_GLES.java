@@ -316,14 +316,6 @@ public final class GLCaps_GLES extends GLCaps {
             info.mFlags |= msaaRenderFlags;
             info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             info.mInternalFormatForTexture = GL_BGRA8_EXT;
-
-            info.mColorTypeInfos = new ColorTypeInfo[1];
-            // Format: BGRA8, Surface: kBGRA_8888
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_RGBA_8888;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-            }
         }
 
         // Format: BGR5_A1
@@ -348,14 +340,6 @@ public final class GLCaps_GLES extends GLCaps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_RGB5_A1;
-
-            info.mColorTypeInfos = new ColorTypeInfo[1];
-            // Format: BGR5_A1, Surface: kBGRA_5551
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_BGRA_5551;
-                ctInfo.mFlags = ColorTypeInfo.kRenderable_Flag;
-            }
         }
 
         // Format: COMPRESSED_RGB8_ETC2
@@ -395,8 +379,6 @@ public final class GLCaps_GLES extends GLCaps {
                 info.mColorSampleCounts[0] = 1;
             }
         }
-
-        initColorTypeFormatTable();
     }
 
     @Override

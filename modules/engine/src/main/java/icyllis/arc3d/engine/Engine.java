@@ -375,6 +375,37 @@ public interface Engine {
             };
         }
 
+        static boolean isFormatCompatible(@ColorInfo.ColorType int colorType, int format) {
+            if (colorType == ColorInfo.CT_UNKNOWN) {
+                return false;
+            }
+            return getPreferredFormat(colorType) == format;
+        }
+
+        @ColorInfo.ColorType
+        static int getDefaultColorType(int format) {
+            return switch (format) {
+                case kR8 -> ColorInfo.CT_R_8;
+                case kR16 -> ColorInfo.CT_R_16;
+                case kR16F -> ColorInfo.CT_R_F16;
+                case kR32F -> ColorInfo.CT_R_F32;
+                case kRG8 -> ColorInfo.CT_RG_88;
+                case kRG16 -> ColorInfo.CT_RG_1616;
+                case kRG16F -> ColorInfo.CT_RG_F16;
+                case kRG32F -> ColorInfo.CT_RG_F32;
+                case kRGBA8 -> ColorInfo.CT_RGBA_8888;
+                case kRGBA16 -> ColorInfo.CT_RGBA_16161616;
+                case kRGBA16F -> ColorInfo.CT_RGBA_F16;
+                case kRGBA32F -> ColorInfo.CT_RGBA_F32;
+                case kB5_G6_R5 -> ColorInfo.CT_BGR_565;
+                case kBGR5_A1 -> ColorInfo.CT_BGRA_5551;
+                case kRGB10_A2 -> ColorInfo.CT_RGBA_1010102;
+                case kR11F_G11F_B10F -> ColorInfo.CT_RGB_111110;
+                case kRGB9_E5 -> ColorInfo.CT_RGBE_9995;
+                default -> ColorInfo.CT_UNKNOWN;
+            };
+        }
+
         @Contract(pure = true)
         static @NonNull String toString(int format) {
             return switch (format) {
@@ -451,8 +482,56 @@ public interface Engine {
         int kCount = 6;
     }
 
-    interface ImageCreateFlags {
+    interface ImageUsageFlags {
 
+        /**
+         * Can be copied into another image or buffer.
+         */
+        int kCopySrc = 0x01;
+        /**
+         * Can be the copy target of another image or buffer.
+         */
+        int kCopyDst = 0x02;
+        /**
+         * Used to say whether an image can be a sampled image (i.e. a texture). This is not
+         * compatible with {@link #kMemoryless}.
+         * <p>
+         * A valid ImageUsageFlags should have at least one of {@link #kSampled},
+         * {@link #kStorage} and {@link #kRenderable} set.
+         */
+        int kSampled = 0x04;
+        /**
+         * Used to say whether an image can be a storage image. This is not compatible with
+         * {@link #kMemoryless}.
+         */
+        int kStorage = 0x08;
+        /**
+         * Used to say whether an image can be used as color or depth/stencil attachments.
+         */
+        int kRenderable = 0x10;
+        /**
+         * Used to say whether a sampled image is compatible with linear filtering.
+         * Requires {@link #kSampled}.
+         */
+        int kFilterable = 0x20;
+        /**
+         * Used to create memoryless images, especially for MSAA attachments. If so,
+         * load op must NOT be {@link LoadOp#kLoad} and store op must NOT be
+         * {@link StoreOp#kStore}, and rendering may be efficient on TBDR GPU.
+         * This is also known as discardable and transient attachments.
+         * <p>
+         * Note: Memoryless must be {@link #kRenderable} and must NOT be either
+         * {@link #kSampled} or {@link #kStorage}.
+         */
+        int kMemoryless = 0x40;
+        /**
+         * Used to say whether image is backed by protected memory. Protected when set, otherwise
+         * not protected. Vulkan only.
+         *
+         * @see <a href="https://github.com/KhronosGroup/Vulkan-Guide/blob/master/chapters/protected.adoc">
+         * Protected Memory</a>
+         */
+        int kProtected = 0x80;
     }
 
     /**

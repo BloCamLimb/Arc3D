@@ -19,6 +19,7 @@
 
 package icyllis.arc3d.engine;
 
+import icyllis.arc3d.core.ColorInfo;
 import icyllis.arc3d.core.RawPtr;
 import icyllis.arc3d.core.RefCnt;
 import icyllis.arc3d.core.SharedPtr;
@@ -250,12 +251,13 @@ public final class ImageProxy extends RefCnt {
     @SharedPtr
     public static ImageProxy make(@NonNull Context context,
                                   int imageType,
-                                  int colorType,
+                                  @ColorInfo.ColorType int colorType,
                                   int width, int height,
                                   int depthOrArraySize,
+                                  boolean mipmapped,
                                   int imageFlags) {
         var desc = context.getCaps().getDefaultColorImageDesc(imageType, colorType, width, height, depthOrArraySize,
-                imageFlags);
+                mipmapped, imageFlags);
         if (desc == null) {
             return null;
         }

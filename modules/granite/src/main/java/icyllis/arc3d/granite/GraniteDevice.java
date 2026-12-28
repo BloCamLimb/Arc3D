@@ -22,7 +22,6 @@ package icyllis.arc3d.granite;
 import icyllis.arc3d.core.*;
 import icyllis.arc3d.fastutil.objects.ObjectArrayList;
 import icyllis.arc3d.engine.Engine;
-import icyllis.arc3d.engine.ISurface;
 import icyllis.arc3d.engine.ImageDesc;
 import icyllis.arc3d.engine.ImageProxy;
 import icyllis.arc3d.engine.ImageProxyView;
@@ -146,8 +145,8 @@ public final class GraniteDevice extends Device {
         int backingWidth = deviceInfo.width();
         int backingHeight = deviceInfo.height();
         if (!exact) {
-            backingWidth = ISurface.getApproxSize(backingWidth);
-            backingHeight = ISurface.getApproxSize(backingHeight);
+            backingWidth = TextureUtils.getApproxSize(backingWidth);
+            backingHeight = TextureUtils.getApproxSize(backingHeight);
         }
 
         ImageDesc desc = context.getCaps().getDefaultColorImageDesc(
@@ -156,7 +155,8 @@ public final class GraniteDevice extends Device {
                 backingWidth,
                 backingHeight,
                 1,
-                (mipmapped ? ISurface.FLAG_MIPMAPPED : 0) | ISurface.FLAG_SAMPLED_IMAGE | ISurface.FLAG_RENDERABLE);
+                mipmapped,
+                Engine.ImageUsageFlags.kSampled | Engine.ImageUsageFlags.kRenderable);
         if (desc == null) {
             return null;
         }
@@ -166,8 +166,8 @@ public final class GraniteDevice extends Device {
         if (target == null) {
             return null;
         }
-        short readSwizzle = context.getCaps().getReadSwizzle(
-                deviceInfo.colorType(), desc);
+        short readSwizzle = Engine.ImageFormat.getReadSwizzle(
+                deviceInfo.colorType(), desc.getViewFormat());
 
         return make(context, new ImageProxyView(target, // move
                         readSwizzle), // move

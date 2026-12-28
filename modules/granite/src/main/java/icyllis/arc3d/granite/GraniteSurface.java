@@ -27,7 +27,6 @@ import icyllis.arc3d.core.RefCnt;
 import icyllis.arc3d.core.SharedPtr;
 import icyllis.arc3d.engine.BackendImage;
 import icyllis.arc3d.engine.Engine;
-import icyllis.arc3d.engine.ISurface;
 import icyllis.arc3d.engine.ImageDesc;
 import icyllis.arc3d.engine.ImageProxy;
 import icyllis.arc3d.engine.ImageProxyView;
@@ -156,7 +155,8 @@ public final class GraniteSurface extends Surface {
                 info.width(),
                 info.height(),
                 1,
-                ISurface.FLAG_RENDERABLE);
+                false,
+                Engine.ImageUsageFlags.kRenderable);
         if (desc == null) {
             return null;
         }
@@ -164,8 +164,8 @@ public final class GraniteSurface extends Surface {
         @SharedPtr
         ImageProxy proxy = ImageProxy.wrapGLDefaultFramebuffer(desc); // move
 
-        short readSwizzle = context.getCaps().getReadSwizzle(
-                info.colorType(), desc);
+        short readSwizzle = Engine.ImageFormat.getReadSwizzle(
+                info.colorType(), desc.getViewFormat());
 
         @SharedPtr
         ImageProxyView view = new ImageProxyView(proxy, readSwizzle); // move
@@ -202,8 +202,11 @@ public final class GraniteSurface extends Surface {
                 return null;
             }
 
-            if (!context.getCaps().isRenderableFormat(info.colorType(),
-                    backendImage.getImageFormat(), backendImage.getSampleCount(), false)) {
+            if (!Engine.ImageFormat.isFormatCompatible(info.colorType(), backendImage.getImageFormat())) {
+                return null;
+            }
+
+            if (!context.getCaps().isSupported(backendImage.getDesc(), Engine.ImageUsageFlags.kRenderable)) {
                 return null;
             }
 
@@ -223,8 +226,8 @@ public final class GraniteSurface extends Surface {
             @SharedPtr
             ImageProxy proxy = ImageProxy.wrap(image); // move
 
-            short readSwizzle = context.getCaps().getReadSwizzle(
-                    info.colorType(), image.getDesc());
+            short readSwizzle = Engine.ImageFormat.getReadSwizzle(
+                    info.colorType(), image.getDesc().getViewFormat());
 
             @SharedPtr
             ImageProxyView view = new ImageProxyView(proxy, readSwizzle); // move

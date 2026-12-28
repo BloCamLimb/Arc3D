@@ -214,7 +214,7 @@ public final class ImageProxyCache {
         return texture;
     }*/
 
-    @Deprecated
+    /*@Deprecated
     private static final class PixelsCallback implements SurfaceProxy.LazyInstantiateCallback {
 
         private Pixels mPixels;
@@ -235,7 +235,7 @@ public final class ImageProxyCache {
                 int sampleCount,
                 int surfaceFlags,
                 String label) {
-            /*@SharedPtr
+            *//*@SharedPtr
             Image texture = provider.createTexture(
                     width, height,
                     format,
@@ -245,7 +245,7 @@ public final class ImageProxyCache {
                     mSrcColorType,
                     mPixels.getRowStride(),
                     mPixels.getAddress(),
-                    label);*/
+                    label);*//*
             close();
             //return new SurfaceProxy.LazyCallbackResult(texture);
             return null;
@@ -255,7 +255,7 @@ public final class ImageProxyCache {
         public void close() {
             mPixels = RefCnt.move(mPixels);
         }
-    }
+    }*/
 
     /*
      * @see ISurface#FLAG_BUDGETED
@@ -321,7 +321,7 @@ public final class ImageProxyCache {
         return null;
     }*/
 
-    @Deprecated
+    /*@Deprecated
     @Nullable
     @SharedPtr
     public RenderTargetProxy wrapBackendRenderTarget(BackendRenderTarget backendRenderTarget,
@@ -330,7 +330,7 @@ public final class ImageProxyCache {
             return null;
         }
 
-        /*// This is only supported on a direct Context.
+        // This is only supported on a direct Context.
         if (mDirect == null) {
             return null;
         }
@@ -342,11 +342,11 @@ public final class ImageProxyCache {
             return null;
         }
 
-        return new RenderTargetProxy(fsr, 0);*/
+        return new RenderTargetProxy(fsr, 0);
         return null;
-    }
+    }*/
 
-    /**
+    /*
      * Creates a texture that will be instantiated by a user-supplied callback during flush.
      * The width and height must either both be greater than 0 or both less than or equal to zero. A
      * non-positive value is a signal that the width height are currently unknown. The texture will
@@ -359,7 +359,7 @@ public final class ImageProxyCache {
      * @see ISurface#FLAG_READ_ONLY
      * @see ISurface#FLAG_SKIP_ALLOCATOR
      */
-    @Deprecated
+    /*@Deprecated
     @Nullable
     @SharedPtr
     public ImageProxy createLazyTexture(BackendFormat format,
@@ -388,7 +388,7 @@ public final class ImageProxyCache {
         //FIXME
         //return new ImageProxy(format, width, height, surfaceFlags, callback);
         return null;
-    }
+    }*/
 
     public boolean isDeferredProvider() {
         return false;

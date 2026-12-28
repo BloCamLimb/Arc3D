@@ -94,7 +94,7 @@ public final class RenderPassTask extends Task {
                             depthBits, stencilBits,
                             colorTarget.getWidth(), colorTarget.getHeight(),
                             colorTarget.getSampleCount(),
-                            ISurface.FLAG_RENDERABLE | ISurface.FLAG_MEMORYLESS
+                            Engine.ImageUsageFlags.kRenderable | Engine.ImageUsageFlags.kMemoryless
                     );
             assert depthStencilImageDesc != null;
             var depthStencilDesc = renderPassDesc.mDepthStencilAttachment;

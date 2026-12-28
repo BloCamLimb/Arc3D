@@ -42,7 +42,7 @@ public final class FramebufferDesc {
      */
     @ApiStatus.Internal
     public static final
-    int FLAG_GL_WRAP_DEFAULT_FB = ISurface.FLAG_PROTECTED << 4;
+    int FLAG_GL_WRAP_DEFAULT_FB = 0x1000;
     /**
      * This means the render target is multi-sampled, and internally holds a non-msaa image
      * for resolving into. The render target resolves itself by blit-ting into this internal
@@ -51,14 +51,14 @@ public final class FramebufferDesc {
      */
     @ApiStatus.Internal
     public static final
-    int FLAG_MANUAL_MSAA_RESOLVE = ISurface.FLAG_PROTECTED << 5;
+    int FLAG_MANUAL_MSAA_RESOLVE = 0x2000;
     /**
      * This is a Vulkan only flag. It tells us that the internal render target is wrapping a raw
      * Vulkan secondary command buffer. RT only.
      */
     @ApiStatus.Internal
     public static final
-    int FLAG_VK_WRAP_SECONDARY_CB = ISurface.FLAG_PROTECTED << 6;
+    int FLAG_VK_WRAP_SECONDARY_CB = 0x4000;
 
     @Immutable
     public static final class AttachmentDesc {

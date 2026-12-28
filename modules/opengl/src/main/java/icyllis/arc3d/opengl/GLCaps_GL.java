@@ -433,14 +433,6 @@ public final class GLCaps_GL extends GLCaps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_RGBA8;
-
-            info.mColorTypeInfos = new ColorTypeInfo[1];
-            // Format: BGRA8, Surface: kBGRA_8888
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_RGBA_8888;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-            }
         }
 
         // Format: BGR5_A1
@@ -477,47 +469,7 @@ public final class GLCaps_GL extends GLCaps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_RGB5_A1;
-
-            if ((info.mFlags & FormatInfo.TEXTURABLE_FLAG) != 0) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: BGR5_A1, Surface: kBGRA_5551
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_BGRA_5551;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-            }
         }
-
-        // Format: BGR10_A2
-        /*{
-            FormatInfo info = getFormatInfo(Engine.ImageFormat.kBGR10_A2);
-            // both OpenGL and OpenGL ES do not have BGR10_A2 format;
-            // but OpenGL accepts GL_BGRA as external format, use RGB10_A2 instead
-            info.mInternalFormatForRenderbuffer = GL_RGB10_A2;
-
-            info.mDefaultExternalFormat = GL_BGRA;
-            info.mDefaultExternalType = GL_UNSIGNED_INT_2_10_10_10_REV;
-            info.mExternalType = GL_UNSIGNED_INT_2_10_10_10_REV;
-            info.mExternalTexImageFormat = GL_BGRA;
-            info.mExternalReadFormat = GL_BGRA;
-
-            info.mDefaultColorType = ColorInfo.CT_RGBA_1010102;
-            info.mFlags = FormatInfo.TEXTURABLE_FLAG | FormatInfo.TRANSFERS_FLAG;
-            info.mFlags |= msaaRenderFlags;
-            if (mTexStorageSupport) {
-                info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
-            }
-            info.mInternalFormatForTexture = GL_RGB10_A2;
-
-            info.mColorTypeInfos = new ColorTypeInfo[1];
-            // Format: RGB10_A2, Surface: kBGRA_1010102
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_RGBA_1010102;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-            }
-        }*/
 
         // Format: COMPRESSED_RGB8_ETC2
         if (caps.OpenGL43 || caps.GL_ARB_ES3_compatibility) {
@@ -577,8 +529,6 @@ public final class GLCaps_GL extends GLCaps {
                 info.mColorSampleCounts[0] = 1;
             }
         }
-
-        initColorTypeFormatTable();
     }
 
     @Override

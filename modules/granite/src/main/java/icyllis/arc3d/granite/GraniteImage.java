@@ -27,7 +27,6 @@ import icyllis.arc3d.core.Rect2ic;
 import icyllis.arc3d.core.RefCnt;
 import icyllis.arc3d.core.SharedPtr;
 import icyllis.arc3d.fastutil.objects.ObjectArrayList;
-import icyllis.arc3d.engine.ISurface;
 import icyllis.arc3d.engine.ImageProxy;
 import icyllis.arc3d.engine.ImageProxyView;
 import icyllis.arc3d.granite.task.CopyImageTask;
@@ -98,12 +97,12 @@ public final class GraniteImage extends Image {
         int width = subset.width();
         int height = subset.height();
         if (approxFit) {
-            width = ISurface.getApproxSize(width);
-            height = ISurface.getApproxSize(height);
+            width = TextureUtils.getApproxSize(width);
+            height = TextureUtils.getApproxSize(height);
         }
         var dstDesc = rc.getCaps().getImageDescForSampledCopy(
                 srcView.getProxy().getDesc(), width, height, 1,
-                mipmapped ? ISurface.FLAG_MIPMAPPED : 0
+                mipmapped
         );
 
         @SharedPtr

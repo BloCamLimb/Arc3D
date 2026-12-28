@@ -606,22 +606,10 @@ public abstract class Device implements Engine {
                                                 byte colorOps,
                                                 byte stencilOps,
                                                 float[] clearColor,
-                                                Set<SurfaceProxy> sampledTextures,
                                                 int pipelineFlags) {
         mStats.incRenderPasses();
-        return onGetOpsRenderPass(writeView, contentBounds,
-                colorOps, stencilOps, clearColor,
-                sampledTextures, pipelineFlags);
+        return null;
     }
-
-    @Deprecated
-    protected abstract OpsRenderPass onGetOpsRenderPass(ImageProxyView writeView,
-                                                        Rect2i contentBounds,
-                                                        byte colorOps,
-                                                        byte stencilOps,
-                                                        float[] clearColor,
-                                                        Set<SurfaceProxy> sampledTextures,
-                                                        int pipelineFlags);
 
     /**
      * Resolves MSAA. The resolve rectangle must already be in the native destination space.

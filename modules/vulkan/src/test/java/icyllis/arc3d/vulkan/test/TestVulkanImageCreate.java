@@ -52,7 +52,8 @@ public class TestVulkanImageCreate {
                     Engine.ImageType.k2D,
                     ColorInfo.CT_RGBA_8888,
                     1024, 1024, 1,
-                    ISurface.FLAG_SAMPLED_IMAGE
+                    false,
+                    Engine.ImageUsageFlags.kSampled
             );
             if (imageDesc != null) {
                 @SharedPtr

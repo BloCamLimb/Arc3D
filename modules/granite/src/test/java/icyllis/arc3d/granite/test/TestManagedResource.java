@@ -407,7 +407,8 @@ public class TestManagedResource {
                     ColorInfo.CT_RGBA_8888,
                     x[0], y[0],
                     1,
-                    ISurface.FLAG_MIPMAPPED | ISurface.FLAG_SAMPLED_IMAGE
+                    true,
+                    Engine.ImageUsageFlags.kSampled
             );
 
             Image texture = context.getResourceProvider().createNewImage(

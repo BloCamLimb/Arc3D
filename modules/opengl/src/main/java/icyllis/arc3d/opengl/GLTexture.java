@@ -22,7 +22,6 @@ package icyllis.arc3d.opengl;
 import icyllis.arc3d.core.ColorInfo;
 import icyllis.arc3d.core.SharedPtr;
 import icyllis.arc3d.engine.Engine;
-import icyllis.arc3d.engine.ISurface;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
@@ -49,10 +48,6 @@ public final class GLTexture extends GLImage {
         assert (GLUtil.glFormatToImageFormat(desc.mGLFormat) != Engine.ImageFormat.kUnsupported);
 
         mHandle = handle;
-
-        if (GLUtil.glFormatIsCompressed(desc.mGLFormat)) {
-            mFlags |= ISurface.FLAG_READ_ONLY;
-        }
 
         if (!wrapped) {
             getGLMutableState().mMaxMipmapLevel = getMipLevelCount() - 1;

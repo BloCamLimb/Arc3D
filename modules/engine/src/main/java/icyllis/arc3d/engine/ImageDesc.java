@@ -23,6 +23,7 @@ import icyllis.arc3d.core.Color;
 import icyllis.arc3d.core.ColorInfo;
 import icyllis.arc3d.core.Immutable;
 import org.lwjgl.system.NativeType;
+import icyllis.arc3d.engine.Engine.ImageUsageFlags;
 
 /**
  * Contains backend-specific parameters used to create GPU images, which are:
@@ -139,25 +140,25 @@ public abstract class ImageDesc {
      * @return true if this image can be used as textures
      */
     public final boolean isSampledImage() {
-        return (mFlags & ISurface.FLAG_SAMPLED_IMAGE) != 0;
+        return (mFlags & ImageUsageFlags.kSampled) != 0;
     }
 
     /**
      * @return true if this image can be used as storage images.
      */
     public final boolean isStorageImage() {
-        return (mFlags & ISurface.FLAG_STORAGE_IMAGE) != 0;
+        return (mFlags & ImageUsageFlags.kStorage) != 0;
     }
 
     /**
      * @return true if this image can be used as color and depth/stencil attachments
      */
     public final boolean isRenderable() {
-        return (mFlags & ISurface.FLAG_RENDERABLE) != 0;
+        return (mFlags & ImageUsageFlags.kRenderable) != 0;
     }
 
     public final boolean isProtected() {
-        return (mFlags & ISurface.FLAG_PROTECTED) != 0;
+        return (mFlags & ImageUsageFlags.kProtected) != 0;
     }
 
     /**

@@ -30,11 +30,9 @@ import icyllis.arc3d.core.SharedPtr;
 import icyllis.arc3d.fastutil.objects.ObjectArrayList;
 import icyllis.arc3d.engine.Caps;
 import icyllis.arc3d.engine.Engine;
-import icyllis.arc3d.engine.ISurface;
 import icyllis.arc3d.engine.ImageDesc;
 import icyllis.arc3d.engine.ImageProxy;
 import icyllis.arc3d.engine.ImageProxyView;
-import icyllis.arc3d.engine.Swizzle;
 import icyllis.arc3d.granite.task.ImageUploadTask;
 import icyllis.arc3d.granite.task.RenderPassTask;
 import org.intellij.lang.annotations.MagicConstant;
@@ -1181,8 +1179,9 @@ public class DrawAtlas implements AutoCloseable {
                 mColorType,
                 mTextureWidth, mTextureHeight,
                 1,
-                ISurface.FLAG_SAMPLED_IMAGE |
-                        (mUseStorageTextures ? ISurface.FLAG_STORAGE_IMAGE : 0)
+                false,
+                Engine.ImageUsageFlags.kSampled |
+                        (mUseStorageTextures ? Engine.ImageUsageFlags.kStorage : 0)
         );
         if (desc == null) {
             return false;

@@ -21,9 +21,11 @@ package icyllis.arc3d.opengl;
 
 import icyllis.arc3d.core.ColorInfo;
 import icyllis.arc3d.engine.*;
+import icyllis.arc3d.fastutil.ints.IntArrays;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import icyllis.arc3d.engine.Engine.ImageFormat;
+import icyllis.arc3d.engine.Engine.ImageUsageFlags;
 
 import java.util.*;
 
@@ -77,7 +79,6 @@ public abstract class GLCaps extends Caps {
     /**
      * OpenGL texture format table.
      */
-    //TODO finally move this to base class
     final FormatInfo[] mFormatTable =
             new FormatInfo[ImageFormat.kLastColor + 1];
 
@@ -85,8 +86,6 @@ public abstract class GLCaps extends Caps {
      * Map {@link ColorInfo}.CT_XXX to {@link ImageFormat}.
      * May contain {@link ImageFormat#kUnsupported}.
      */
-    private final int[] mColorTypeToFormat =
-            new int[ColorInfo.CT_COUNT];
     private final GLBackendFormat[] mCompressionTypeToBackendFormat =
             new GLBackendFormat[ColorInfo.COMPRESSION_COUNT];
 
@@ -130,31 +129,6 @@ public abstract class GLCaps extends Caps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_R8;
-
-            info.mColorTypeInfos = new ColorTypeInfo[3];
-            // Format: R8, Surface: kR_8
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_R_8;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-            }
-
-            // Format: R8, Surface: kAlpha_8
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_ALPHA_8;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                ctInfo.mReadSwizzle = Swizzle.make("000r");
-                ctInfo.mWriteSwizzle = Swizzle.make("a000");
-            }
-
-            // Format: R8, Surface: kGray_8
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[2] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_GRAY_8;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                ctInfo.mReadSwizzle = Swizzle.make("rrr1");
-            }
         }
 
         // Format: RG8
@@ -177,62 +151,7 @@ public abstract class GLCaps extends Caps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_RG8;
-
-            info.mColorTypeInfos = new ColorTypeInfo[2];
-            // Format: RG8, Surface: kRG_88
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_RG_88;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-            }
-
-            // Added by Arc3D, this is useful for grayscale PNG image rendering.
-            // Format: RG8, Surface: kGrayAlpha_88
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_GRAY_ALPHA_88;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                ctInfo.mReadSwizzle = Swizzle.make("rrrg");
-            }
         }
-
-        // Format: RGB8
-        /*{
-            FormatInfo info = getFormatInfo(ImageFormat.kRGB8);
-            info.mInternalFormatForRenderbuffer = GL_RGB8;
-
-            info.mDefaultExternalFormat = GL_RGB;
-            info.mDefaultExternalType = GL_UNSIGNED_BYTE;
-            info.mExternalType = GL_UNSIGNED_BYTE;
-            info.mExternalTexImageFormat = GL_RGB;
-            info.mExternalReadFormat = GL_RGB;
-            // Not guaranteed by ES
-            info.mRequiresImplementationReadQuery = isGLES;
-
-            info.mDefaultColorType = ColorInfo.CT_UNKNOWN;
-            info.mFlags = FormatInfo.TEXTURABLE_FLAG | FormatInfo.TRANSFERS_FLAG;
-            // OpenGL ES requires RGB8 to be a color-renderable format,
-            // but OpenGL does not require it to be a renderbuffer-compatible format
-            // this flag only allows it to be used as a framebuffer attachment
-            if (isGLES) {
-                info.mFlags |= msaaRenderFlags;
-            } else {
-                info.mFlags |= nonMSAARenderFlags;
-            }
-            if (texStorageSupported) {
-                info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
-            }
-            info.mInternalFormatForTexture = GL_RGB8;
-
-            *//*info.mColorTypeInfos = new ColorTypeInfo[1];
-            // Format: RGB8, Surface: kRGB_888
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_RGB_888;
-                // disallow rendering to this format
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-            }*//*
-        }*/
 
         // Format: RGBA8
         {
@@ -253,23 +172,6 @@ public abstract class GLCaps extends Caps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_RGBA8;
-
-            info.mColorTypeInfos = new ColorTypeInfo[1];
-            // Format: RGBA8, Surface: kRGBA_8888
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_RGBA_8888;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-            }
-
-            /*// Format: RGBA8, Surface: kRGBX_8888
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_RGBX_8888;
-                // disallow rendering to this format
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                ctInfo.mReadSwizzle = Swizzle.RGB1;
-            }*/
         }
 
         // Format: R16
@@ -294,34 +196,6 @@ public abstract class GLCaps extends Caps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_R16;
-
-            if ((info.mFlags & FormatInfo.TEXTURABLE_FLAG) != 0) {
-                info.mColorTypeInfos = new ColorTypeInfo[3];
-
-                // Format: R16, Surface: kR_16
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_R_16;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-
-                // Format: R16, Surface: kAlpha_16
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_ALPHA_16;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                    ctInfo.mReadSwizzle = Swizzle.make("000r");
-                    ctInfo.mWriteSwizzle = Swizzle.make("a000");
-                }
-
-                // Format: R16, Surface: kGray_16
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[2] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_GRAY_16;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                    ctInfo.mReadSwizzle = Swizzle.make("rrr1");
-                }
-            }
         }
 
         // Format: RG16
@@ -346,63 +220,7 @@ public abstract class GLCaps extends Caps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_RG16;
-
-            if ((info.mFlags & FormatInfo.TEXTURABLE_FLAG) != 0) {
-                info.mColorTypeInfos = new ColorTypeInfo[2];
-                // Format: RG16, Surface: kRG_1616
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RG_1616;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-
-                // Added by Arc3D, this is useful for grayscale PNG image rendering.
-                // Format: RG16, Surface: kGrayAlpha_1616
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_GRAY_ALPHA_1616;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                    ctInfo.mReadSwizzle = Swizzle.make("rrrg");
-                }
-            }
         }
-
-        // Format: RGB16
-        /*{
-            FormatInfo info = getFormatInfo(ImageFormat.kRGB16);
-            info.mInternalFormatForRenderbuffer = GL_RGB16;
-
-            info.mDefaultExternalFormat = GL_RGB;
-            info.mDefaultExternalType = GL_UNSIGNED_SHORT;
-            info.mExternalType = GL_UNSIGNED_SHORT;
-            info.mExternalTexImageFormat = GL_RGB;
-            info.mExternalReadFormat = GL_RGB;
-            // Not guaranteed by ES
-            info.mRequiresImplementationReadQuery = isGLES;
-
-            info.mDefaultColorType = ColorInfo.CT_UNKNOWN;
-            if (EXT_texture_norm16) {
-                info.mFlags = FormatInfo.TEXTURABLE_FLAG | FormatInfo.TRANSFERS_FLAG;
-                // Neither OpenGL nor OpenGL ES guarantees compatibility with the renderbuffer,
-                // but textures in this format can be used as framebuffer attachments.
-                info.mFlags |= nonMSAARenderFlags;
-            }
-            if (texStorageSupported) {
-                info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
-            }
-            info.mInternalFormatForTexture = GL_RGB16;
-
-            *//*if ((info.mFlags & FormatInfo.TEXTURABLE_FLAG) != 0) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: RGB16, Surface: kRGB_161616
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RGB_161616;
-                    // disallow rendering to this format
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                }
-            }*//*
-        }*/
 
         // Format: RGBA16
         {
@@ -426,16 +244,6 @@ public abstract class GLCaps extends Caps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_RGBA16;
-
-            if ((info.mFlags & FormatInfo.TEXTURABLE_FLAG) != 0) {
-                // Format: GL_RGBA16, Surface: kRGBA_16161616
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RGBA_16161616;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-            }
         }
 
         // Format: R16F
@@ -458,22 +266,6 @@ public abstract class GLCaps extends Caps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_R16F;
-
-            info.mColorTypeInfos = new ColorTypeInfo[2];
-            // Format: R16F, Surface: kR_F16
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_R_F16;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-            }
-            // Format: R16F, Surface: kAlpha_F16
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_ALPHA_F16;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                ctInfo.mReadSwizzle = Swizzle.make("000r");
-                ctInfo.mWriteSwizzle = Swizzle.make("a000");
-            }
         }
 
         // Format:RG16F
@@ -496,14 +288,6 @@ public abstract class GLCaps extends Caps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_RG16F;
-
-            info.mColorTypeInfos = new ColorTypeInfo[1];
-            // Format: GL_RG16F, Surface: kRG_F16
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_RG_F16;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-            }
         }
 
         // Format: RGBA16F
@@ -526,14 +310,6 @@ public abstract class GLCaps extends Caps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_RGBA16F;
-
-            info.mColorTypeInfos = new ColorTypeInfo[1];
-            // Format: RGBA16F, Surface: kRGBA_F16
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_RGBA_F16;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-            }
         }
 
         // Format: B5_G6_R5
@@ -559,16 +335,6 @@ public abstract class GLCaps extends Caps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_RGB565;
-
-            if ((info.mFlags & FormatInfo.TEXTURABLE_FLAG) != 0) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: B5_G6_R5, Surface: kBGR_565
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_BGR_565;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-            }
         }
 
         // Format: RGB10_A2
@@ -591,14 +357,6 @@ public abstract class GLCaps extends Caps {
                 info.mFlags |= FormatInfo.TEXTURE_STORAGE_FLAG;
             }
             info.mInternalFormatForTexture = GL_RGB10_A2;
-
-            info.mColorTypeInfos = new ColorTypeInfo[1];
-            // Format: RGB10_A2, Surface: kRGBA_1010102
-            {
-                ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                ctInfo.mColorType = ColorInfo.CT_RGBA_1010102;
-                ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-            }
         }
 
         // Format: COMPRESSED_RGB8_ETC2
@@ -641,30 +399,6 @@ public abstract class GLCaps extends Caps {
         }
     }
 
-    void initColorTypeFormatTable() {
-        setColorTypeFormat(ColorInfo.CT_R_8, ImageFormat.kR8);
-        setColorTypeFormat(ColorInfo.CT_GRAY_8, ImageFormat.kR8);
-        setColorTypeFormat(ColorInfo.CT_ALPHA_8, ImageFormat.kR8);
-        setColorTypeFormat(ColorInfo.CT_RG_88, ImageFormat.kRG8);
-        setColorTypeFormat(ColorInfo.CT_GRAY_ALPHA_88, ImageFormat.kRG8);
-        setColorTypeFormat(ColorInfo.CT_RGBA_8888, ImageFormat.kRGBA8);
-        setColorTypeFormat(ColorInfo.CT_R_16, ImageFormat.kR16);
-        setColorTypeFormat(ColorInfo.CT_ALPHA_16, ImageFormat.kR16);
-        setColorTypeFormat(ColorInfo.CT_GRAY_16, ImageFormat.kR16);
-        setColorTypeFormat(ColorInfo.CT_RG_1616, ImageFormat.kRG16);
-        setColorTypeFormat(ColorInfo.CT_GRAY_ALPHA_1616, ImageFormat.kRG16);
-        setColorTypeFormat(ColorInfo.CT_RGBA_16161616, ImageFormat.kRGBA16);
-        setColorTypeFormat(ColorInfo.CT_R_F16, ImageFormat.kR16F);
-        setColorTypeFormat(ColorInfo.CT_ALPHA_F16, ImageFormat.kR16F);
-        setColorTypeFormat(ColorInfo.CT_RG_F16, ImageFormat.kRG16F);
-        setColorTypeFormat(ColorInfo.CT_RGBA_F16, ImageFormat.kRGBA16F);
-        setColorTypeFormat(ColorInfo.CT_BGR_565, ImageFormat.kB5_G6_R5);
-        setColorTypeFormat(ColorInfo.CT_BGRA_5551, ImageFormat.kBGR5_A1);
-        setColorTypeFormat(ColorInfo.CT_RGBA_1010102, ImageFormat.kRGB10_A2);
-
-        //TODO F32 RGBE
-    }
-
     boolean validateFormatTable() {
         // Validate, skip UNKNOWN
         for (int index = 1; index < mFormatTable.length; ++index) {
@@ -692,16 +426,9 @@ public abstract class GLCaps extends Caps {
                 assert false;
             }
 
-            // Make sure if we added a ColorTypeInfo we filled it out
-            for (ColorTypeInfo ctInfo : info.mColorTypeInfos) {
-                if (ctInfo.mColorType == ColorInfo.CT_UNKNOWN) {
-                    assert false;
-                }
-                // Seems silly to add a color type if we don't support any flags on it
-                if (ctInfo.mFlags == 0) {
-                    assert false;
-                }
-            }
+            assert info.mDefaultExternalFormat == info.mExternalTexImageFormat;
+            assert info.mDefaultExternalFormat == info.mExternalReadFormat;
+            assert info.mDefaultExternalType == info.mExternalType;
         }
         return true;
     }
@@ -712,16 +439,6 @@ public abstract class GLCaps extends Caps {
 
     FormatInfo getFormatInfo(int format) {
         return mFormatTable[format];
-    }
-
-    private void setColorTypeFormat(int colorType, int format) {
-        var info = getFormatInfo(format);
-        for (var ctInfo : info.mColorTypeInfos) {
-            if (ctInfo.mColorType == colorType) {
-                mColorTypeToFormat[colorType] = format;
-                return;
-            }
-        }
     }
 
     public GLUtil.GLVendor getVendor() {
@@ -865,9 +582,6 @@ public abstract class GLCaps extends Caps {
     @Override
     public int getRenderTargetSampleCount(int sampleCount, int format, boolean sampled) {
         FormatInfo formatInfo = getFormatInfo(format);
-        if (formatInfo.mColorTypeInfos.length == 0) {
-            return 0;
-        }
 
         if (sampleCount <= 1) {
             return formatInfo.mColorSampleCounts[0] == 1 ? 1 : 0;
@@ -886,24 +600,23 @@ public abstract class GLCaps extends Caps {
         return 0;
     }
 
-    @Nullable
     @Override
-    public ImageDesc getDefaultColorImageDesc(int imageType,
-                                              int colorType,
-                                              int width, int height,
-                                              int depthOrArraySize,
-                                              int mipLevelCount, int sampleCount,
-                                              int imageFlags) {
+    public @Nullable ImageDesc getDefaultImageDesc(int imageType,
+                                                   int imageFormat,
+                                                   int width, int height,
+                                                   int depthOrArraySize,
+                                                   int mipLevelCount,
+                                                   int sampleCount,
+                                                   int imageUsageFlags) {
         //TODO depth and array size
         //TODO log errors
         if (width < 1 || height < 1 || depthOrArraySize < 1 ||
-                mipLevelCount < 0 || sampleCount < 0) {
+                mipLevelCount < 1 || sampleCount < 1) {
             return null;
         }
         //TODO make texture sample counts and renderbuffer sample counts
-        int format = mColorTypeToFormat[colorType];
-        FormatInfo formatInfo = getFormatInfo(format);
-        if ((imageFlags & ISurface.FLAG_PROTECTED) != 0) {
+        FormatInfo formatInfo = getFormatInfo(imageFormat);
+        if ((imageUsageFlags & ImageUsageFlags.kProtected) != 0) {
             return null;
         }
         final int depth;
@@ -923,7 +636,7 @@ public abstract class GLCaps extends Caps {
         }
         final int glTarget;
         final int glFormat;
-        if ((imageFlags & (ISurface.FLAG_SAMPLED_IMAGE | ISurface.FLAG_STORAGE_IMAGE)) != 0) {
+        if ((imageUsageFlags & (ImageUsageFlags.kSampled | ImageUsageFlags.kStorage)) != 0) {
             final int maxSize = maxTextureSize();
             if (width > maxSize || height > maxSize || !formatInfo.isTexturable()) {
                 return null;
@@ -935,7 +648,7 @@ public abstract class GLCaps extends Caps {
             // GL30C.GL_TEXTURE_3D
             // GL30C.GL_TEXTURE_CUBE_MAP
             // GL40C.GL_TEXTURE_CUBE_MAP_ARRAY
-        } else if ((imageFlags & ISurface.FLAG_RENDERABLE) != 0) {
+        } else if ((imageUsageFlags & ImageUsageFlags.kRenderable) != 0) {
             final int maxSize = maxRenderTargetSize();
             if (width > maxSize || height > maxSize) {
                 return null;
@@ -947,19 +660,10 @@ public abstract class GLCaps extends Caps {
             return null;
         }
         int maxMipLevels = DataUtils.computeMipLevelCount(width, height, depth);
-        if (mipLevelCount == 0) {
-            mipLevelCount = (imageFlags & ISurface.FLAG_MIPMAPPED) != 0
-                    ? maxMipLevels
-                    : 1; // only base level
-        } else {
-            mipLevelCount = Math.min(mipLevelCount, maxMipLevels);
-        }
-        if ((imageFlags & ISurface.FLAG_RENDERABLE) != 0) {
-            if ((formatInfo.colorTypeFlags(colorType) & ColorTypeInfo.kRenderable_Flag) == 0) {
-                return null;
-            }
-            sampleCount = getRenderTargetSampleCount(sampleCount, format,
-                    (imageFlags & ISurface.FLAG_SAMPLED_IMAGE) != 0);
+        mipLevelCount = Math.min(mipLevelCount, maxMipLevels);
+        if ((imageUsageFlags & ImageUsageFlags.kRenderable) != 0) {
+            sampleCount = getRenderTargetSampleCount(sampleCount, imageFormat,
+                    (imageUsageFlags & ImageUsageFlags.kSampled) != 0);
             if (sampleCount == 0) {
                 return null;
             }
@@ -971,11 +675,11 @@ public abstract class GLCaps extends Caps {
         }
         // ignore MEMORYLESS flag
         return new GLImageDesc(glTarget, glFormat,
-                imageType, format,
+                imageType, imageFormat,
                 width, height,
                 depth, arraySize,
                 mipLevelCount, sampleCount,
-                imageFlags);
+                imageUsageFlags);
     }
 
     @Nullable
@@ -1025,33 +729,6 @@ public abstract class GLCaps extends Caps {
 
     @Nullable
     @Override
-    public ImageDesc getImageDescForSampledCopy(ImageDesc src,
-                                                int width, int height,
-                                                int depthOrArraySize,
-                                                int imageFlags) {
-        if (!(src instanceof GLImageDesc glSrc)) {
-            return null;
-        }
-        //TODO
-        final int maxSize = maxTextureSize();
-        if (width > maxSize || height > maxSize) {
-            return null;
-        }
-        int mipLevelCount;
-        int maxMipLevels = DataUtils.computeMipLevelCount(width, height, 1);
-        mipLevelCount = (imageFlags & ISurface.FLAG_MIPMAPPED) != 0
-                ? maxMipLevels
-                : 1; // only base level
-        return new GLImageDesc(
-                GL_TEXTURE_2D, glSrc.getGLFormat(),
-                Engine.ImageType.k2D, src.getViewFormat(),
-                width, height, 1, 1,
-                mipLevelCount, 1, imageFlags | ISurface.FLAG_SAMPLED_IMAGE
-        );
-    }
-
-    @Nullable
-    @Override
     protected BackendFormat onGetDefaultBackendFormat(int colorType) {
         return null;//mColorTypeToBackendFormat[colorType];
     }
@@ -1063,19 +740,31 @@ public abstract class GLCaps extends Caps {
     }
 
     @Override
-    public @Nullable ColorTypeInfo getColorTypeInfo(int colorType, @NonNull ImageDesc desc) {
-        return getColorTypeInfo(colorType, desc.getViewFormat());
-    }
+    public boolean isSupported(@NonNull ImageDesc imageDesc,
+                               int imageUsageFlags) {
+        GLImageDesc desc = (GLImageDesc) imageDesc;
+        int format = desc.getViewFormat();
+        if (format == ImageFormat.kUnsupported) {
+            return false;
+        }
 
-    @Override
-    public @Nullable ColorTypeInfo getColorTypeInfo(int colorType, int format) {
         final FormatInfo formatInfo = getFormatInfo(format);
-        for (final ColorTypeInfo ctInfo : formatInfo.mColorTypeInfos) {
-            if (ctInfo.mColorType == colorType) {
-                return ctInfo;
+        if ((imageUsageFlags & (ImageUsageFlags.kSampled | ImageUsageFlags.kStorage)) != 0) {
+            if (!formatInfo.isTexturable()) {
+                return false;
+            }
+        } else if ((imageUsageFlags & ImageUsageFlags.kRenderable) != 0) {
+            if ((formatInfo.mFlags & FormatInfo.COLOR_ATTACHMENT_FLAG) == 0) {
+                return false;
             }
         }
-        return null;
+
+        if (desc.getSampleCount() > getMaxRenderTargetSampleCount(format,
+                (imageUsageFlags & ImageUsageFlags.kSampled) != 0)) {
+            return false;
+        }
+
+        return true;
     }
 
     @NonNull
@@ -1100,25 +789,6 @@ public abstract class GLCaps extends Caps {
             return new GLImage.ResourceKey(glDesc);
         }
         return null;
-    }
-
-    @Override
-    public int getSupportedWriteColorType(int surfaceColorType, ImageDesc dstDesc) {
-        // We first try to find a supported write pixels ColorType that matches the data's
-        // srcColorType. If that doesn't exist we will use any supported ColorType.
-        final FormatInfo formatInfo = getFormatInfo(dstDesc.getViewFormat());
-        if ((formatInfo.mFlags & FormatInfo.TRANSFERS_FLAG) == 0) {
-            return ColorInfo.CT_UNKNOWN;
-        }
-        for (int i = 0; i < formatInfo.mColorTypeInfos.length; ++i) {
-            final ColorTypeInfo ctInfo = formatInfo.mColorTypeInfos[i];
-            if (ctInfo.mColorType == surfaceColorType) {
-                if (formatInfo.mExternalTexImageFormat != 0) {
-                    return ctInfo.mColorType;
-                }
-            }
-        }
-        return ColorInfo.CT_UNKNOWN;
     }
 
     public static int getExternalTypeAlignment(int type) {
@@ -1324,12 +994,6 @@ public abstract class GLCaps extends Caps {
         out.append("ProgramBinaryFormats: ").append(Arrays.toString(mProgramBinaryFormats)).append('\n');
         out.append("GLSLVersion: ").append(mGLSLVersion).append('\n');
 
-        out.append("ColorTypeToFormat:\n");
-        for (int i = 0; i < mColorTypeToFormat.length; i++) {
-            out.append('\t').append(ColorInfo.colorTypeToString(i))
-                    .append("=>").append(ImageFormat.toString(mColorTypeToFormat[i])).append('\n');
-        }
-
         out.append("CompressionTypeToBackendFormat: ").append(Arrays.toString(mCompressionTypeToBackendFormat)).append('\n');
 
         if (includeFormatTable) {
@@ -1398,21 +1062,10 @@ public abstract class GLCaps extends Caps {
         // OpenGL 4.3 ViewCompatibilityClass
         int mViewCompatibilityClass = 0;
 
-        int[] mColorSampleCounts = {};
-
-        ColorTypeInfo[] mColorTypeInfos = {};
+        int[] mColorSampleCounts = IntArrays.EMPTY_ARRAY;
 
         public boolean isTexturable() {
             return (mFlags & FormatInfo.TEXTURABLE_FLAG) != 0;
-        }
-
-        public int colorTypeFlags(int colorType) {
-            for (ColorTypeInfo info : mColorTypeInfos) {
-                if (info.mColorType == colorType) {
-                    return info.mFlags;
-                }
-            }
-            return 0;
         }
 
         @Override
@@ -1431,10 +1084,6 @@ public abstract class GLCaps extends Caps {
             out.append(prefix).append("DefaultExternalType: ").append(mDefaultExternalType).append('\n');
             out.append(prefix).append("DefaultColorType: ").append(ColorInfo.colorTypeToString(mDefaultColorType)).append('\n');
             out.append(prefix).append("ColorSampleCounts: ").append(Arrays.toString(mColorSampleCounts)).append('\n');
-            for (int i = 0; i < mColorTypeInfos.length; i++) {
-                out.append(prefix).append("ColorTypeInfo[").append(i).append("]:\n");
-                mColorTypeInfos[i].dump(prefix + "\t", out);
-            }
         }
     }
 }

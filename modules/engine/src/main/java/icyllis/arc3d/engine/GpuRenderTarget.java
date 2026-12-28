@@ -51,7 +51,7 @@ public abstract class GpuRenderTarget extends GpuSurface {
     protected Attachment mStencilBuffer;*/
 
     // determined by subclass constructors
-    protected int mSurfaceFlags = ISurface.FLAG_RENDERABLE;
+    protected int mSurfaceFlags = 0;
 
     protected GpuRenderTarget(Device device,
                               int width, int height,

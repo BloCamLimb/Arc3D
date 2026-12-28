@@ -129,8 +129,8 @@ public final class SurfaceDrawContext implements AutoCloseable {
         assert targetView.getWidth() >= deviceInfo.width() &&
                 targetView.getHeight() >= deviceInfo.height();
 
-        short writeSwizzle = context.getCaps().getWriteSwizzle(
-                deviceInfo.colorType(), targetView.getProxy().getDesc());
+        short writeSwizzle = ImageFormat.getWriteSwizzle(
+                deviceInfo.colorType(), targetView.getProxy().getDesc().getViewFormat());
 
         return new SurfaceDrawContext(
                 targetView,

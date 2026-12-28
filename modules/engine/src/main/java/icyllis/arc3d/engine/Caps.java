@@ -389,16 +389,8 @@ public abstract class Caps {
      */
     public abstract int getMaxRenderTargetSampleCount(int format, boolean sampled);
 
-    public boolean isRenderableFormat(int colorType, int format, int sampleCount, boolean sampled) {
-        ColorTypeInfo ctInfo = getColorTypeInfo(colorType, format);
-        if (ctInfo == null) {
-            return false;
-        }
-        if ((ctInfo.mFlags & ColorTypeInfo.kRenderable_Flag) == 0) {
-            return false;
-        }
-        return isRenderableFormat(format, sampleCount, sampled);
-    }
+    public abstract boolean isSupported(@NonNull ImageDesc imageDesc,
+                                        int imageUsageFlags);
 
     public abstract boolean isRenderableFormat(int format, int sampleCount, boolean sampled);
 
@@ -412,16 +404,6 @@ public abstract class Caps {
      * @param sampled
      */
     public abstract int getRenderTargetSampleCount(int sampleCount, int format, boolean sampled);
-
-    /**
-     * Given a dst pixel config and a src color type what color type must the caller coax
-     * the data into in order to use writePixels().
-     * <p>
-     * Returns colorType ((int) value).
-     */
-    @ColorInfo.ColorType
-    public abstract int getSupportedWriteColorType(int surfaceColorType,
-                                                   ImageDesc dstDesc);
 
     /**
      * Given a src surface's color type and its backend format as well as a color type the caller
@@ -619,72 +601,23 @@ public abstract class Caps {
         return isRenderableFormat(format, sampleCount, );
     }*/
 
-    public final boolean isFormatCompatible(int colorType, int format) {
-        if (colorType == ColorInfo.CT_UNKNOWN) {
-            return false;
-        }
-        int compression = Engine.ImageFormat.compressionType(format);
-        if (compression != ColorInfo.COMPRESSION_NONE) {
-            /*return colorType == (DataUtils.compressionTypeIsOpaque(compression) ?
-                    ColorInfo.CT_RGBX_8888 :
-                    ColorInfo.CT_RGBA_8888);*/
-            return false;
-        }
-        ColorTypeInfo ctInfo = getColorTypeInfo(colorType, format);
-        return ctInfo != null;
-    }
-
     /**
-     * @param imageType
      * @param colorType
      * @param width
      * @param height
-     * @param depthOrArraySize
-     * @param imageFlags
+     * @param imageUsageFlags
      * @return
-     * @see ISurface#FLAG_MIPMAPPED
-     * @see ISurface#FLAG_SAMPLED_IMAGE
-     * @see ISurface#FLAG_STORAGE_IMAGE
-     * @see ISurface#FLAG_RENDERABLE
-     * @see ISurface#FLAG_MEMORYLESS
-     * @see ISurface#FLAG_PROTECTED
      */
     @Nullable
     public ImageDesc getDefaultColorImageDesc(int imageType,
-                                              int colorType,
+                                              @ColorInfo.ColorType int colorType,
                                               int width, int height,
                                               int depthOrArraySize,
-                                              int imageFlags) {
-        return getDefaultColorImageDesc(imageType, colorType, width, height, depthOrArraySize,
-                0, 0, imageFlags);
-    }
-
-    /**
-     * @param imageType
-     * @param colorType
-     * @param width
-     * @param height
-     * @param depthOrArraySize
-     * @param mipLevelCount
-     * @param sampleCount
-     * @param imageFlags
-     * @return
-     * @see ISurface#FLAG_MIPMAPPED
-     * @see ISurface#FLAG_SAMPLED_IMAGE
-     * @see ISurface#FLAG_STORAGE_IMAGE
-     * @see ISurface#FLAG_RENDERABLE
-     * @see ISurface#FLAG_MEMORYLESS
-     * @see ISurface#FLAG_PROTECTED
-     */
-    @Nullable
-    public ImageDesc getDefaultColorImageDesc(int imageType,
-                                              int colorType,
-                                              int width, int height,
-                                              int depthOrArraySize,
-                                              int mipLevelCount,
-                                              int sampleCount,
-                                              int imageFlags) {
-        return null;
+                                              boolean mipmapped,
+                                              int imageUsageFlags) {
+        int imageFormat = Engine.ImageFormat.getPreferredFormat(colorType);
+        return getDefaultImageDesc(imageType, imageFormat, width, height, depthOrArraySize,
+                mipmapped ? 32 : 1, 1, imageUsageFlags);
     }
 
     @Nullable
@@ -700,9 +633,30 @@ public abstract class Caps {
     public ImageDesc getImageDescForSampledCopy(ImageDesc src,
                                                 int width, int height,
                                                 int depthOrArraySize,
-                                                int imageFlags) {
-        return null;
+                                                boolean mipmapped) {
+        return getDefaultImageDesc(src.getViewType(), src.getViewFormat(),
+                width, height, depthOrArraySize, mipmapped ? 32 : 1, 1, Engine.ImageUsageFlags.kSampled);
     }
+
+    /**
+     * @param imageType        see {@link Engine.ImageType}
+     * @param imageFormat      see {@link Engine.ImageFormat}
+     * @param width            > 0
+     * @param height           > 0
+     * @param depthOrArraySize > 0
+     * @param mipLevelCount    > 0
+     * @param sampleCount      > 0
+     * @param imageUsageFlags  see {@link Engine.ImageUsageFlags}
+     * @return a suitable image desc
+     */
+    @Nullable
+    public abstract ImageDesc getDefaultImageDesc(int imageType,
+                                                  int imageFormat,
+                                                  int width, int height,
+                                                  int depthOrArraySize,
+                                                  int mipLevelCount,
+                                                  int sampleCount,
+                                                  int imageUsageFlags);
 
     /*
      * These are used when creating a new texture internally.
@@ -740,46 +694,11 @@ public abstract class Caps {
     @Nullable
     public abstract BackendFormat getCompressedBackendFormat(int compressionType);
 
-    @Nullable
-    public abstract ColorTypeInfo getColorTypeInfo(int colorType,
-                                                   @NonNull ImageDesc desc);
-
-    @Nullable
-    public abstract ColorTypeInfo getColorTypeInfo(int colorType,
-                                                   int format);
-
     @NonNull
     public abstract PipelineKey makeGraphicsPipelineKey(
             PipelineKey old,
             PipelineDesc pipelineDesc,
             RenderPassDesc renderPassDesc);
-
-    public final short getReadSwizzle(int colorType, @NonNull ImageDesc desc) {
-        int compression = desc.getCompressionType();
-        if (compression != ColorInfo.COMPRESSION_NONE) {
-            if (colorType == ColorInfo.CT_RGBA_8888) {
-                return Swizzle.RGBA;
-            }
-            assert false;
-            return Swizzle.RGBA;
-        }
-
-        final ColorTypeInfo ctInfo = getColorTypeInfo(colorType, desc);
-        if (ctInfo != null) {
-            return ctInfo.mReadSwizzle;
-        }
-        assert false;
-        return Swizzle.RGBA;
-    }
-
-    public final short getWriteSwizzle(int colorType, @NonNull ImageDesc desc) {
-        final ColorTypeInfo ctInfo = getColorTypeInfo(colorType, desc);
-        if (ctInfo != null) {
-            return ctInfo.mWriteSwizzle;
-        }
-        assert false;
-        return Swizzle.RGBA;
-    }
 
     public abstract IResourceKey computeImageKey(ImageDesc desc,
                                                  IResourceKey recycle);
@@ -830,41 +749,5 @@ public abstract class Caps {
 
         out.append("ShaderCaps:\n");
         mShaderCaps.dump("\t", out);
-    }
-
-    public static class ColorTypeInfo {
-        @ColorInfo.ColorType
-        public int mColorType = ColorInfo.CT_UNKNOWN;
-        //TODO split into readColorType and writeColorType
-        @ColorInfo.ColorType
-        public int mTransferColorType = ColorInfo.CT_UNKNOWN;
-
-        public static final int
-                kUploadData_Flag = 0x1,
-                kRenderable_Flag = 0x2;
-        public int mFlags = 0;
-
-        public short mReadSwizzle = Swizzle.RGBA;
-        public short mWriteSwizzle = Swizzle.RGBA;
-
-        @Override
-        public String toString() {
-            StringBuilder b = new StringBuilder("ColorTypeInfo:\n");
-            dump("", b);
-            return b.toString();
-        }
-
-        public void dump(String prefix, StringBuilder out) {
-            out.append(prefix).append("ColorType: ")
-                    .append(ColorInfo.colorTypeToString(mColorType)).append('\n');
-            out.append(prefix).append("TransferColorType: ")
-                    .append(ColorInfo.colorTypeToString(mTransferColorType)).append('\n');
-            out.append(prefix).append("Flags: 0x")
-                    .append(Integer.toHexString(mFlags)).append('\n');
-            out.append(prefix).append("ReadSwizzle: ")
-                    .append(Swizzle.toString(mReadSwizzle)).append('\n');
-            out.append(prefix).append("WriteSwizzle: ")
-                    .append(Swizzle.toString(mWriteSwizzle)).append('\n');
-        }
     }
 }

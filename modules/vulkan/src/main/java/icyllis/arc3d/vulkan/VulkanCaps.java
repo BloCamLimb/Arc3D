@@ -25,6 +25,7 @@ import icyllis.arc3d.fastutil.ints.IntArrayList;
 import icyllis.arc3d.fastutil.ints.IntArrays;
 import icyllis.arc3d.engine.*;
 import icyllis.arc3d.engine.Engine.ImageFormat;
+import icyllis.arc3d.engine.Engine.ImageUsageFlags;
 import icyllis.arc3d.engine.ShaderCaps;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -59,13 +60,6 @@ public class VulkanCaps extends Caps {
      */
     final FormatInfo[] mFormatTable =
             new FormatInfo[ImageFormat.kLastColor + 1];
-
-    /**
-     * Map {@link ColorInfo}.CT_XXX to {@link ImageFormat}.
-     * May contain {@link ImageFormat#kUnsupported}.
-     */
-    private final int[] mColorTypeToFormat =
-            new int[ColorInfo.CT_COUNT];
 
     public VulkanCaps(ContextOptions options,
                       VkPhysicalDevice physDev,
@@ -163,332 +157,73 @@ public class VulkanCaps extends Caps {
         {
             FormatInfo info = getFormatInfo(ImageFormat.kR8);
             info.init(logger, physDev, physProps, VK_FORMAT_R8_UNORM, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[3];
-                // Format: R8, Surface: kR_8
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_R_8;
-                    ctInfo.mTransferColorType = ColorInfo.CT_R_8;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-
-                // Format: R8, Surface: kAlpha_8
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_ALPHA_8;
-                    ctInfo.mTransferColorType = ColorInfo.CT_ALPHA_8;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                    ctInfo.mReadSwizzle = Swizzle.make("000r");
-                    ctInfo.mWriteSwizzle = Swizzle.make("a000");
-                }
-
-                // Format: R8, Surface: kGray_8
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[2] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_GRAY_8;
-                    ctInfo.mTransferColorType = ColorInfo.CT_GRAY_8;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                    ctInfo.mReadSwizzle = Swizzle.make("rrr1");
-                }
-            }
         }
 
         // Format: VK_FORMAT_R8G8_UNORM
         {
             FormatInfo info = getFormatInfo(ImageFormat.kRG8);
             info.init(logger, physDev, physProps, VK_FORMAT_R8G8_UNORM, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[2];
-                // Format: RG8, Surface: kRG_88
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RG_88;
-                    ctInfo.mTransferColorType = ColorInfo.CT_RG_88;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-
-                // Format: RG8, Surface: kGrayAlpha_88
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_GRAY_ALPHA_88;
-                    ctInfo.mTransferColorType = ColorInfo.CT_GRAY_ALPHA_88;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                    ctInfo.mReadSwizzle = Swizzle.make("rrrg");
-                }
-            }
         }
-
-        // Format: VK_FORMAT_R8G8B8_UNORM
-        /*{
-            FormatInfo info = getFormatInfo(ImageFormat.kRGB8);
-            info.init(logger, physDev, physProps, VK_FORMAT_R8G8B8_UNORM, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: RGB8, Surface: kRGB_888
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RGB_888;
-                    ctInfo.mTransferColorType = ColorInfo.CT_RGB_888;
-                    // disallow rendering to this format
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                }
-            }
-        }*/
 
         // Format: VK_FORMAT_R8G8B8A8_UNORM
         {
             FormatInfo info = getFormatInfo(ImageFormat.kRGBA8);
             info.init(logger, physDev, physProps, VK_FORMAT_R8G8B8A8_UNORM, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: VK_FORMAT_R8G8B8A8_UNORM, Surface: kRGBA_8888
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RGBA_8888;
-                    ctInfo.mTransferColorType = ColorInfo.CT_RGBA_8888;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-                // Format: VK_FORMAT_R8G8B8A8_UNORM, Surface: kRGBX_8888
-                /*{
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RGBX_8888;
-                    ctInfo.mTransferColorType = ColorInfo.CT_RGBX_8888;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                    ctInfo.mReadSwizzle = Swizzle.RGB1;
-                }*/
-            }
         }
 
         // Format: VK_FORMAT_R16_UNORM
         {
             FormatInfo info = getFormatInfo(ImageFormat.kR16);
             info.init(logger, physDev, physProps, VK_FORMAT_R16_UNORM, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[3];
-
-                // Format: R16, Surface: kR_16
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_R_16;
-                    ctInfo.mTransferColorType = ColorInfo.CT_R_16;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-
-                // Format: R16, Surface: kAlpha_16
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_ALPHA_16;
-                    ctInfo.mTransferColorType = ColorInfo.CT_ALPHA_16;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                    ctInfo.mReadSwizzle = Swizzle.make("000r");
-                    ctInfo.mWriteSwizzle = Swizzle.make("a000");
-                }
-
-                // Format: R16, Surface: kGray_16
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[2] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_GRAY_16;
-                    ctInfo.mTransferColorType = ColorInfo.CT_GRAY_16;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                    ctInfo.mReadSwizzle = Swizzle.make("rrr1");
-                }
-            }
         }
 
         // Format: VK_FORMAT_R16G16_UNORM
         {
             FormatInfo info = getFormatInfo(ImageFormat.kRG16);
             info.init(logger, physDev, physProps, VK_FORMAT_R16G16_UNORM, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[2];
-                // Format: RG16, Surface: kRG_1616
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RG_1616;
-                    ctInfo.mTransferColorType = ColorInfo.CT_RG_1616;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-
-                // Format: RG16, Surface: kGrayAlpha_1616
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_GRAY_ALPHA_1616;
-                    ctInfo.mTransferColorType = ColorInfo.CT_GRAY_ALPHA_1616;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                    ctInfo.mReadSwizzle = Swizzle.make("rrrg");
-                }
-            }
         }
-
-        // Format: VK_FORMAT_R16G16B16_UNORM
-        /*{
-            FormatInfo info = getFormatInfo(ImageFormat.kRGB16);
-            info.init(logger, physDev, physProps, VK_FORMAT_R16G16B16_UNORM, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: RGB16, Surface: kRGB_161616
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RGB_161616;
-                    ctInfo.mTransferColorType = ColorInfo.CT_RGB_161616;
-                    // disallow rendering to this format
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag;
-                }
-            }
-        }*/
 
         // Format: VK_FORMAT_R16G16B16A16_UNORM
         {
             FormatInfo info = getFormatInfo(ImageFormat.kRGBA16);
             info.init(logger, physDev, physProps, VK_FORMAT_R16G16B16A16_UNORM, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                // Format: GL_RGBA16, Surface: kRGBA_16161616
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RGBA_16161616;
-                    ctInfo.mTransferColorType = ColorInfo.CT_RGBA_16161616;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-            }
         }
 
         // Format: VK_FORMAT_R16_SFLOAT
         {
             FormatInfo info = getFormatInfo(ImageFormat.kR16F);
             info.init(logger, physDev, physProps, VK_FORMAT_R16_SFLOAT, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[2];
-                // Format: R16F, Surface: kR_F16
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_R_F16;
-                    ctInfo.mTransferColorType = ColorInfo.CT_R_F16;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-                // Format: R16F, Surface: kAlpha_F16
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[1] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_ALPHA_F16;
-                    ctInfo.mTransferColorType = ColorInfo.CT_ALPHA_F16;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                    ctInfo.mReadSwizzle = Swizzle.make("000r");
-                    ctInfo.mWriteSwizzle = Swizzle.make("a000");
-                }
-            }
         }
 
         // Format: VK_FORMAT_R16G16_SFLOAT
         {
             FormatInfo info = getFormatInfo(ImageFormat.kRG16F);
             info.init(logger, physDev, physProps, VK_FORMAT_R16G16_SFLOAT, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: GL_RG16F, Surface: kRG_F16
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RG_F16;
-                    ctInfo.mTransferColorType = ColorInfo.CT_RG_F16;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-            }
         }
 
         // Format: VK_FORMAT_R16G16B16A16_SFLOAT
         {
             FormatInfo info = getFormatInfo(ImageFormat.kRGBA16F);
             info.init(logger, physDev, physProps, VK_FORMAT_R16G16B16A16_SFLOAT, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: VK_FORMAT_R8G8B8A8_UNORM, Surface: kRGBA_8888
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RGBA_F16;
-                    ctInfo.mTransferColorType = ColorInfo.CT_RGBA_F16;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-            }
         }
-
-        // Format: VK_FORMAT_B8G8R8A8_UNORM
-        /*{
-            FormatInfo info = getFormatInfo(Engine.ImageFormat.kBGRA8);
-            info.init(logger, physDev, physProps, VK_FORMAT_B8G8R8A8_UNORM, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: BGRA8, Surface: kBGRA_8888
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_BGRA_8888;
-                    ctInfo.mTransferColorType = ColorInfo.CT_BGRA_8888;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-            }
-        }*/
 
         // Format: VK_FORMAT_R5G6B5_UNORM_PACK16
         {
             FormatInfo info = getFormatInfo(ImageFormat.kB5_G6_R5);
             info.init(logger, physDev, physProps, VK_FORMAT_R5G6B5_UNORM_PACK16, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: B5_G6_R5, Surface: kBGR_565
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_BGR_565;
-                    ctInfo.mTransferColorType = ColorInfo.CT_BGR_565;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-            }
         }
 
         // Format: VK_FORMAT_A1R5G5B5_UNORM_PACK16
         {
             FormatInfo info = getFormatInfo(Engine.ImageFormat.kBGR5_A1);
             info.init(logger, physDev, physProps, VK_FORMAT_A1R5G5B5_UNORM_PACK16, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: BGR5_A1, Surface: kBGRA_5551
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_BGRA_5551;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-            }
         }
 
         // Format: VK_FORMAT_A2B10G10R10_UNORM_PACK32
         {
             FormatInfo info = getFormatInfo(ImageFormat.kRGB10_A2);
             info.init(logger, physDev, physProps, VK_FORMAT_A2B10G10R10_UNORM_PACK32, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: RGB10_A2, Surface: kRGBA_1010102
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_RGBA_1010102;
-                    ctInfo.mTransferColorType = ColorInfo.CT_RGBA_1010102;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-            }
         }
-
-        // Format: VK_FORMAT_A2R10G10B10_UNORM_PACK32
-        /*{
-            FormatInfo info = getFormatInfo(ImageFormat.kBGR10_A2);
-            info.init(logger, physDev, physProps, VK_FORMAT_A2R10G10B10_UNORM_PACK32, stack);
-            if (info.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
-                info.mColorTypeInfos = new ColorTypeInfo[1];
-                // Format: BGR10_A2, Surface: kBGRA_1010102
-                {
-                    ColorTypeInfo ctInfo = info.mColorTypeInfos[0] = new ColorTypeInfo();
-                    ctInfo.mColorType = ColorInfo.CT_BGRA_1010102;
-                    ctInfo.mTransferColorType = ColorInfo.CT_BGRA_1010102;
-                    ctInfo.mFlags = ColorTypeInfo.kUploadData_Flag | ColorTypeInfo.kRenderable_Flag;
-                }
-            }
-        }*/
 
         // Format: VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK
         {
@@ -507,31 +242,6 @@ public class VulkanCaps extends Caps {
             FormatInfo info = getFormatInfo(ImageFormat.kRGBA8_BC1);
             info.init(logger, physDev, physProps, VK_FORMAT_BC1_RGBA_UNORM_BLOCK, stack);
         }
-
-        setColorTypeFormat(ColorInfo.CT_R_8, ImageFormat.kR8);
-        setColorTypeFormat(ColorInfo.CT_GRAY_8, ImageFormat.kR8);
-        setColorTypeFormat(ColorInfo.CT_ALPHA_8, ImageFormat.kR8);
-        setColorTypeFormat(ColorInfo.CT_RG_88, ImageFormat.kRG8);
-        setColorTypeFormat(ColorInfo.CT_GRAY_ALPHA_88, ImageFormat.kRG8);
-        //setColorTypeFormat(ColorInfo.CT_RGB_888, ImageFormat.kRGB8);
-        setColorTypeFormat(ColorInfo.CT_RGBA_8888, ImageFormat.kRGBA8);
-        //setColorTypeFormat(ColorInfo.CT_RGBX_8888, ImageFormat.kRGBA8);
-        setColorTypeFormat(ColorInfo.CT_R_16, ImageFormat.kR16);
-        setColorTypeFormat(ColorInfo.CT_ALPHA_16, ImageFormat.kR16);
-        setColorTypeFormat(ColorInfo.CT_GRAY_16, ImageFormat.kR16);
-        setColorTypeFormat(ColorInfo.CT_RG_1616, ImageFormat.kRG16);
-        setColorTypeFormat(ColorInfo.CT_GRAY_ALPHA_1616, ImageFormat.kRG16);
-        //setColorTypeFormat(ColorInfo.CT_RGB_161616, ImageFormat.kRGB16);
-        setColorTypeFormat(ColorInfo.CT_RGBA_16161616, ImageFormat.kRGBA16);
-        setColorTypeFormat(ColorInfo.CT_R_F16, ImageFormat.kR16F);
-        setColorTypeFormat(ColorInfo.CT_ALPHA_F16, ImageFormat.kR16F);
-        setColorTypeFormat(ColorInfo.CT_RG_F16, ImageFormat.kRG16F);
-        setColorTypeFormat(ColorInfo.CT_RGBA_F16, ImageFormat.kRGBA16F);
-        //setColorTypeFormat(ColorInfo.CT_BGRA_8888, ImageFormat.kBGRA8);
-        setColorTypeFormat(ColorInfo.CT_BGR_565, ImageFormat.kB5_G6_R5);
-        setColorTypeFormat(ColorInfo.CT_BGRA_5551, ImageFormat.kBGR5_A1);
-        setColorTypeFormat(ColorInfo.CT_RGBA_1010102, ImageFormat.kRGB10_A2);
-        //setColorTypeFormat(ColorInfo.CT_BGRA_1010102, ImageFormat.kBGR10_A2);
     }
 
     private void initGLSL(VkPhysicalDeviceFeatures2 deviceFeatures2,
@@ -560,18 +270,6 @@ public class VulkanCaps extends Caps {
 
     FormatInfo getFormatInfo(int format) {
         return mFormatTable[format];
-    }
-
-    private void setColorTypeFormat(int colorType, int... formats) {
-        for (int format : formats) {
-            var info = getFormatInfo(format);
-            for (var ctInfo : info.mColorTypeInfos) {
-                if (ctInfo.mColorType == colorType) {
-                    mColorTypeToFormat[colorType] = format;
-                    return;
-                }
-            }
-        }
     }
 
     public boolean hasUnifiedMemory() {
@@ -605,41 +303,37 @@ public class VulkanCaps extends Caps {
     }
 
     @Override
-    public int getSupportedWriteColorType(int surfaceColorType, ImageDesc dstDesc) {
-        return surfaceColorType;
-    }
-
-    @Override
     protected long onSupportedReadColorType(int srcColorType, BackendFormat srcFormat, int dstColorType) {
         return 0;
     }
 
     @Nullable
     @Override
-    public ImageDesc getDefaultColorImageDesc(int imageType,
-                                              int colorType,
-                                              int width, int height, int depthOrArraySize,
-                                              int mipLevelCount, int sampleCount, int imageFlags) {
+    public ImageDesc getDefaultImageDesc(int imageType,
+                                         int imageFormat,
+                                         int width, int height,
+                                         int depthOrArraySize,
+                                         int mipLevelCount,
+                                         int sampleCount,
+                                         int imageUsageFlags) {
         if (width < 1 || height < 1 || depthOrArraySize < 1 ||
-                mipLevelCount < 0 || sampleCount < 0) {
+                mipLevelCount < 1 || sampleCount < 1) {
             return null;
         }
-        sampleCount = Math.max(1, sampleCount);
-        int format = mColorTypeToFormat[colorType];
-        FormatInfo formatInfo = getFormatInfo(format);
-        if ((imageFlags & ISurface.FLAG_SAMPLED_IMAGE) != 0 &&
+        FormatInfo formatInfo = getFormatInfo(imageFormat);
+        if ((imageUsageFlags & ImageUsageFlags.kSampled) != 0 &&
                 !formatInfo.isSampled(VK_IMAGE_TILING_OPTIMAL)) {
             return null;
         }
-        if ((imageFlags & ISurface.FLAG_STORAGE_IMAGE) != 0 &&
+        if ((imageUsageFlags & ImageUsageFlags.kStorage) != 0 &&
                 !formatInfo.isStorage(VK_IMAGE_TILING_OPTIMAL)) {
             return null;
         }
-        if ((imageFlags & ISurface.FLAG_RENDERABLE) != 0 &&
+        if ((imageUsageFlags & ImageUsageFlags.kRenderable) != 0 &&
                 !formatInfo.isRenderable(VK_IMAGE_TILING_OPTIMAL, sampleCount)) {
             return null;
         }
-        int vkFormat = VKUtil.toVkFormat(format);
+        int vkFormat = VKUtil.toVkFormat(imageFormat);
 
         //TODO
 
@@ -664,13 +358,7 @@ public class VulkanCaps extends Caps {
         }
 
         int maxMipLevels = DataUtils.computeMipLevelCount(width, height, depth);
-        if (mipLevelCount == 0) {
-            mipLevelCount = (imageFlags & ISurface.FLAG_MIPMAPPED) != 0
-                    ? maxMipLevels
-                    : 1; // only base level
-        } else {
-            mipLevelCount = Math.min(mipLevelCount, maxMipLevels);
-        }
+        mipLevelCount = Math.min(mipLevelCount, maxMipLevels);
 
         if (sampleCount > 1 && mipLevelCount > 1) {
             return null;
@@ -678,16 +366,16 @@ public class VulkanCaps extends Caps {
 
         int usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
                 VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-        if ((imageFlags & ISurface.FLAG_SAMPLED_IMAGE) != 0) {
+        if ((imageUsageFlags & ImageUsageFlags.kSampled) != 0) {
             usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
         }
-        if ((imageFlags & ISurface.FLAG_STORAGE_IMAGE) != 0) {
+        if ((imageUsageFlags & ImageUsageFlags.kStorage) != 0) {
             usage |= VK_IMAGE_USAGE_STORAGE_BIT;
         }
-        if ((imageFlags & ISurface.FLAG_RENDERABLE) != 0) {
+        if ((imageUsageFlags & ImageUsageFlags.kRenderable) != 0) {
             usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
                     VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
-            if ((imageFlags & ISurface.FLAG_MEMORYLESS) != 0) {
+            if ((imageUsageFlags & ImageUsageFlags.kMemoryless) != 0) {
                 usage |= VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT;
             }
         }
@@ -699,9 +387,9 @@ public class VulkanCaps extends Caps {
                 VK_IMAGE_TILING_OPTIMAL,
                 usage,
                 VK_SHARING_MODE_EXCLUSIVE,
-                imageType, format,
+                imageType, imageFormat,
                 width, height, depth, arraySize,
-                mipLevelCount, sampleCount, imageFlags
+                mipLevelCount, sampleCount, imageUsageFlags
         );
     }
 
@@ -743,13 +431,13 @@ public class VulkanCaps extends Caps {
         }
 
         int usage = 0;
-        if ((imageFlags & ISurface.FLAG_SAMPLED_IMAGE) != 0) {
+        if ((imageFlags & ImageUsageFlags.kSampled) != 0) {
             usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
         }
-        if ((imageFlags & ISurface.FLAG_STORAGE_IMAGE) != 0) {
+        if ((imageFlags & ImageUsageFlags.kStorage) != 0) {
             usage |= VK_IMAGE_USAGE_STORAGE_BIT;
         }
-        if ((imageFlags & ISurface.FLAG_RENDERABLE) != 0) {
+        if ((imageFlags & ImageUsageFlags.kRenderable) != 0) {
             usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
             /*if ((imageFlags & ISurface.FLAG_MEMORYLESS) != 0) {
                 usage |= VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT;
@@ -796,19 +484,9 @@ public class VulkanCaps extends Caps {
     }
 
     @Override
-    public @Nullable ColorTypeInfo getColorTypeInfo(int colorType, @NonNull ImageDesc desc) {
-        return getColorTypeInfo(colorType, desc.getViewFormat());
-    }
-
-    @Override
-    public @Nullable ColorTypeInfo getColorTypeInfo(int colorType, int format) {
-        final FormatInfo formatInfo = getFormatInfo(format);
-        for (final ColorTypeInfo ctInfo : formatInfo.mColorTypeInfos) {
-            if (ctInfo.mColorType == colorType) {
-                return ctInfo;
-            }
-        }
-        return null;
+    public boolean isSupported(@NonNull ImageDesc imageDesc,
+                               int imageUsageFlags) {
+        return true;
     }
 
     @Override
@@ -843,12 +521,6 @@ public class VulkanCaps extends Caps {
         out.append('\n');
 
         out.append("MaxSamplerAnisotropy: ").append(mMaxSamplerAnisotropy).append('\n');
-
-        out.append("ColorTypeToFormat:\n");
-        for (int i = 0; i < mColorTypeToFormat.length; i++) {
-            out.append('\t').append(ColorInfo.colorTypeToString(i))
-                    .append("=>").append(ImageFormat.toString(mColorTypeToFormat[i])).append('\n');
-        }
 
         if (includeFormatTable) {
             out.append("FormatTable:\n");
@@ -913,8 +585,6 @@ public class VulkanCaps extends Caps {
         /*VkFormatFeatureFlags*/ int mLinearTilingFeatures = 0;
 
         int[] mColorSampleCounts = IntArrays.EMPTY_ARRAY;
-
-        ColorTypeInfo[] mColorTypeInfos = {};
 
         void init(Logger logger,
                   VkPhysicalDevice physDev,
@@ -1014,10 +684,6 @@ public class VulkanCaps extends Caps {
             out.append(prefix).append("OptimalTilingFeatures: 0x").append(Integer.toHexString(mOptimalTilingFeatures)).append('\n');
             out.append(prefix).append("LinearTilingFeatures: 0x").append(Integer.toHexString(mLinearTilingFeatures)).append('\n');
             out.append(prefix).append("ColorSampleCounts: ").append(Arrays.toString(mColorSampleCounts)).append('\n');
-            for (int i = 0; i < mColorTypeInfos.length; i++) {
-                out.append(prefix).append("ColorTypeInfo[").append(i).append("]:\n");
-                mColorTypeInfos[i].dump(prefix + "\t", out);
-            }
         }
     }
 }

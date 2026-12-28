@@ -112,8 +112,8 @@ public class ImageUploadTask extends Task {
     public static ImageUploadTask make(RecordingContext recCtx,
                                        @SharedPtr ImageProxy imageProxy,
                                        ImageGenerator imageGenerator,
-                                       int dstColorType,
-                                       int dstAlphaType,
+                                       @ColorInfo.ColorType int dstColorType,
+                                       @ColorInfo.AlphaType int dstAlphaType,
                                        ColorSpace dstColorSpace,
                                        Rect2ic dstRect,
                                        UploadCondition condition) {
@@ -129,16 +129,7 @@ public class ImageUploadTask extends Task {
             return null;
         }
 
-        @ColorInfo.ColorType
-        int actualColorType = recCtx.getCaps().getSupportedWriteColorType(
-                dstColorType,
-                imageProxy.getDesc()
-        );
-        if (actualColorType == ColorInfo.CT_UNKNOWN) {
-            return null;
-        }
-
-        int bpp = ColorInfo.bytesPerPixel(actualColorType);
+        int bpp = ColorInfo.bytesPerPixel(dstColorType);
 
         long[] mipOffsetsAndRowBytes = new long[2 + 2];
         long combinedBufferSize = DataUtils.computeCombinedBufferSize(
@@ -170,7 +161,7 @@ public class ImageUploadTask extends Task {
         long mipOffset = mipOffsetsAndRowBytes[0];
         long dstRowBytes = mipOffsetsAndRowBytes[1];
 
-        ImageInfo dstImageInfo = ImageInfo.make(width, height, actualColorType, dstAlphaType, dstColorSpace);
+        ImageInfo dstImageInfo = ImageInfo.make(width, height, dstColorType, dstAlphaType, dstColorSpace);
         Pixmap dst = new Pixmap(
                 dstImageInfo, writer + mipOffset, (int) dstRowBytes
         );
@@ -200,11 +191,11 @@ public class ImageUploadTask extends Task {
     @SharedPtr
     public static ImageUploadTask make(RecordingContext context,
                                        @SharedPtr ImageProxy imageProxy,
-                                       int srcColorType,
-                                       int srcAlphaType,
+                                       @ColorInfo.ColorType int srcColorType,
+                                       @ColorInfo.AlphaType int srcAlphaType,
                                        ColorSpace srcColorSpace,
-                                       int dstColorType,
-                                       int dstAlphaType,
+                                       @ColorInfo.ColorType int dstColorType,
+                                       @ColorInfo.AlphaType int dstAlphaType,
                                        ColorSpace dstColorSpace,
                                        MipLevel[] levels,
                                        Rect2ic dstRect,
@@ -235,16 +226,7 @@ public class ImageUploadTask extends Task {
             return null;
         }
 
-        @ColorInfo.ColorType
-        int actualColorType = context.getCaps().getSupportedWriteColorType(
-                dstColorType,
-                imageProxy.getDesc()
-        );
-        if (actualColorType == ColorInfo.CT_UNKNOWN) {
-            return null;
-        }
-
-        int bpp = ColorInfo.bytesPerPixel(actualColorType);
+        int bpp = ColorInfo.bytesPerPixel(dstColorType);
 
         long[] mipOffsetsAndRowBytes = new long[mipLevelCount * 2 + 2];
         long combinedBufferSize = DataUtils.computeCombinedBufferSize(
@@ -285,7 +267,7 @@ public class ImageUploadTask extends Task {
             long srcAddr = level.mAddress;
 
             ImageInfo srcImageInfo = ImageInfo.make(width, height, srcColorType, srcAlphaType, srcColorSpace);
-            ImageInfo dstImageInfo = ImageInfo.make(width, height, actualColorType, dstAlphaType, dstColorSpace);
+            ImageInfo dstImageInfo = ImageInfo.make(width, height, dstColorType, dstAlphaType, dstColorSpace);
             boolean res = PixelUtils.convertPixels(
                     srcImageInfo,
                     srcAddr,

@@ -58,10 +58,6 @@ public final class GLDevice extends Device {
     private final GpuBufferPool mInstancePool;
     private final GpuBufferPool mIndexPool;*/
 
-    // unique ptr
-    @Deprecated
-    private GLOpsRenderPass mCachedOpsRenderPass;
-
     private final ArrayDeque<FlushInfo.FinishedCallback> mFinishedCallbacks = new ArrayDeque<>();
     private final ArrayDeque<Long> mFinishedFences = new ArrayDeque<>();
 
@@ -652,7 +648,7 @@ public final class GLDevice extends Device {
         if (x < 0 || y < 0 || width <= 0 || height <= 0) {
             return false;
         }
-        if (texture.isReadOnly() || texture.getSampleCount() > 1) {
+        if (texture.getSampleCount() > 1) {
             return false;
         }
         if (!texture.isSampledImage()) {
@@ -799,9 +795,6 @@ public final class GLDevice extends Device {
         assert image.isMipmapped();
         if (!image.isMipmapsDirty()) {
             return true;
-        }
-        if (image.isReadOnly()) {
-            return false;
         }
         if (onGenerateMipmaps(image)) {
             image.setMipmapsDirty(false);
@@ -970,9 +963,6 @@ public final class GLDevice extends Device {
                              Image dst,
                              int dstL, int dstT, int dstR, int dstB,
                              int filter) {
-        if (dst.isReadOnly()) {
-            return false;
-        }
         return onCopyImage(
                 src,
                 srcL, srcT, srcR, srcB,
@@ -1004,29 +994,6 @@ public final class GLDevice extends Device {
         //TODO
 
         return false;
-    }
-
-    @Deprecated
-    @Override
-    protected OpsRenderPass onGetOpsRenderPass(ImageProxyView writeView,
-                                               Rect2i contentBounds,
-                                               byte colorOps,
-                                               byte stencilOps,
-                                               float[] clearColor,
-                                               Set<SurfaceProxy> sampledTextures,
-                                               int pipelineFlags) {
-        mStats.incRenderPasses();
-        if (mCachedOpsRenderPass == null) {
-            mCachedOpsRenderPass = new GLOpsRenderPass(this);
-        }
-        //TODO
-        /*return mCachedOpsRenderPass.set(writeView.getProxy().getGpuRenderTarget(),
-                contentBounds,
-                writeView.getOrigin(),
-                colorOps,
-                stencilOps,
-                clearColor);*/
-        return null;
     }
 
     @Override
