@@ -41,16 +41,16 @@ test {
 
 tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += [
-            '--add-modules', 'jdk.incubator.vector',
-            '--add-reads', 'icyllis.arc3d.image=ALL-UNNAMED',
-            '--add-reads', 'icyllis.arc3d.image.test=ALL-UNNAMED',
+            '--add-modules', 'jdk.incubator.vector'
+            //'--add-reads', 'icyllis.arc3d.image=ALL-UNNAMED',
+            //'--add-reads', 'icyllis.arc3d.image.test=ALL-UNNAMED',
     ]
 }
 
 tasks.named('compileVectorJava', JavaCompile) {
     it.options.release.set(null)
-    sourceCompatibility = '17'
-    targetCompatibility = '17'
+    sourceCompatibility = '25'
+    targetCompatibility = '25'
 }
 
 tasks.named('compileJava') {

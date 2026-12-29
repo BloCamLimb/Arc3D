@@ -28,6 +28,7 @@ import java.lang.invoke.VarHandle;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.CharBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.ShortBuffer;
@@ -130,38 +131,23 @@ public class PixelUtils {
     public static void mixedMemCopy(Object srcBase, long srcAddr,
                                     Object dstBase, long dstAddr,
                                     long bytes) {
-        //TODO lwjgl 3.4.1 provides faster copy methods for mixed offheap and heap, and it can
-        // switch to FFM backend on Java 25+, the FFM backend is faster than Unsafe.
         if (srcBase != null && dstBase != null) {
-            // heap to heap, arraycopy is faster than Unsafe at small sizes, unless
-            // we do type conversion (byte[] <-> int[])
+            // heap to heap, arraycopy is faster than Unsafe at small sizes
             Buffer dst = bufferFromArray(dstBase, dstAddr, bytes);
             if (dst instanceof ByteBuffer) {
-                if (srcBase instanceof byte[]) {
-                    // arraycopy
-                    ((ByteBuffer) dst).put((byte[]) srcBase, (int) srcAddr, (int) bytes);
-                } else {
-                    // unsafe
-                    ((ByteBuffer) dst).asIntBuffer().put((int[]) srcBase, (int) (srcAddr>>2), (int) (bytes>>2));
-                }
+                // arraycopy
+                ((ByteBuffer) dst).put((byte[]) srcBase, (int) srcAddr, (int) bytes);
             } else if (dst instanceof ShortBuffer) {
                 // arraycopy
                 ((ShortBuffer) dst).put((short[]) srcBase, (int) (srcAddr>>1), (int) (bytes>>1));
             } else if (dst instanceof IntBuffer) {
-                if (srcBase instanceof byte[]) {
-                    // unsafe
-                    ByteBuffer src = ByteBuffer.wrap((byte[]) srcBase, (int) srcAddr, (int) bytes)
-                            .order(ByteOrder.nativeOrder());
-                    ((IntBuffer) dst).put(src.asIntBuffer());
-                } else {
-                    // arraycopy
-                    ((IntBuffer) dst).put((int[]) srcBase, (int) (srcAddr>>2), (int) (bytes>>2));
-                }
+                // arraycopy
+                ((IntBuffer) dst).put((int[]) srcBase, (int) (srcAddr>>2), (int) (bytes>>2));
             } else if (dst instanceof FloatBuffer) {
                 // arraycopy
                 ((FloatBuffer) dst).put((float[]) srcBase, (int) (srcAddr>>2), (int) (bytes>>2));
             } else {
-                throw new IllegalStateException();
+                throw new UnsupportedOperationException();
             }
         } else if (srcBase != null) {
             // heap to off-heap
@@ -175,8 +161,10 @@ public class PixelUtils {
                 dst.asIntBuffer().put((IntBuffer) src);
             } else if (src instanceof FloatBuffer) {
                 dst.asFloatBuffer().put((FloatBuffer) src);
+            } else if (src instanceof CharBuffer) {
+                dst.asCharBuffer().put((CharBuffer) src);
             } else {
-                throw new IllegalStateException();
+                throw new UnsupportedOperationException();
             }
         } else if (dstBase != null) {
             // off-heap to heap
@@ -190,8 +178,10 @@ public class PixelUtils {
                 ((IntBuffer) dst).put(src.asIntBuffer());
             } else if (dst instanceof FloatBuffer) {
                 ((FloatBuffer) dst).put(src.asFloatBuffer());
+            } else if (dst instanceof CharBuffer) {
+                ((CharBuffer) dst).put(src.asCharBuffer());
             } else {
-                throw new IllegalStateException();
+                throw new UnsupportedOperationException();
             }
         } else {
             throw new IllegalStateException();
@@ -209,6 +199,8 @@ public class PixelUtils {
             return IntBuffer.wrap((int[]) base, (int) (addr>>2), (int) (bytes>>2));
         } else if (base instanceof float[]) {
             return FloatBuffer.wrap((float[]) base, (int) (addr>>2), (int) (bytes>>2));
+        } else if (base instanceof char[]) {
+            return CharBuffer.wrap((char[]) base, (int) (addr>>1), (int) (bytes>>1));
         } else {
             throw new IllegalArgumentException();
         }

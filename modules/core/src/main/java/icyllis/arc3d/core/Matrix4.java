@@ -52,7 +52,6 @@ import java.nio.FloatBuffer;
  *
  * @author BloCamLimb
  */
-//TODO replace with Vector API and Primitive Classes
 @SuppressWarnings("unused")
 public non-sealed class Matrix4 implements Matrix4c, Cloneable {
 

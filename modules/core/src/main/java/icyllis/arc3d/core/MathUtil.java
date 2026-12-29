@@ -61,33 +61,6 @@ public class MathUtil {
     // PATH_TOLERANCE == Math.ulp(2500.0f) == 1f / 4096
     public static final float PATH_TOLERANCE = 1f / (1 << 12);
 
-    //TODO remove MethodHandle when Java 20 becomes the minimum requirement
-    private static final MethodHandle FLOAT16_TO_FLOAT = getFloat16ToFloat();
-
-    // VCVTPH2PS, convert packed half to packed single
-    @SuppressWarnings("JavaLangInvokeHandleSignature")
-    private static MethodHandle getFloat16ToFloat() {
-        try {
-            return MethodHandles.lookup().findStatic(
-                    Float.class, "float16ToFloat", MethodType.methodType(float.class, short.class));
-        } catch (NoSuchMethodException | IllegalAccessException e) {
-            return null;
-        }
-    }
-
-    private static final MethodHandle FLOAT_TO_FLOAT16 = getFloatToFloat16();
-
-    // VCVTPS2PH, convert packed single to packed half
-    @SuppressWarnings("JavaLangInvokeHandleSignature")
-    private static MethodHandle getFloatToFloat16() {
-        try {
-            return MethodHandles.lookup().findStatic(
-                    Float.class, "floatToFloat16", MethodType.methodType(short.class, float.class));
-        } catch (NoSuchMethodException | IllegalAccessException e) {
-            return null;
-        }
-    }
-
     static {
         if (USE_SIN_TABLE) {
             float[] v = new float[0x10000];
@@ -823,15 +796,7 @@ public class MathUtil {
      */
     public static float halfToFloat(short h) {
         // C2-compiler output is VCVTPH2PS
-        if (FLOAT16_TO_FLOAT != null) {
-            try {
-                return (float) FLOAT16_TO_FLOAT.invokeExact(h);
-            } catch (Throwable e) {
-                throw new RuntimeException(e);
-            }
-        }
-        // portable version
-        return FP16.toFloat(h);
+        return Float.float16ToFloat(h);
     }
 
     /**
@@ -858,15 +823,7 @@ public class MathUtil {
      */
     public static short floatToHalf(float f) {
         // C2-compiler output is VCVTPS2PH
-        if (FLOAT_TO_FLOAT16 != null) {
-            try {
-                return (short) FLOAT_TO_FLOAT16.invokeExact(f);
-            } catch (Throwable e) {
-                throw new RuntimeException(e);
-            }
-        }
-        // portable version
-        return FP16.toHalf(f);
+        return Float.floatToFloat16(f);
     }
 
     /**
