@@ -21,9 +21,11 @@ package icyllis.arc3d.sketch;
 
 import icyllis.arc3d.core.MathUtil;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.awt.BasicStroke;
 import java.awt.geom.PathIterator;
+import java.util.Objects;
 
 /**
  * This class collects stroke params from paint and constructs new paths
@@ -40,9 +42,9 @@ public class StrokeRec {
 
     private float mWidth;
     private float mMiterLimit;
-    private float mResScale;
     private byte mCap, mJoin;
     private boolean mStrokeAndFill;
+    private DashInfo mDashInfo;
 
     /**
      * A fill style.
@@ -50,43 +52,28 @@ public class StrokeRec {
     public StrokeRec() {
         mWidth = -1;
         mMiterLimit = 4;
-        mResScale = 1;
         mCap = Paint.CAP_BUTT;
         mJoin = Paint.JOIN_ROUND;
         mStrokeAndFill = false;
-    }
-
-    /**
-     * Create from paint, assuming resScale = 1.
-     */
-    public StrokeRec(Paint paint) {
-        this(paint, 1);
+        mDashInfo = null;
     }
 
     /**
      * Create from paint.
      */
-    public StrokeRec(Paint paint, float resScale) {
-        init(paint, paint.getStyle(), paint.getStrokeWidth(), resScale);
-    }
-
-    /**
-     * Create from paint with overrides, assuming resScale = 1.
-     */
-    public StrokeRec(Paint paint, @Paint.Style int style, float width) {
-        init(paint, style, width, 1);
+    public StrokeRec(Paint paint) {
+        init(paint, paint.getStyle(), paint.getStrokeWidth());
     }
 
     /**
      * Create from paint with overrides.
      */
-    public StrokeRec(Paint paint, @Paint.Style int style, float width, float resScale) {
-        init(paint, style, width, resScale);
+    public StrokeRec(Paint paint, @Paint.Style int style, float width) {
+        init(paint, style, width);
     }
 
-    public void init(Paint paint, @Paint.Style int style, float width, float resScale) {
+    public void init(Paint paint, @Paint.Style int style, float width) {
         assert width >= 0;
-        mResScale = resScale;
 
         switch (style) {
             case Paint.FILL -> {
@@ -111,6 +98,7 @@ public class StrokeRec {
         mMiterLimit = paint.getStrokeMiter();
         mCap = (byte) paint.getStrokeCap();
         mJoin = (byte) paint.getStrokeJoin();
+        mDashInfo = paint.getStrokeDash();
     }
 
     public int getStyle() {
@@ -207,21 +195,13 @@ public class StrokeRec {
         mJoin = (byte) join;
     }
 
-    /**
-     * ResScale is the "intended" resolution for the output.<br>
-     * Default is 1.0.<br>
-     * Larger values (res > 1) indicate that the result should be more precise, since it will
-     * be zoomed up, and small errors will be magnified.<br>
-     * Smaller values (0 < res < 1) indicate that the result can be less precise, since it will
-     * be zoomed down, and small errors may be invisible.
-     */
-    public float getResScale() {
-        return mResScale;
+    @Nullable
+    public DashInfo getDashInfo() {
+        return mDashInfo;
     }
 
-    public void setResScale(float resScale) {
-        assert resScale > 0 && Float.isFinite(resScale);
-        mResScale = resScale;
+    public void setDashInfo(@Nullable DashInfo dashInfo) {
+        mDashInfo = dashInfo;
     }
 
     static {
@@ -258,9 +238,17 @@ public class StrokeRec {
         // Java 21 or higher is recommended (fixing bugs).
         //
         // There are implicit Cap and Join casts here, guaranteed by the static assert above.
-        var stroker = new BasicStroke(
-                mWidth, mCap, mJoin, mMiterLimit
-        );
+        BasicStroke stroker;
+        if (mDashInfo == null) {
+            stroker = new BasicStroke(
+                    mWidth, mCap, mJoin, mMiterLimit
+            );
+        } else {
+            stroker = new BasicStroke(
+                    mWidth, mCap, mJoin, mMiterLimit,
+                    mDashInfo.getDashArray(), mDashInfo.getDashPhase()
+            );
+        }
         var result = stroker.createStrokedShape(src);
 
         // strokes are filled with the default non-zero rule
@@ -328,6 +316,7 @@ public class StrokeRec {
         paint.setStrokeMiter(mMiterLimit);
         paint.setStrokeCap(mCap);
         paint.setStrokeJoin(mJoin);
+        paint.setStrokeDash(mDashInfo);
     }
 
     /**
@@ -345,14 +334,18 @@ public class StrokeRec {
      * paths does not take the ResScale parameter into account.
      */
     public boolean hasSameEffect(StrokeRec other) {
-        if (mWidth <= 0) { // hairline or fill
-            return getStyle() == other.getStyle();
+        if (mWidth < 0) { // hairline or fill
+            return other.mWidth < 0;
+        }
+        if (mWidth == 0) {
+            return other.mWidth == 0 && Objects.equals(getDashInfo(), other.getDashInfo());
         }
         return mWidth == other.mWidth &&
                 (mJoin != Paint.JOIN_MITER || mMiterLimit == other.mMiterLimit) &&
                 mCap == other.mCap &&
                 mJoin == other.mJoin &&
-                mStrokeAndFill == other.mStrokeAndFill;
+                mStrokeAndFill == other.mStrokeAndFill &&
+                Objects.equals(getDashInfo(), other.getDashInfo());
     }
 
     public static float getInflationRadius(float strokeWidth,

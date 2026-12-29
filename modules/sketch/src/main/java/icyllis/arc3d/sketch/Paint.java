@@ -86,7 +86,7 @@ public class Paint implements AutoCloseable {
 
     /**
      * The {@code Cap} specifies the treatment for the beginning and ending of
-     * stroked lines and paths. The default is {@link #CAP_ROUND}.
+     * stroked lines and paths. The default is {@link #CAP_BUTT}.
      */
     @MagicConstant(intValues = {CAP_BUTT, CAP_ROUND, CAP_SQUARE})
     @Retention(RetentionPolicy.SOURCE)
@@ -163,9 +163,6 @@ public class Paint implements AutoCloseable {
     private static final int JOIN_SHIFT = 4;
     private static final int JOIN_MASK = 0x30;
 
-    private static final int ALIGN_SHIFT = 6;
-    private static final int ALIGN_MASK = 0xC0;
-
     private static final int ANTI_ALIAS_MASK = 0x10000;
     private static final int DITHER_MASK = 0x20000;
 
@@ -173,7 +170,7 @@ public class Paint implements AutoCloseable {
     private static final int INTENT_MASK = 0xC0000;
 
     private static final int DEFAULT_FLAGS = (FILL << STYLE_SHIFT) |
-            (CAP_ROUND << CAP_SHIFT) | (JOIN_ROUND << JOIN_SHIFT) |
+            (CAP_BUTT << CAP_SHIFT) | (JOIN_ROUND << JOIN_SHIFT) |
             ANTI_ALIAS_MASK |
             (ColorTransform.RELATIVE_COLORIMETRIC << INTENT_SHIFT);
 
@@ -188,7 +185,7 @@ public class Paint implements AutoCloseable {
     private float mMiterLimit;  // stroke-miterlimit
 
     // optional objects
-    private PathEffect mPathEffect;
+    private DashInfo mDashInfo; // stroke-dasharray, stroke-dashoffset
     @SharedPtr
     private Shader mShader;
     private ColorFilter mColorFilter;
@@ -247,7 +244,7 @@ public class Paint implements AutoCloseable {
         mColorSpace = ColorSpaces.SRGB;
         mWidth = 1.0f;
         mMiterLimit = 4.0f;
-        mPathEffect = null;
+        mDashInfo = null;
         mShader = RefCnt.move(mShader);
         mColorFilter = null;
         mBlender = null;
@@ -270,7 +267,7 @@ public class Paint implements AutoCloseable {
             mColorSpace = paint.mColorSpace;
             mWidth = paint.mWidth;
             mMiterLimit = paint.mMiterLimit;
-            mPathEffect = paint.mPathEffect;
+            mDashInfo = paint.mDashInfo;
             mShader = RefCnt.create(mShader, paint.mShader);
             mColorFilter = paint.mColorFilter;
             mBlender = paint.mBlender;
@@ -663,6 +660,25 @@ public class Paint implements AutoCloseable {
         }
     }
 
+    /**
+     * Returns DashInfo if set, or null.
+     *
+     * @return DashInfo if previously set, null otherwise
+     */
+    @Nullable
+    public final DashInfo getStrokeDash() {
+        return mDashInfo;
+    }
+
+    /**
+     * Sets DashInfo when stroking. Pass null to leave the stroke not dashed.
+     *
+     * @param dash dash the Path when drawn
+     */
+    public final void setStrokeDash(@Nullable DashInfo dash) {
+        mDashInfo = dash;
+    }
+
     ///// Effects
 
     /**
@@ -770,24 +786,6 @@ public class Paint implements AutoCloseable {
         mBlender = blender;
     }
 
-    /**
-     * Returns PathEffect if set, or null.
-     *
-     * @return PathEffect if previously set, null otherwise
-     */
-    public final PathEffect getPathEffect() {
-        return mPathEffect;
-    }
-
-    /**
-     * Sets PathEffect to pathEffect. Pass null to leave the path geometry unaltered.
-     *
-     * @param pathEffect replace Path with a modification when drawn
-     */
-    public final void setPathEffect(@Nullable PathEffect pathEffect) {
-        mPathEffect = pathEffect;
-    }
-
     ///// Utility
 
     /**
@@ -885,7 +883,7 @@ public class Paint implements AutoCloseable {
         result = 31 * result + Float.floatToIntBits(mA);
         result = 31 * result + (mWidth != 0.0f ? Float.floatToIntBits(mWidth) : 0);
         result = 31 * result + (mMiterLimit != 0.0f ? Float.floatToIntBits(mMiterLimit) : 0);
-        result = 31 * result + Objects.hashCode(mPathEffect);
+        result = 31 * result + Objects.hashCode(mDashInfo);
         result = 31 * result + Objects.hashCode(mShader);
         result = 31 * result + Objects.hashCode(mColorFilter);
         result = 31 * result + Objects.hashCode(mBlender);
@@ -908,7 +906,7 @@ public class Paint implements AutoCloseable {
                 // use IEEE comparison, so that -0.0 == +0.0
                 mWidth == paint.mWidth &&
                 mMiterLimit == paint.mMiterLimit &&
-                Objects.equals(mPathEffect, paint.mPathEffect) &&
+                Objects.equals(mDashInfo, paint.mDashInfo) &&
                 Objects.equals(mShader, paint.mShader) &&
                 Objects.equals(mColorFilter, paint.mColorFilter) &&
                 Objects.equals(mBlender, paint.mBlender);
@@ -960,8 +958,8 @@ public class Paint implements AutoCloseable {
         s.append(mWidth);
         s.append(", mMiterLimit=");
         s.append(mMiterLimit);
-        s.append(", mPathEffect=");
-        s.append(mPathEffect);
+        s.append(", mDashInfo=");
+        s.append(mDashInfo);
         s.append(", mShader=");
         s.append(mShader);
         s.append(", mColorFilter=");

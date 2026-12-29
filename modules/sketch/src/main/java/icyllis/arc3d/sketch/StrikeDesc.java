@@ -56,11 +56,11 @@ public sealed class StrikeDesc {
     float mMiterLimit;
 
     byte mMaskFormat;
-    byte mStrokeJoin;
+    byte mStroke;
     short mFlags;
 
     @Nullable
-    PathEffect mPathEffect;
+    DashInfo mDashInfo;
 
     private transient int mHash;
 
@@ -69,7 +69,7 @@ public sealed class StrikeDesc {
 
     StrikeDesc(StrikeDesc other) {
         mTypeface = other.mTypeface;
-        mPathEffect = other.mPathEffect;
+        mDashInfo = other.mDashInfo;
         mTextSize = other.mTextSize;
         mPostScaleX = other.mPostScaleX;
         mPostScaleY = other.mPostScaleY;
@@ -78,7 +78,7 @@ public sealed class StrikeDesc {
         mFrameWidth = other.mFrameWidth;
         mMiterLimit = other.mMiterLimit;
         mMaskFormat = other.mMaskFormat;
-        mStrokeJoin = other.mStrokeJoin;
+        mStroke = other.mStroke;
         mFlags = other.mFlags;
         mHash = other.mHash;
     }
@@ -140,9 +140,16 @@ public sealed class StrikeDesc {
         return mMaskFormat;
     }
 
+    @Paint.Cap
+    @SuppressWarnings("MagicConstant")
+    public int getStrokeCap() {
+        return mStroke & 0xF;
+    }
+
     @Paint.Join
+    @SuppressWarnings("MagicConstant")
     public int getStrokeJoin() {
-        return mStrokeJoin;
+        return mStroke >>> 4;
     }
 
     public int getFlags() {
@@ -165,8 +172,8 @@ public sealed class StrikeDesc {
         return kNone_AxisAlignment;
     }
 
-    public @Nullable PathEffect getPathEffect() {
-        return mPathEffect;
+    public @Nullable DashInfo getDashInfo() {
+        return mDashInfo;
     }
 
     public Strike findOrCreateStrike() {
@@ -189,9 +196,9 @@ public sealed class StrikeDesc {
             h = 31 * h + Float.floatToIntBits(mFrameWidth);
             h = 31 * h + Float.floatToIntBits(mMiterLimit);
             h = 31 * h + (int) mMaskFormat;
-            h = 31 * h + (int) mStrokeJoin;
+            h = 31 * h + (int) mStroke;
             h = 31 * h + (int) mFlags;
-            h = 31 * h + Objects.hashCode(mPathEffect);
+            h = 31 * h + Objects.hashCode(mDashInfo);
             mHash = h;
         }
         return mHash;
@@ -209,10 +216,10 @@ public sealed class StrikeDesc {
                     mFrameWidth == that.mFrameWidth &&
                     mMiterLimit == that.mMiterLimit &&
                     mMaskFormat == that.mMaskFormat &&
-                    mStrokeJoin == that.mStrokeJoin &&
+                    mStroke == that.mStroke &&
                     mFlags == that.mFlags &&
                     mTypeface.equals(that.mTypeface) &&
-                    Objects.equals(mPathEffect, that.mPathEffect);
+                    Objects.equals(mDashInfo, that.mDashInfo);
         }
         return false;
     }
@@ -281,15 +288,18 @@ public sealed class StrikeDesc {
                 } else {
                     mMiterLimit = 0;
                 }
-                mStrokeJoin = (byte) paint.getStrokeJoin();
+                mStroke = (byte) ((paint.getStrokeJoin() << 4) | paint.getStrokeCap());
 
                 if (style == Paint.STROKE_AND_FILL) {
                     flags |= kFrameAndFill_Flag;
                 }
+
+                mDashInfo = paint.getStrokeDash();
             } else {
                 mFrameWidth = -1;
                 mMiterLimit = 0;
-                mStrokeJoin = 0;
+                mStroke = 0;
+                mDashInfo = null;
             }
 
             mMaskFormat = switch (font.getEdging()) {
@@ -316,8 +326,6 @@ public sealed class StrikeDesc {
             }
 
             mFlags = flags;
-
-            mPathEffect = paint != null ? paint.getPathEffect() : null;
 
             // Allow the typeface to adjust the rec.
             mTypeface.onFilterStrikeDesc(this);
@@ -348,10 +356,10 @@ public sealed class StrikeDesc {
             mPostShearX = mPostShearY = 0;
             mFrameWidth = -1;
             mMiterLimit = 0;
-            mStrokeJoin = 0;
+            mStroke = 0;
             mMaskFormat = Glyph.kA8_Format;
             mFlags = 0;
-            mPathEffect = null;
+            mDashInfo = null;
         }
 
         public void updateForSDF(Typeface typeface, float dfMaskSize,
@@ -372,28 +380,39 @@ public sealed class StrikeDesc {
             short flags = 0;
 
             if (style != Paint.FILL && strokeWidth >= 0) {
+                // Adjust the stroke width by the scale factor.
                 mFrameWidth = strokeWidth / strikeToSourceScale;
                 if (paint.getStrokeJoin() == Paint.JOIN_MITER) {
                     mMiterLimit = paint.getStrokeMiter();
                 } else {
                     mMiterLimit = 0;
                 }
-                mStrokeJoin = (byte) paint.getStrokeJoin();
+                mStroke = (byte) ((paint.getStrokeJoin() << 4) | paint.getStrokeCap());
 
                 if (style == Paint.STROKE_AND_FILL) {
                     flags |= kFrameAndFill_Flag;
                 }
+
+                mDashInfo = paint.getStrokeDash();
+                // Check for dashing and adjust the intervals.
+                if (mDashInfo != null) {
+                    float[] src = mDashInfo.getDashArray();
+                    float[] scaledDash = new float[src.length];
+                    for (int i = 0; i < src.length; ++i) {
+                        scaledDash[i] = src[i] / strikeToSourceScale;
+                    }
+                    mDashInfo = new DashInfo(scaledDash, mDashInfo.getDashPhase() / strikeToSourceScale);
+                }
             } else {
                 mFrameWidth = -1;
                 mMiterLimit = 0;
-                mStrokeJoin = 0;
+                mStroke = 0;
+                mDashInfo = null;
             }
 
             mMaskFormat = Glyph.kSDF_Format;
 
             mFlags = flags;
-
-            mPathEffect = paint != null ? paint.getPathEffect() : null;
 
             // Allow the typeface to adjust the rec.
             mTypeface.onFilterStrikeDesc(this);

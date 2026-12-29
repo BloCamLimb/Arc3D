@@ -1010,7 +1010,6 @@ public class Canvas implements AutoCloseable {
         var cleanedPaint = mTmpPaint;
         cleanedPaint.set(paint);
         cleanedPaint.setStyle(Paint.FILL);
-        cleanedPaint.setPathEffect(null);
         onDrawPaint(cleanedPaint);
         cleanedPaint.reset();
     }
@@ -1489,7 +1488,6 @@ public class Canvas implements AutoCloseable {
             cleanedPaint = mTmpPaint;
             cleanedPaint.set(paint);
             cleanedPaint.setStyle(Paint.FILL);
-            cleanedPaint.setPathEffect(null);
         }
         if (constraint == SRC_RECT_CONSTRAINT_STRICT) {
             if (sampling.mMipmap != SamplingOptions.MIPMAP_MODE_NONE) {
@@ -1606,7 +1604,6 @@ public class Canvas implements AutoCloseable {
         var cleanedPaint = mTmpPaint;
         cleanedPaint.set(paint);
         cleanedPaint.setStyle(Paint.FILL);
-        cleanedPaint.setPathEffect(null);
         onDrawVertices(vertices, blender, cleanedPaint);
         cleanedPaint.reset();
     }
@@ -1671,7 +1668,6 @@ public class Canvas implements AutoCloseable {
         var cleanedPaint = mTmpPaint;
         cleanedPaint.set(paint);
         cleanedPaint.setStyle(Paint.FILL);
-        cleanedPaint.setPathEffect(null);
         onDrawEdgeAAQuad(rect, clip, clipOffset, edgeFlags, cleanedPaint);
         cleanedPaint.reset();
     }
@@ -1714,7 +1710,6 @@ public class Canvas implements AutoCloseable {
         if (paint != null) {
             cleanedPaint.set(paint);
             cleanedPaint.setStyle(Paint.FILL);
-            cleanedPaint.setPathEffect(null);
         }
         if (constraint == SRC_RECT_CONSTRAINT_STRICT) {
             if (sampling.mMipmap != SamplingOptions.MIPMAP_MODE_NONE) {
@@ -1743,7 +1738,6 @@ public class Canvas implements AutoCloseable {
         var cleanedPaint = mTmpPaint;
         cleanedPaint.set(paint);
         cleanedPaint.setStyle(Paint.FILL);
-        cleanedPaint.setPathEffect(null);
         onDrawBlurredRRect(rr, cleanedPaint, localSigmaX, localSigmaY);
         cleanedPaint.reset();
     }

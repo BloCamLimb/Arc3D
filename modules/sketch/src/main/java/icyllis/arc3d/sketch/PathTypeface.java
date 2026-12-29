@@ -36,9 +36,8 @@ public abstract class PathTypeface extends Typeface {
      * if the glyph does not have path data. Even if this method returns false,
      * the implementation can still modify dst.
      * <p>
-     * The path must contain only closed contours, caller must manually close
-     * every contour. Self-intersection is allowed, both even-odd and non-zero
-     * winding are allowed.
+     * The path can contain open contours; self-intersection is allowed; both
+     * even-odd and non-zero winding are allowed.
      * <p>
      * This method should not throw an exception, but return false instead.
      */

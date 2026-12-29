@@ -22,9 +22,13 @@ package icyllis.arc3d.sketch;
 import icyllis.arc3d.core.MathUtil;
 import icyllis.arc3d.core.PixelUtils;
 import icyllis.arc3d.core.Rect2f;
-import icyllis.arc3d.sketch.j2d.RasterDraw;
 import org.jspecify.annotations.NonNull;
 
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.PathIterator;
 import java.awt.image.BufferedImage;
@@ -199,24 +203,35 @@ public abstract class ScalerContext {
             assert glyph.getMaskFormat() == Glyph.kBW_Format ||
                     glyph.getMaskFormat() == Glyph.kA8_Format;
 
-            Matrix matrix = Matrix.makeTranslate(-glyph.getLeft(), -glyph.getTop());
-
-            Paint paint = new Paint();
-            if (glyph.getPathIsHairline()) {
-                paint.setStroke(true);
-                paint.setStrokeWidth(0);
-            } else {
-                paint.setStyle(Paint.FILL);
-            }
-            paint.setAntiAlias(glyph.getMaskFormat() != Glyph.kBW_Format);
-            paint.setBlendMode(BlendMode.SRC);
+            AffineTransform matrix = AffineTransform.getTranslateInstance(-glyph.getLeft(), -glyph.getTop());
 
             BufferedImage bufferedImage = new BufferedImage(glyph.getWidth(), glyph.getHeight(),
                     BufferedImage.TYPE_BYTE_GRAY);
 
             var g2d = bufferedImage.createGraphics();
 
-            RasterDraw.drawPath(g2d, matrix, path, paint);
+            g2d.setTransform(matrix);
+            g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    glyph.getMaskFormat() != Glyph.kBW_Format ? RenderingHints.VALUE_ANTIALIAS_ON : RenderingHints.VALUE_ANTIALIAS_OFF);
+            g2d.setRenderingHint(RenderingHints.KEY_RENDERING,
+                    RenderingHints.VALUE_RENDER_QUALITY);
+            g2d.setRenderingHint(RenderingHints.KEY_COLOR_RENDERING,
+                    RenderingHints.VALUE_COLOR_RENDER_QUALITY);
+            g2d.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION,
+                    RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
+            g2d.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,
+                    RenderingHints.VALUE_STROKE_PURE);
+            g2d.setColor(Color.WHITE);
+            g2d.setBackground(Color.BLACK);
+            g2d.setComposite(AlphaComposite.Src);
+            if (glyph.getPathIsHairline()) {
+                var stroke = new BasicStroke(1,
+                        BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND);
+                g2d.setStroke(stroke);
+                g2d.draw(path);
+            } else {
+                g2d.fill(path);
+            }
 
             var data = ((DataBufferByte) bufferedImage.getRaster().getDataBuffer()).getData();
 
@@ -246,8 +261,6 @@ public abstract class ScalerContext {
                     );
                 }
             }
-
-            paint.close();
         }
     }
 
@@ -274,10 +287,22 @@ public abstract class ScalerContext {
             }
         }
 
-        if (mDesc.getFrameWidth() <= 0 && mDesc.getPathEffect() == null) {
+        if (mDesc.getFrameWidth() <= 0) {
             // fill or hairline, but hairline+fill == fill
             boolean hairline = mDesc.getFrameWidth() == 0 &&
-                    (mDesc.mFlags & StrikeDesc.kFrameAndFill_Flag) == 0;
+                    (mDesc.getFlags() & StrikeDesc.kFrameAndFill_Flag) == 0;
+            if (hairline && mDesc.getDashInfo() != null) {
+                // apply dash
+                StrokeRec strokeRec = new StrokeRec();
+                strokeRec.setHairlineStyle();
+                strokeRec.setDashInfo(mDesc.getDashInfo());
+                Path localPath = builder.build();
+                builder.reset();
+                boolean res = strokeRec.applyToPath(localPath, builder);
+                assert res;
+                // stroker would produce degenerate shapes, so we still want to
+                // draw it as hairline
+            }
             glyph.setPath(builder.build(), hairline);
             return;
         }
@@ -301,30 +326,23 @@ public abstract class ScalerContext {
 
         StrokeRec strokeRec = new StrokeRec();
 
-        if (mDesc.getFrameWidth() >= 0) {
-            strokeRec.setStrokeStyle(mDesc.getFrameWidth(),
-                    (mDesc.mFlags & StrikeDesc.kFrameAndFill_Flag) != 0);
-            // glyphs consist of only closed contours, so cap type is ignored,
-            // we just pass something.
-            strokeRec.setStrokeParams(Paint.CAP_BUTT,
-                    mDesc.getStrokeJoin(),
-                    mDesc.getMiterLimit());
+        assert mDesc.getFrameWidth() > 0;
+        strokeRec.setStrokeStyle(mDesc.getFrameWidth(),
+                (mDesc.getFlags() & StrikeDesc.kFrameAndFill_Flag) != 0);
+        // Normal glyphs consist of only closed contours, so cap type is ignored.
+        // But for user-defined glyphs, and when dashing, cap is used.
+        strokeRec.setStrokeParams(
+                mDesc.getStrokeCap(),
+                mDesc.getStrokeJoin(),
+                mDesc.getMiterLimit());
+        strokeRec.setDashInfo(mDesc.getDashInfo());
 
-            // added by Arc3D, this is missing in Skia
-            strokeRec.setResScale(localToDevice.getMaxScale());
-        }
-
-        if (mDesc.getPathEffect() != null) {
-            //TODO
-        }
-
-        if (strokeRec.isStrokeStyle()) {
-            // wide strokes
-            Path localPath = builder.build();
-            builder.reset();
-            boolean res = strokeRec.applyToPath(localPath, builder);
-            assert res;
-        }
+        assert strokeRec.isStrokeStyle();
+        // wide strokes
+        Path localPath = builder.build();
+        builder.reset();
+        boolean res = strokeRec.applyToPath(localPath, builder);
+        assert res;
 
         // transform into device space
         builder.transform(localToDevice);

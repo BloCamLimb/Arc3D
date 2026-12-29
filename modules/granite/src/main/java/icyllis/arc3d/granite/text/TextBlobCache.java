@@ -21,6 +21,7 @@ package icyllis.arc3d.granite.text;
 
 import icyllis.arc3d.core.WeakIdentityKey;
 import icyllis.arc3d.fastutil.objects.ObjectArrayList;
+import icyllis.arc3d.sketch.DashInfo;
 import icyllis.arc3d.sketch.GlyphRunList;
 import icyllis.arc3d.sketch.Matrixc;
 import icyllis.arc3d.sketch.Paint;
@@ -31,6 +32,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.ref.*;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.Objects;
 
 /**
  * TextBlobCache reuses data from previous drawing operations using multiple criteria
@@ -49,13 +51,14 @@ public final class TextBlobCache {
      */
     public static final class FeatureKey {
 
-        public static final int kSizeOf = 48;
+        public static final int kSizeOf = 56;
 
         // from position matrix
         private float mScaleX;
         private float mScaleY;
         private float mShearX;
         private float mShearY;
+        // fractional part
         private float mTransX;
         private float mTransY;
 
@@ -66,6 +69,9 @@ public final class TextBlobCache {
 
         private byte mStyle;
         private byte mStrokeJoin;
+        private byte mStrokeCap;
+
+        private DashInfo mDashInfo;
 
         public FeatureKey() {
         }
@@ -82,6 +88,8 @@ public final class TextBlobCache {
             mHasDirectSubRuns = other.mHasDirectSubRuns;
             mStyle = other.mStyle;
             mStrokeJoin = other.mStrokeJoin;
+            mStrokeCap = other.mStrokeCap;
+            mDashInfo = other.mDashInfo;
         }
 
         // cache uses the same subRunControl, so it's not in cache key
@@ -98,10 +106,13 @@ public final class TextBlobCache {
                 } else {
                     mMiterLimit = 0;
                 }
+                mStrokeCap = (byte) paint.getStrokeCap();
+                mDashInfo = paint.getStrokeDash();
             } else {
                 mFrameWidth = -1;
                 mStrokeJoin = 0;
                 mMiterLimit = 0;
+                mDashInfo = null;
             }
 
             mHasDirectSubRuns = false;
@@ -163,6 +174,8 @@ public final class TextBlobCache {
             h = 31 * h + (mHasDirectSubRuns ? 1 : 0);
             h = 31 * h + (int) mStyle;
             h = 31 * h + (int) mStrokeJoin;
+            h = 31 * h + (int) mStrokeCap;
+            h = 31 * h + Objects.hashCode(mDashInfo);
             return h;
         }
 
@@ -172,6 +185,7 @@ public final class TextBlobCache {
             if (o instanceof FeatureKey that) {
                 return mStyle == that.mStyle &&
                         mStrokeJoin == that.mStrokeJoin &&
+                        mStrokeCap == that.mStrokeCap &&
                         mHasDirectSubRuns == that.mHasDirectSubRuns &&
                         mScaleX == that.mScaleX &&
                         mScaleY == that.mScaleY &&
@@ -180,7 +194,8 @@ public final class TextBlobCache {
                         mTransX == that.mTransX &&
                         mTransY == that.mTransY &&
                         mFrameWidth == that.mFrameWidth &&
-                        mMiterLimit == that.mMiterLimit;
+                        mMiterLimit == that.mMiterLimit &&
+                        Objects.equals(mDashInfo, that.mDashInfo);
             }
             return false;
         }

@@ -145,7 +145,7 @@ public final class ImageShader extends RefCnt implements Shader {
                                                       Paint paint) {
         // The paint should have already been cleaned for a regular drawImageRect, e.g. no path
         // effect and is a fill.
-        assert (paint.getStyle() == Paint.FILL && paint.getPathEffect() == null);
+        assert (paint.getStyle() == Paint.FILL);
 
         Rect2f imageBounds = new Rect2f();
         image.getBounds(imageBounds);

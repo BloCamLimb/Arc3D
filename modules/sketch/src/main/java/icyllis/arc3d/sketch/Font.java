@@ -239,7 +239,6 @@ public class Font {
         setHinting(false);
         if (paint != null) {
             paint.setStyle(Paint.FILL);
-            paint.setPathEffect(null);
         }
         float textSize = mSize;
         setSize(kCanonicalTextSizeForPaths);
