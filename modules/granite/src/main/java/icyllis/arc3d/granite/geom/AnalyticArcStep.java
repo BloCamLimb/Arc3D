@@ -1,7 +1,7 @@
 /*
  * This file is part of Arc3D.
  *
- * Copyright (C) 2024 BloCamLimb <pocamelards@gmail.com>
+ * Copyright (C) 2024-2026 BloCamLimb <pocamelards@gmail.com>
  *
  * Arc3D is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -28,20 +28,29 @@ import icyllis.arc3d.engine.VertexInputLayout.Attribute;
 import icyllis.arc3d.engine.VertexInputLayout.AttributeSet;
 import icyllis.arc3d.granite.*;
 import icyllis.arc3d.granite.shading.VaryingHandler;
-import icyllis.arc3d.sketch.Paint;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 
 import java.util.Formatter;
 
+import static org.lwjgl.system.MemoryUtil.*;
+
 /**
- * Analytic (SDF + HW derivatives) method to fill/stroke a butt/round/square stroked
- * arc curve, a circular sector, or a circular segment. The join type may be square or round,
- * for open arcs, and must be round for circular sector and circular segment.
- * The arc must be circular, not elliptical.
+ * This technology draws zero-area arcs (round cap, butt cap),
+ * shaped arcs (round, butt; fill, stroke, stroke and fill; round join, miter join),
+ * pies (circular sector) (fill, stroke, stroke and fill; round join, miter join),
+ * using analytic distance and gradient.
+ * <p>
+ * The arc must be circular, not elliptical. Shares many similarities with {@link AnalyticBoxStep}.
  */
 public class AnalyticArcStep extends GeometryStep {
+
+    /*
+     * Per-vertex attributes.
+     */
+    public static final Attribute POSITION =
+            new Attribute("Position", VertexAttribType.kFloat3, ShaderDataType.kFloat3);
 
     /*
      * Per-instance attributes.
@@ -68,13 +77,14 @@ public class AnalyticArcStep extends GeometryStep {
      * Bitfield: <br>
      * 16-32 bits: painter's depth; <br>
      * 4-5 bits: join; <br>
-     * 2-4 bits: dir; <br>
      * join=0: round, join=1: miter; <br>
-     * dir=0: inside, dir=1: center, dir=2: outside; <br>
      */
     public static final Attribute FLAGS_AND_DEPTH =
             new Attribute("FlagsAndDepth", VertexAttribType.kUInt, ShaderDataType.kUInt);
 
+    public static final AttributeSet VERTEX_ATTRIBS =
+            AttributeSet.make(VertexInputLayout.INPUT_RATE_VERTEX,
+                    POSITION);
     public static final AttributeSet INSTANCE_ATTRIBS =
             AttributeSet.make(VertexInputLayout.INPUT_RATE_INSTANCE,
                     SOLID_COLOR, LOCAL_ARC, RADII, FLAGS_AND_DEPTH, MODEL_VIEW);
@@ -84,7 +94,48 @@ public class AnalyticArcStep extends GeometryStep {
 
     private final int mType;
 
-    public AnalyticArcStep(int type) {
+    private static final int kVertexCount = 18;
+    private final BufferSliceInfo mVertexBuffer;
+
+    public static BufferSliceInfo createVertexBuffer(StaticBufferManager bufferManager) {
+        var vertexBuffer = new BufferSliceInfo();
+        var vertexWriter = bufferManager.getVertexWriter(4 * 3 * kVertexCount,
+                vertexBuffer);
+        if (vertexWriter != NULL) {
+            final var dst = memFloatBuffer(vertexWriter, 3 * kVertexCount);
+            // construct an octagon ring, 16 triangles
+            final float kOctOffset = MathUtil.SQRT2 - 1;
+            final float kSinPi8 = 0.382683432f;
+            final float kCosPi8 = 0.923579533f;
+            // TL -> TR -> BR -> BL
+            dst
+                    .put(-1).put(-kOctOffset).put(1)
+                    .put(-kCosPi8).put(-kSinPi8).put(-1)
+                    .put(-kOctOffset).put(-1).put(1)
+                    .put(-kSinPi8).put(-kCosPi8).put(-1)
+                    //
+                    .put(kOctOffset).put(-1).put(1)
+                    .put(kSinPi8).put(-kCosPi8).put(-1)
+                    .put(1).put(-kOctOffset).put(1)
+                    .put(kCosPi8).put(-kSinPi8).put(-1)
+                    //
+                    .put(1).put(kOctOffset).put(1)
+                    .put(kCosPi8).put(kSinPi8).put(-1)
+                    .put(kOctOffset).put(1).put(1)
+                    .put(kSinPi8).put(kCosPi8).put(-1)
+                    //
+                    .put(-kOctOffset).put(1).put(1)
+                    .put(-kSinPi8).put(kCosPi8).put(-1)
+                    .put(-1).put(kOctOffset).put(1)
+                    .put(-kCosPi8).put(kSinPi8).put(-1)
+                    // close
+                    .put(-1).put(-kOctOffset).put(1)
+                    .put(-kCosPi8).put(-kSinPi8).put(-1);
+        }
+        return vertexBuffer;
+    }
+
+    public AnalyticArcStep(int type, BufferSliceInfo vertexBuffer) {
         super("AnalyticArcStep",
                 switch (type) {
                     case ArcShape.kArc_Type -> "butt";
@@ -94,13 +145,17 @@ public class AnalyticArcStep extends GeometryStep {
                     case ArcShape.kChord_Type -> "chord";
                     default -> throw new AssertionError();
                 },
-                null, ArcShape.isOpenArc(type) ? INSTANCE_ATTRIBS_FOR_ARC : INSTANCE_ATTRIBS,
+                VERTEX_ATTRIBS, ArcShape.isOpenArc(type) ? INSTANCE_ATTRIBS_FOR_ARC : INSTANCE_ATTRIBS,
                 FLAG_PERFORM_SHADING | FLAG_EMIT_COVERAGE | FLAG_OUTSET_BOUNDS_FOR_AA |
                         FLAG_HANDLE_SOLID_COLOR,
                 PrimitiveType.kTriangleStrip,
                 CommonDepthStencilSettings.kDirectDepthGreaterPass
         );
         mType = type;
+        mVertexBuffer = vertexBuffer;
+
+        assert vertexStride() == 12;
+        assert instanceStride() == 84 || instanceStride() == 88;
     }
 
     @Override
@@ -131,48 +186,56 @@ public class AnalyticArcStep extends GeometryStep {
                                    @NonNull String worldPosVar,
                                    @Nullable String localPosVar,
                                    boolean useStepSolidColor) {
-        // {(-1,-1), (-1,1), (1,-1), (1,1)}
-        // corner selector, CCW
-        vs.format("vec2 position = vec2(SV_VertexID >> 1, SV_VertexID & 1) * 2.0 - 1.0;\n");
-
         // center x, center y, start angle, sweep angle
         vs.format("""
-                vec2 center = %1$s.xy;
-                vec2 angle = %1$s.zw;
+                float2 center = %1$s.xy;
+                float2 angle = %1$s.zw;
                 """, LOCAL_ARC.name());
 
-        // the rotation is inverted for fragment's local arc
-        // we always have a rect in local space
+        vs.format("""
+                uint flags = FlagsAndDepth;
+                float join = float((flags >> 4u) & 1u);
+                float strokeRad = max(Radii.y, 0.0);
+                float strokeOffset = join * strokeRad;
+                """);
+        // miter join requires outset
+        vs.format("""
+                float strokeOutset = mix(1.0, %f, join);
+                """, MathUtil.SQRT2);
         if (ArcShape.isOpenArc(mType)) {
             // for square end, outset is the maximum of sin(x)+cos(x) = sqrt(2)
             vs.format("""
                     const float kOutset = %f;
                     """, mType == ArcShape.kArcSquare_Type ? MathUtil.SQRT2 : 1.0f);
             vs.format("""
-                    int flags = int(%2$s);
-                    float join = float((flags >> 4) & 1);
-                    float dir = float((flags >> 2) & 3);
-                    float strokeRad = max(%1$s.y, 0.0);
-                    float strokeOffset = (step(join, 0.0) * dir - 1.0) * strokeRad;
-                    vec2 localEdge = (%1$s.x + %1$s.w * kOutset + strokeRad * dir + %1$s.z) * position;
-                    vec2 cs = vec2(cos(angle.x), sin(angle.x));
-                    %3$s = mat2(cs.x,-cs.y,cs.y,cs.x) * localEdge;
-                    %4$s = vec2(cos(angle.y), sin(angle.y));
-                    %5$s = vec4(%1$s.xy, strokeOffset, %1$s.w);
-                    """, RADII_ARC.name(), FLAGS_AND_DEPTH.name(), "f_ArcEdge", "f_Span", "f_Radii");
+                    float e = Radii.w * kOutset + strokeRad * strokeOutset + Radii.z;
+                    float2 localEdge = (Radii.x + Position.z * e) * Position.xy;
+                    """);
         } else {
             vs.format("""
-                    int flags = int(%2$s);
-                    float join = float((flags >> 4) & 1);
-                    float dir = float((flags >> 2) & 3);
-                    float strokeRad = max(%1$s.y, 0.0);
-                    float strokeOffset = (step(join, 0.0) * dir - 1.0) * strokeRad;
-                    vec2 localEdge = (%1$s.x + strokeRad * dir + %1$s.z) * position;
-                    vec2 cs = vec2(cos(angle.x), sin(angle.x));
-                    %3$s = mat2(cs.x,-cs.y,cs.y,cs.x) * localEdge;
-                    %4$s = vec2(cos(angle.y), sin(angle.y));
-                    %5$s = vec3(%1$s.xy, strokeOffset);
-                    """, RADII.name(), FLAGS_AND_DEPTH.name(), "f_ArcEdge", "f_Span", "f_Radii");
+                    float ring = Position.z;
+                    float2 localEdge;
+                    if (ring > 0)
+                        localEdge = (Radii.x + strokeRad * strokeOutset + Radii.z) * Position.xy;
+                    else
+                        localEdge = float2(0);
+                    """);
+        }
+        // the rotation is inverted for fragment's local arc
+        // we always have a rect in local space
+        vs.format("""
+                float2 cs = float2(cos(angle.x), sin(angle.x));
+                f_ArcEdge = float2x2(cs.x,-cs.y,cs.y,cs.x) * localEdge;
+                f_Span = float2(cos(angle.y), sin(angle.y));
+                """);
+        if (ArcShape.isOpenArc(mType)) {
+            vs.format("""
+                    f_Radii = float4(Radii.xy, strokeOffset, Radii.w);
+                    """);
+        } else {
+            vs.format("""
+                    f_Radii = float3(Radii.xy, strokeOffset);
+                    """);
         }
 
         if (useStepSolidColor) {
@@ -182,14 +245,13 @@ public class AnalyticArcStep extends GeometryStep {
 
         // setup position
         vs.format("""
-                vec2 localPos = localEdge + center;
+                float2 localPos = localEdge + center;
                 """);
         // A float2 is promoted to a float3 if we add perspective via the matrix
-        vs.format("vec3 devicePos = %s * vec3(localPos, 1.0);\n",
+        vs.format("float3 devicePos = %s * float3(localPos, 1.0);\n",
                 MODEL_VIEW.name());
-        vs.format("vec4 %s = vec4(devicePos.xy, float(%s >> 16u) / 65535.0, devicePos.z);\n",
-                worldPosVar,
-                FLAGS_AND_DEPTH.name());
+        vs.format("float4 %s = float4(devicePos.xy, float(FlagsAndDepth >> 16u) / 65535.0, devicePos.z);\n",
+                worldPosVar);
         if (localPosVar != null) {
             vs.format("%s = localPos;\n", localPosVar);
         }
@@ -204,79 +266,187 @@ public class AnalyticArcStep extends GeometryStep {
     @Override
     public void emitFragmentCoverageCode(Formatter fs, String outputCoverage) {
         fs.format("""
-                vec3 radii = %1$s.xyz;
-                vec2 q = %2$s;
-                vec2 cs = %3$s;
-                """, "f_Radii", "f_ArcEdge", "f_Span");
+                float rad = f_Radii.x;
+                float2 p = f_ArcEdge;
+                float2 cs = f_Span;
+                """);
         if (ArcShape.isOpenArc(mType)) {
             fs.format("""
-                    float thick = %1$s.w;
-                    """, "f_Radii");
+                    float thick = f_Radii.w;
+                    """);
         }
 
-        // the shader code is based on IQ's article
-        // see https://iquilezles.org/articles/distfunctions2d/
-        // Ring - exact, Arc - exact, Horseshoe - exact, Pie - exact,
-        // Cut Disk - exact, respectively
         fs.format("""
-                q.x = abs(q.x);
+                float dis;
+                float2 grad;
+                
+                float2 q = p;
+                float sx = sign(p.x); q.x = abs(q.x);
                 """);
         if (mType == ArcShape.kArc_Type) {
             fs.format("""
-                    q = mat2(cs.x,cs.y,-cs.y,cs.x) * q;
-                    float dis = max( abs(length(q) - radii.x) - thick,
-                                     length(vec2(q.x, max(0.0, abs(radii.x - q.y) - thick))) * sign(q.x) );
+                    float2x2 rot = float2x2(cs.x,cs.y,-cs.y,cs.x);
+                    q = rot * q;
+                    
+                    float lenQ = length(q);
+                    float radialDiff = lenQ - rad;
+                    
+                    float3 sdGradQ1 = float3(
+                        abs(radialDiff) - thick,
+                        sign(radialDiff) * q / lenQ
+                    );
+                    
+                    float dy = abs(rad - q.y) - thick;
+                    float w = max(0.0, dy);
+                    float L = length(float2(q.x, w));
+                    float sQx = sign(q.x);
+                    float sQy = sign(q.y - rad);
+                    
+                    float3 sdGradQ2 = float3(
+                        sQx * L,
+                        sQx * (q.x / L),
+                        mix(0.0, sQx * (w / L) * sQy, dy > 0.0)
+                    );
+                    
+                    float3 sdGradQ = sdGradQ1.x >= sdGradQ2.x ? sdGradQ1 : sdGradQ2;
+                    
+                    dis = sdGradQ.x;
+                    
+                    float2 gradPs = transpose(rot) * sdGradQ.yz;
+                    grad = float2(gradPs.x * sx, gradPs.y);
                     """);
         } else if (mType == ArcShape.kArcRound_Type) {
-            // ndot
+            // the shader code is from IQ's article
+            // see https://iquilezles.org/articles/distgradfunctions2d/
+            // Arc - exact
             fs.format("""
-                    float dis = mix( abs(length(q) - radii.x),
-                                     length(q - cs.yx * radii.x),
-                                     cs.x*q.x > cs.y*q.y) - thick;
+                    if (cs.x*q.x > cs.y*q.y) {
+                        float2 w = q - cs.yx * rad;
+                        float d = length(w);
+                        dis = d - thick;
+                        grad = float2(sx*w.x, w.y) / d;
+                    } else {
+                        float l = length(p);
+                        float w = l - rad;
+                        dis = abs(w) - thick;
+                        grad = sign(w) * p / l;
+                    }
                     """);
         } else if (mType == ArcShape.kArcSquare_Type) {
             fs.format("""
                     float l = length(q);
-                    q = mat2(-cs.x,cs.y,cs.y,cs.x) * q;
-                    q = vec2( mix(l * sign(-cs.x), q.x, any(bvec2(q.y>0.0, q.x>0.0))),
-                              mix(l, q.y, q.x>0.0) );
-                    q = vec2( q.x - thick, abs(q.y - radii.x) - thick );
-                    float dis = min(max(q.x, q.y), 0.0) + length(max(q, 0.0));
+                    float2x2 rot = float2x2(-cs.x,cs.y,cs.y,cs.x);
+                    q = rot * q;
+                    
+                    bool mx = any(bool2(q.y>0.0, q.x>0.0));
+                    bool my = q.x>0.0;
+                    
+                    float s_neg_cx = sign(-cs.x);
+                    float2 q2 = float2(
+                        mix(l * s_neg_cx, q.x, mx),
+                        my ? q.y : l
+                    );
+                    
+                    float dy = q2.y - rad;
+                    float sy = sign(dy);
+                    float2 qb = float2(q2.x - thick, abs(dy) - thick);
+                    
+                    float2 w = max(qb, 0.0);
+                    float lw = length(w);
+                    float m = max(qb.x, qb.y);
+                    
+                    dis = min(m, 0.0) + lw;
+                    
+                    float2 nw = w / lw;
+                    float2 g3 = m > 0.0 ? nw : qb.x > qb.y ? float2(1.0, 0.0) : float2(0.0, 1.0);
+                    float2 g2 = float2(g3.x, g3.y * sy);
+                    float2 g1_pass = float2(mx ? g2.x : 0.0, my ? g2.y : 0.0);
+
+                    float sg2x = g2.x * s_neg_cx;
+                    float wl = (mx ? 0.0 : sg2x) + (my ? 0.0 : g2.y);
+                    float2 g0 = transpose(rot) * g1_pass + wl * q / l;
+            
+                    grad = float2(g0.x * sx, g0.y);
                     """);
         } else if (mType == ArcShape.kPie_Type) {
             fs.format("""
-                    float l = length(q) - radii.x;
-                    float m = length(q - cs.yx * clamp(dot(q,cs.yx), 0.0, radii.x));
-                    float dis = max(l, m * sign(cs.x*q.x - cs.y*q.y));
+                    float l = length(q);
+                    float n = l - rad;
+                    float2 w = q - cs.yx * clamp(dot(q,cs.yx), 0.0, rad);
+                    float m = length(w) * sign(cs.x*q.x - cs.y*q.y);
+                    float3 sdGrad1 = float3(m, w/m);
+                    float3 sdGrad2 = float3(n, q/l);
+                    float3 sdGrad = n>m ? sdGrad2 : sdGrad1;
+                    dis = sdGrad.x;
+                    grad = float2(sdGrad.y * sx, sdGrad.z);
+                    """);
+        } else if (mType == ArcShape.kChord_Type) {
+            // cut disk
+            fs.format("""
+                    float h = cs.x * rad;
+                    float w = sqrt(rad*rad - h*h);
+                    float S = max( q.x*q.x*(h-rad) + w*w*(h+rad-2.0*q.y), h*q.x-w*q.y );
+                    if (S<0) {
+                        float l = length(p);
+                        dis = l - rad;
+                        grad = p / l;
+                    } else if (q.x<w) {
+                        dis = h - q.y;
+                        grad = float2(0, -1);
+                    } else {
+                        float2 d = q - float2(w, h);
+                        dis = length(d);
+                        grad = d / dis;
+                        grad.x *= sx;
+                    }
                     """);
         } else {
-            assert mType == ArcShape.kChord_Type;
-            fs.format("""
-                    float h = cs.x * radii.x;
-                    float w = sqrt(radii.x*radii.x - h*h);
-                    float s = max( q.x*q.x*(h-radii.x) + w*w*(h+radii.x-2.0*q.y), h*q.x-w*q.y );
-                    float dis = mix( mix( length(q-vec2(w,h)), h - q.y, q.x<w ), length(q) - radii.x, s<0.0 );
-                    """);
+            assert false;
         }
-        fs.format("""
-                dis = mix(dis, abs(dis - radii.z) - radii.y, radii.y >= 0.0);
-                """);
 
+        // apply stroke offset and stroke radius
+        // use L2-norm of device gradient and linear interpolation
         fs.format("""
-                float afwidth = fwidth(dis);
-                float edgeAlpha = 1.0 - clamp(dis/afwidth+0.5, 0.0, 1.0);
-                """);
-
-        fs.format("""
-                %s = vec4(edgeAlpha);
-                """, outputCoverage);
+                    float2 strokeParams = f_Radii.yz;
+                    float strokeRad = strokeParams.x;
+                    dis += strokeParams.y;
+                    
+                    float2 devGrad = grad * float2x2(dFdx(p), dFdy(p));
+                    float invlen = inversesqrt(dot(devGrad, devGrad));
+                    float D = dis*invlen;
+                    
+                    float a,b;
+                    if (strokeRad >= 0.0) {
+                        float W = mix(strokeRad * invlen, 0.5, strokeRad == 0.0);
+                        a = D - W;
+                        b = D + W;
+                    }
+                    """);
+        if (ArcShape.isOpenArc(mType)) {
+            fs.format("""
+                    else {
+                        a = D;
+                        b = D + 2.0 * thick * invlen;
+                    }
+                    """);
+        } else {
+            fs.format("""
+                    else {
+                        a = D;
+                        b = D + 2.0 * rad * invlen;
+                    }
+                    """);
+            // okay, filled pie/chord isn't that accurate when shape is tiny
+        }
+        assert outputCoverage != null;
+        fs.format("%s = float4(saturate(b + 0.5) - saturate(a + 0.5));\n", outputCoverage);
     }
 
     @Override
     public void writeMesh(MeshDrawWriter writer, Draw draw,
                           float @Nullable[] solidColor,
                           boolean mayRequireLocalCoords) {
-        writer.beginInstances(null, null, 4);
+        writer.beginInstances(mVertexBuffer, null, kVertexCount);
         long instanceData = writer.appendInstances(1);
         if (solidColor != null) {
             MemoryUtil.memPutFloat(instanceData, solidColor[0]);
@@ -311,11 +481,10 @@ public class AnalyticArcStep extends GeometryStep {
             MemoryUtil.memPutFloat(instanceData + 44, shape.mHalfWidth);
             instanceData += 4;
         }
-        int dir = 4;
         // only butt and square arc can have miter join
-        int join = (mType == ArcShape.kArc_Type || mType == ArcShape.kArcSquare_Type)
+        int join = (mType != ArcShape.kArcRound_Type)
                 && draw.mJoinLimit >= MathUtil.SQRT2 ? 16 : 0;
-        MemoryUtil.memPutInt(instanceData + 44, (draw.clipDepth() << 16) | (join | dir));
+        MemoryUtil.memPutInt(instanceData + 44, (draw.clipDepth() << 16) | (join));
         draw.mTransform.store(instanceData + 48);
     }
 }

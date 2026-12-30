@@ -41,15 +41,14 @@ public class RendererProvider {
         return new GeometryRenderer(name, singleStep);
     }
 
-    // blur variant
     private final GeometryRenderer mAnalyticBox;
     private final GeometryRenderer mAnalyticRRect;
     private final GeometryRenderer mAnalyticRRectBlur;
+    // arc type variant
+    private final GeometryRenderer[] mAnalyticArc = new GeometryRenderer[ArcShape.kTypeCount];
     // mask format variant
     private final GeometryRenderer[] mRasterText = new GeometryRenderer[Engine.MASK_FORMAT_COUNT];
     private final GeometryRenderer mSDFText;
-    // arc type variant
-    private final GeometryRenderer[] mArc = new GeometryRenderer[ArcShape.kTypeCount];
     // has color, has tex, vertex mode variant
     private final GeometryRenderer[] mVertices = new GeometryRenderer[Vertices.kVertexModeCount * 4];
     private final GeometryRenderer mPerEdgeAAQuad;
@@ -65,6 +64,12 @@ public class RendererProvider {
         mAnalyticRRectBlur = makeSingleStep(
                 new AnalyticRRectBlurStep(staticBufferManager)
         );
+        var arcVB = AnalyticArcStep.createVertexBuffer(staticBufferManager);
+        for (int i = 0; i < ArcShape.kTypeCount; i++) {
+            mAnalyticArc[i] = makeSingleStep(
+                    new AnalyticArcStep(i, arcVB)
+            );
+        }
         for (int i = 0; i < Engine.MASK_FORMAT_COUNT; i++) {
             if (i == Engine.MASK_FORMAT_A565) continue;
             mRasterText[i] = makeSingleStep(
@@ -74,11 +79,6 @@ public class RendererProvider {
         mSDFText = makeSingleStep(
                 new SDFTextStep()
         );
-        for (int i = 0; i < ArcShape.kTypeCount; i++) {
-            mArc[i] = makeSingleStep(
-                    new AnalyticArcStep(i)
-            );
-        }
         for (int mode = 0; mode < Vertices.kVertexModeCount; mode++) {
             for (int mask = 0; mask < 4; mask++) {
                 int index = mode * 4 + mask;
@@ -114,16 +114,16 @@ public class RendererProvider {
         return mAnalyticRRectBlur;
     }
 
+    public GeometryRenderer getAnalyticArc(int type) {
+        return mAnalyticArc[type];
+    }
+
     public GeometryRenderer getRasterText(int maskFormat) {
         return mRasterText[maskFormat];
     }
 
     public GeometryRenderer getSDFText() {
         return mSDFText;
-    }
-
-    public GeometryRenderer getArc(int type) {
-        return mArc[type];
     }
 
     public GeometryRenderer getVertices(int vertexMode, boolean hasColor, boolean hasTexCoords) {

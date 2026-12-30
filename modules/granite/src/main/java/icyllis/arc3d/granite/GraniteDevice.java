@@ -489,7 +489,7 @@ public final class GraniteDevice extends Device {
         };
         drawGeometry(getLocalToDevice33(), shape, false,
                 mPaintParams.set(paint, null, false, false), paint,
-                mRendererProvider.getArc(shape.mType));
+                mRendererProvider.getAnalyticArc(shape.mType));
     }
 
     @Override
@@ -499,7 +499,7 @@ public final class GraniteDevice extends Device {
         shape.mType = ArcShape.kPie_Type;
         drawGeometry(getLocalToDevice33(), shape, false,
                 mPaintParams.set(paint, null, false, false), paint,
-                mRendererProvider.getArc(shape.mType));
+                mRendererProvider.getAnalyticArc(shape.mType));
     }
 
     @Override
@@ -509,7 +509,7 @@ public final class GraniteDevice extends Device {
         shape.mType = ArcShape.kChord_Type;
         drawGeometry(getLocalToDevice33(), shape, false,
                 mPaintParams.set(paint, null, false, false), paint,
-                mRendererProvider.getArc(shape.mType));
+                mRendererProvider.getAnalyticArc(shape.mType));
     }
 
     @Override

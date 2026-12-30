@@ -76,6 +76,7 @@ public class ArcShape implements Bounded {
                 mCenterX + mRadius, mCenterY + mRadius
         );
         if (isOpenArc(mType)) {
+            // for square end, outset is the maximum of sin(x)+cos(x) = sqrt(2)
             float outset = mType == kArcSquare_Type ? MathUtil.SQRT2 * mHalfWidth : mHalfWidth;
             dest.outset(outset, outset);
         }

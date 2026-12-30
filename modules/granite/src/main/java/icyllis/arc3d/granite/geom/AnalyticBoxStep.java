@@ -207,7 +207,7 @@ public class AnalyticBoxStep extends GeometryStep {
 
         // for miter join (== 1), always inner stroke and increase size
 
-        // type >= 1, handle line
+        // type != 0, handle line
         // cos(atan(x)) = inversesqrt(1+x^2)
         // sin(atan(x)) = cos(atan(x)) * x
         vs.format("""
@@ -445,10 +445,10 @@ public class AnalyticBoxStep extends GeometryStep {
             MemoryUtil.memPutFloat(instanceData + 20, rr.top());
             MemoryUtil.memPutFloat(instanceData + 24, rr.right());
             MemoryUtil.memPutFloat(instanceData + 28, rr.bottom());
-            MemoryUtil.memPutFloat(instanceData + 32, radii[0]);
-            MemoryUtil.memPutFloat(instanceData + 36, radii[2]);
-            MemoryUtil.memPutFloat(instanceData + 40, radii[4]);
-            MemoryUtil.memPutFloat(instanceData + 44, radii[6]);
+            MemoryUtil.memPutFloat(instanceData + 32, radii[RRect.kUpperLeftX]);
+            MemoryUtil.memPutFloat(instanceData + 36, radii[RRect.kUpperRightX]);
+            MemoryUtil.memPutFloat(instanceData + 40, radii[RRect.kLowerRightX]);
+            MemoryUtil.memPutFloat(instanceData + 44, radii[RRect.kLowerLeftX]);
             type = 0;
             isRect = false;
         }
