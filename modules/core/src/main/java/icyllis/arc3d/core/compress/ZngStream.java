@@ -31,6 +31,28 @@ import java.nio.ByteBuffer;
  */
 public class ZngStream extends Struct<@NonNull ZngStream> {
 
+    //typedef struct zng_stream_s {
+    //    const uint8_t         *next_in;   /* next input byte */
+    //    uint32_t              avail_in;   /* number of bytes available at next_in */
+    //    size_t                total_in;   /* total number of input bytes read so far */
+    //
+    //    uint8_t               *next_out;  /* next output byte will go here */
+    //    uint32_t              avail_out;  /* remaining free space at next_out */
+    //    size_t                total_out;  /* total number of bytes output so far */
+    //
+    //    const char            *msg;       /* last error message, NULL if no error */
+    //    struct internal_state *state;     /* not visible by applications */
+    //
+    //    alloc_func            zalloc;     /* used to allocate the internal state */
+    //    free_func             zfree;      /* used to free the internal state */
+    //    void                  *opaque;    /* private data object passed to zalloc and zfree */
+    //
+    //    int                   data_type;  /* best guess about the data type: binary or text
+    //                                         for deflate, or the decoding state for inflate */
+    //    uint32_t              adler;      /* Adler-32 or CRC-32 value of the uncompressed data */
+    //    unsigned long         reserved;   /* reserved for future use */
+    //} zng_stream;
+
     public static final int SIZEOF;
     public static final int ALIGNOF;
     public static final int NEXT_IN;

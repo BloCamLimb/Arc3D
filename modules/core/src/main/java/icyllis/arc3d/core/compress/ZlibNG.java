@@ -21,12 +21,16 @@ package icyllis.arc3d.core.compress;
 
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.system.APIUtil;
-import org.lwjgl.system.JNI;
 import org.lwjgl.system.Library;
 import org.lwjgl.system.Platform;
 import org.lwjgl.system.SharedLibrary;
+import org.lwjgl.system.ffm.FFMConfig;
+import org.lwjgl.system.ffm.FFMPointer;
+import org.lwjgl.system.ffm.FFMPrefix;
 
-import static org.lwjgl.system.APIUtil.apiGetFunctionAddress;
+import java.lang.invoke.MethodHandles;
+
+import static org.lwjgl.system.ffm.FFM.*;
 
 /**
  * Native bindings to zlib-ng (zlib-ng2 / libz-ng).
@@ -46,20 +50,28 @@ public class ZlibNG {
         ZLIB_NG = lib;
     }
 
-    public static final class Functions {
+    static final class LazyInit {
+        static final FFMConfig CONFIG;
 
-        private Functions() {
+        static {
+            var b = ffmConfigBuilder(MethodHandles.lookup());
+            if (ZLIB_NG != null) {
+                b.withFunctionProvider(ZLIB_NG);
+            }
+            CONFIG = b.build();
         }
+    }
 
-        /**
-         * Function address.
-         */
-        public static final long
-                zng_inflateInit2 = apiGetFunctionAddress(ZLIB_NG, "zng_inflateInit2"),
-                zng_inflate = apiGetFunctionAddress(ZLIB_NG, "zng_inflate"),
-                zng_inflateSetDictionary = apiGetFunctionAddress(ZLIB_NG, "zng_inflateSetDictionary"),
-                zng_inflateEnd = apiGetFunctionAddress(ZLIB_NG, "zng_inflateEnd"),
-                zng_inflateReset = apiGetFunctionAddress(ZLIB_NG, "zng_inflateReset");
+    public static final Binding $ = ffmGenerate(Binding.class, LazyInit.CONFIG);
+
+    @FFMPrefix("zng_")
+    public interface Binding {
+
+        int inflate(@FFMPointer long strm, int flush);
+        int inflateInit2(@FFMPointer long strm, int windowBits);
+        int inflateSetDictionary(@FFMPointer long strm, @FFMPointer long dictionary, /*unsigned*/ int dictLength);
+        int inflateEnd(@FFMPointer long strm);
+        int inflateReset(@FFMPointer long strm);
     }
 
     public static @Nullable SharedLibrary getLibrary() {
@@ -87,27 +99,22 @@ public class ZlibNG {
             Z_VERSION_ERROR = (-6);
 
     public static int zng_inflateInit2(long strm, int windowBits) {
-        long __functionAddress = Functions.zng_inflateInit2;
-        return JNI.invokePI(strm, windowBits, __functionAddress);
+        return $.inflateInit2(strm, windowBits);
     }
 
     public static int zng_inflate(long strm, int flush) {
-        long __functionAddress = Functions.zng_inflate;
-        return JNI.invokePI(strm, flush, __functionAddress);
+        return $.inflate(strm, flush);
     }
 
     public static int zng_inflateSetDictionary(long strm, long dictionary, int dictLength) {
-        long __functionAddress = Functions.zng_inflateSetDictionary;
-        return JNI.invokePPI(strm, dictionary, dictLength, __functionAddress);
+        return $.inflateSetDictionary(strm, dictionary, dictLength);
     }
 
     public static int zng_inflateEnd(long strm) {
-        long __functionAddress = Functions.zng_inflateEnd;
-        return JNI.invokePI(strm, __functionAddress);
+        return $.inflateEnd(strm);
     }
 
     public static int zng_inflateReset(long strm) {
-        long __functionAddress = Functions.zng_inflateReset;
-        return JNI.invokePI(strm, __functionAddress);
+        return $.inflateReset(strm);
     }
 }
