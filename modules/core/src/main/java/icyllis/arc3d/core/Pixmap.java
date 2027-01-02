@@ -336,6 +336,82 @@ public class Pixmap {
     }
 
     /**
+     * Gets the alpha component at (x, y), and converts it to {@link ColorInfo#CT_ALPHA_F32}.
+     * This is same as {@link #getRawPixel(int, int, float[])}, but faster.
+     * <p>
+     * Input is not validated: out of bounds values of x or y trigger an assertion error;
+     * and returns undefined values or may crash. Fails if color type is unknown or
+     * pixel data is NULL.
+     *
+     * @param x   column index, zero or greater, and less than width()
+     * @param y   row index, zero or greater, and less than height()
+     * @return the alpha value
+     */
+    public float getAlpha(int x, int y) {
+        assert getAddress() != MemoryUtil.NULL;
+        assert x < getWidth();
+        assert y < getHeight();
+
+        long addr = getAddress(x, y);
+        return switch (getColorType()) {
+            case ColorInfo.CT_BGR_565         -> 1;
+            case ColorInfo.CT_BGRA_5551       -> {
+                int val = MemoryUtil.memGetShort(addr);
+                yield (val & (1 <<15)) != 0 ? 1.0f : 0.0f;
+            }
+            case ColorInfo.CT_RGBA_1010102    -> {
+                int val = MemoryUtil.memGetInt(addr);
+                yield ((val >>> 30)        ) * (1.0f/   3);
+            }
+            case ColorInfo.CT_R_8             -> 1;
+            case ColorInfo.CT_RG_88           -> 1;
+            case ColorInfo.CT_RGBA_8888       -> {
+                int val = MemoryUtil.memGetByte(addr + 3) & 0xFF;
+                yield val * (1/255.0f);
+            }
+            case ColorInfo.CT_GRAY_8          -> 1;
+            case ColorInfo.CT_GRAY_ALPHA_88   -> {
+                int val = MemoryUtil.memGetByte(addr + 1) & 0xFF;
+                yield val * (1/255.0f);
+            }
+            case ColorInfo.CT_ALPHA_8         -> {
+                int val = MemoryUtil.memGetByte(addr) & 0xFF;
+                yield val * (1/255.0f);
+            }
+            case ColorInfo.CT_R_16            -> 1;
+            case ColorInfo.CT_RG_1616         -> 1;
+            case ColorInfo.CT_RGBA_16161616   -> {
+                int val = MemoryUtil.memGetShort(addr + 6) & 0xFFFF;
+                yield val * (1/65535.0f);
+            }
+            case ColorInfo.CT_GRAY_16         -> 1;
+            case ColorInfo.CT_GRAY_ALPHA_1616 -> {
+                int val = MemoryUtil.memGetShort(addr + 2) & 0xFFFF;
+                yield val * (1/65535.0f);
+            }
+            case ColorInfo.CT_ALPHA_16        -> {
+                int val = MemoryUtil.memGetShort(addr) & 0xFFFF;
+                yield val * (1/65535.0f);
+            }
+            case ColorInfo.CT_R_F16           -> 1;
+            case ColorInfo.CT_RG_F16          -> 1;
+            case ColorInfo.CT_RGBA_F16        -> MathUtil.halfToFloat(MemoryUtil.memGetShort(addr+6));
+            case ColorInfo.CT_GRAY_F16        -> 1;
+            case ColorInfo.CT_GRAY_ALPHA_F16  -> MathUtil.halfToFloat(MemoryUtil.memGetShort(addr+2));
+            case ColorInfo.CT_ALPHA_F16       -> MathUtil.halfToFloat(MemoryUtil.memGetShort(addr));
+            case ColorInfo.CT_R_F32           -> 1;
+            case ColorInfo.CT_RG_F32          -> 1;
+            case ColorInfo.CT_RGBA_F32        -> MemoryUtil.memGetFloat(addr+12);
+            case ColorInfo.CT_GRAY_F32        -> 1;
+            case ColorInfo.CT_GRAY_ALPHA_F32  -> MemoryUtil.memGetFloat(addr+4);
+            case ColorInfo.CT_ALPHA_F32       -> MemoryUtil.memGetFloat(addr);
+            case ColorInfo.CT_RGB_111110      -> 1;
+            case ColorInfo.CT_RGBE_9995       -> 1;
+            default -> throw new AssertionError(getColorType());
+        };
+    }
+
+    /**
      * Copies a rect of pixels from {@code src} into this pixmap, with no vertical flip
      * and default rendering intent / chromatic adaptation.
      *
