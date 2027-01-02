@@ -1,7 +1,7 @@
 /*
  * This file is part of Arc3D.
  *
- * Copyright (C) 2026 BloCamLimb <pocamelards@gmail.com>
+ * Copyright (C) 2026-2027 BloCamLimb <pocamelards@gmail.com>
  *
  * Arc3D is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -22,7 +22,12 @@ package icyllis.arc3d.image;
 /**
  * Standard filtering engine, relying on auto-vectorization and loop unrolling.
  */
-public class PredictorStandard extends Predictor {
+public class KernelsStandard extends Kernels {
+
+    @Override
+    public int alignment() {
+        return 1;
+    }
 
     @Override
     public void decodeSub1(byte[] curr, int count) {
@@ -104,6 +109,16 @@ public class PredictorStandard extends Predictor {
         }
     }
 
+    /*@Override
+    public void encodeAverage(long curr, long prev, long dest, int count, int bpp) {
+        for (int i = 0; i < bpp; i++) {
+            memPutByte(dest+i, (byte) ((memGetByte(curr+i) & 0xFF) - ((memGetByte(prev+i) & 0xFF) >> 1)));
+        }
+        for (int i = bpp; i < count; i++) {
+            memPutByte(dest+i, (byte) ((memGetByte(curr+i) & 0xFF) - (((memGetByte(prev+i) & 0xFF) + (memGetByte(curr+i-bpp) & 0xFF)) >> 1)));
+        }
+    }*/
+
     // 4.1 times faster than reference implementation
     @Override
     public void decodePaeth3(byte[] curr, byte[] prev, int count) {
@@ -137,6 +152,16 @@ public class PredictorStandard extends Predictor {
             dest[i] = (byte) ((curr[i] & 0xFF) - paeth(curr[i - bpp] & 0xFF, prev[i] & 0xFF, prev[i - bpp] & 0xFF));
         }
     }
+
+    /*@Override
+    public void encodePaeth(long curr, long prev, long dest, int count, int bpp) {
+        for (int i = 0; i < bpp; i++) {
+            memPutByte(dest+i, (byte) ((memGetByte(curr+i) & 0xFF) - (memGetByte(prev+i) & 0xFF)));
+        }
+        for (int i = bpp; i < count; i++) {
+            memPutByte(dest+i, (byte) ((memGetByte(curr+i) & 0xFF) - paeth(memGetByte(curr+i - bpp) & 0xFF, memGetByte(prev+i) & 0xFF, memGetByte(prev+i-bpp) & 0xFF)));
+        }
+    }*/
 
     @Override
     public long sumOfAbs(byte[] arr, int count) {

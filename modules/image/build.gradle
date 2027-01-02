@@ -21,47 +21,22 @@ dependencies {
     testRuntimeOnly "org.lwjgl:lwjgl-zstd:${lwjgl_version}:${rootProject.ext.lwjglNatives}"
 }
 
-sourceSets {
-    vector {
-        java.srcDirs = ['src/vector/java']
-    }
-    main {
-        compileClasspath += sourceSets.vector.output
-        runtimeClasspath += sourceSets.vector.output
-    }
-    test {
-        compileClasspath += sourceSets.vector.output
-        runtimeClasspath += sourceSets.vector.output
-    }
-}
-
 test {
     failOnNoDiscoveredTests = false
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += [
-            '--add-modules', 'jdk.incubator.vector'
-            //'--add-reads', 'icyllis.arc3d.image=ALL-UNNAMED',
-            //'--add-reads', 'icyllis.arc3d.image.test=ALL-UNNAMED',
+            '--add-modules', 'jdk.incubator.vector',
+            '--add-reads', 'icyllis.arc3d.image=ALL-UNNAMED',
+            '--add-reads', 'icyllis.arc3d.image.test=ALL-UNNAMED',
     ]
 }
 
-tasks.named('compileVectorJava', JavaCompile) {
+tasks.named('compileJava', JavaCompile) {
     it.options.release.set(null)
     sourceCompatibility = '25'
     targetCompatibility = '25'
-}
-
-tasks.named('compileJava') {
-    dependsOn 'compileVectorJava'
-    options.compilerArgs += [
-            '--patch-module', "icyllis.arc3d.image=${sourceSets.vector.output.classesDirs.asPath}"
-    ]
-}
-
-tasks.named('jar') {
-    from sourceSets.vector.output
 }
 
 publishing {

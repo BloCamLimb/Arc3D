@@ -19,6 +19,8 @@
 
 package icyllis.arc3d.image.test.jmh;
 
+import jdk.incubator.vector.ByteVector;
+import jdk.incubator.vector.VectorSpecies;
 import org.lwjgl.system.MemoryUtil;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.Fork;
@@ -29,8 +31,9 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.TearDown;
 import org.openjdk.jmh.annotations.Threads;
 import org.openjdk.jmh.annotations.Warmup;
-import sun.misc.Unsafe;
 
+import java.lang.foreign.MemorySegment;
+import java.nio.ByteOrder;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Fork(1)
@@ -40,17 +43,11 @@ import java.util.concurrent.ThreadLocalRandom;
 @State(Scope.Thread)
 public class BenchPNGUpFilter {
 
-    private static final Unsafe UNSAFE = getUnsafe();
-
-    private static sun.misc.Unsafe getUnsafe() {
-        try {
-            var field = Unsafe.class.getDeclaredField("theUnsafe");
-            field.setAccessible(true);
-            return (sun.misc.Unsafe) field.get(null);
-        } catch (Exception e) {
-            throw new AssertionError("No MemoryUtil.UNSAFE", e);
-        }
-    }
+    //Benchmark                                Mode  Cnt         Score         Error  Units
+    //BenchPNGUpFilter.decodeUp_Java          thrpt    5  16058829.487 ±  960542.239  ops/s
+    //BenchPNGUpFilter.decodeUp_Unsafe        thrpt    5    819019.567 ±   25140.444  ops/s
+    //BenchPNGUpFilter.decodeUp_UnsafeUnroll  thrpt    5    864729.432 ±   33195.363  ops/s
+    //BenchPNGUpFilter.decodeUp_VectorNative  thrpt    5  21147837.969 ± 1295997.905  ops/s
 
     public byte[] row;
     public byte[] prevRow;
@@ -68,18 +65,18 @@ public class BenchPNGUpFilter {
         for (int i = 0; i < prevRow.length; i++) {
             prevRow[i] = (byte) r.nextInt(256);
         }
-        rowNative = MemoryUtil.nmemAllocChecked(row.length);
+        rowNative = MemoryUtil.nmemAlignedAllocChecked(64, row.length);
         MemoryUtil.memCopy(row, rowNative);
-        prevRowNative = MemoryUtil.nmemAllocChecked(prevRow.length);
+        prevRowNative = MemoryUtil.nmemAlignedAllocChecked(64, prevRow.length);
         MemoryUtil.memCopy(prevRow, prevRowNative);
     }
 
     @TearDown
     public void tearDown() {
         row = null;
-        MemoryUtil.nmemFree(rowNative);
+        MemoryUtil.nmemAlignedFree(rowNative);
         prevRow = null;
-        MemoryUtil.nmemFree(prevRowNative);
+        MemoryUtil.nmemAlignedFree(prevRowNative);
     }
 
     @Benchmark
@@ -96,9 +93,9 @@ public class BenchPNGUpFilter {
     public void decodeUp_Unsafe() {
         long curr = rowNative;
         long prev = prevRowNative;
-        int count = row.length;
-        for (int i = 0; i < count; i++) {
-            UNSAFE.putByte(curr+i, (byte) ((UNSAFE.getByte(curr+i) & 0xFF) + (UNSAFE.getByte(prev+i) & 0xFF)));
+        long count = rowNative + row.length;
+        for (long i = curr, j = prev; i < count; i++, j++) {
+            MemoryUtil.memPutByte(i, (byte) ((MemoryUtil.memGetByte(i) & 0xFF) + (MemoryUtil.memGetByte(j) & 0xFF)));
         }
     }
 
@@ -112,6 +109,21 @@ public class BenchPNGUpFilter {
             MemoryUtil.memPutByte(i+1, (byte) ((MemoryUtil.memGetByte(i+1) & 0xFF) + (MemoryUtil.memGetByte(j+1) & 0xFF)));
             MemoryUtil.memPutByte(i+2, (byte) ((MemoryUtil.memGetByte(i+2) & 0xFF) + (MemoryUtil.memGetByte(j+2) & 0xFF)));
             MemoryUtil.memPutByte(i+3, (byte) ((MemoryUtil.memGetByte(i+3) & 0xFF) + (MemoryUtil.memGetByte(j+3) & 0xFF)));
+        }
+    }
+
+    private static final MemorySegment VIRTUAL_MEMORY = MemorySegment.ofAddress(0).reinterpret(Long.MAX_VALUE);
+    private static final VectorSpecies<Byte> SPECIES = ByteVector.SPECIES_PREFERRED;
+
+    @Benchmark
+    public void decodeUp_VectorNative() {
+        long curr = rowNative;
+        long prev = prevRowNative;
+        long count = rowNative + row.length;
+        for (long i = curr, j = prev; i < count; i += SPECIES.length(), j += SPECIES.length()) {
+            var a = ByteVector.fromMemorySegment(SPECIES, VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+            var b = ByteVector.fromMemorySegment(SPECIES, VIRTUAL_MEMORY, j, ByteOrder.nativeOrder());
+            a.add(b).intoMemorySegment(VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
         }
     }
 }

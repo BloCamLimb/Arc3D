@@ -19,15 +19,17 @@
 
 package icyllis.arc3d.image.test.jmh;
 
-import icyllis.arc3d.image.Predictor;
-import icyllis.arc3d.image.PredictorIncubatorVector;
-import icyllis.arc3d.image.PredictorStandard;
+import icyllis.arc3d.image.Kernels;
+import icyllis.arc3d.image.KernelsIncubatorVector;
+import icyllis.arc3d.image.KernelsStandard;
+import org.lwjgl.system.MemoryUtil;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.Fork;
 import org.openjdk.jmh.annotations.Measurement;
 import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
+import org.openjdk.jmh.annotations.TearDown;
 import org.openjdk.jmh.annotations.Threads;
 import org.openjdk.jmh.annotations.Warmup;
 
@@ -50,6 +52,9 @@ public class BenchPNGAvgEncode {
     public byte[] row;
     public byte[] prevRow;
     public byte[] tmp;
+    public long rowNative;
+    public long prevRowNative;
+    public long tmpNative;
     public int bpp;
 
     @Setup
@@ -65,12 +70,26 @@ public class BenchPNGAvgEncode {
         }
         bpp = 4;
         tmp = new byte[row.length];
+
+        rowNative = MemoryUtil.nmemAllocChecked(row.length);
+        MemoryUtil.memCopy(row, rowNative);
+        prevRowNative = MemoryUtil.nmemAllocChecked(row.length);
+        MemoryUtil.memCopy(prevRow, prevRowNative);
+        tmpNative = MemoryUtil.nmemAllocChecked(row.length);
     }
 
-    public static final PredictorStandard STANDARD = new PredictorStandard();
-    public static final PredictorIncubatorVector VECTOR = new PredictorIncubatorVector();
+    @TearDown
+    public void tearDown() {
+        row = null;
+        MemoryUtil.nmemFree(rowNative);
+        MemoryUtil.nmemFree(prevRowNative);
+        MemoryUtil.nmemFree(tmpNative);
+    }
 
-    @Benchmark
+    public static final KernelsStandard STANDARD = new KernelsStandard();
+    public static final KernelsIncubatorVector VECTOR = new KernelsIncubatorVector();
+
+    //@Benchmark
     public void encodeAvg_Java() {
         byte[] curr = row;
         byte[] prev = prevRow;
@@ -84,9 +103,18 @@ public class BenchPNGAvgEncode {
         byte[] curr = row;
         byte[] prev = prevRow;
         byte[] dest = tmp;
-        int count = curr.length - Predictor.HEADROOM;
+        int count = curr.length - VECTOR.alignment();
         VECTOR.encodeAverage(curr, prev, dest, count, bpp);
     }
+
+    /*@Benchmark
+    public void encodeAvg_VectorNative() {
+        long curr = rowNative;
+        long prev = prevRowNative;
+        long dest = tmpNative;
+        int count = row.length - Kernels.HEADROOM;
+        VECTOR.encodeAverage(curr, prev, dest, count, bpp);
+    }*/
 
     @Benchmark
     public void encodePaeth_Java() {
@@ -97,12 +125,30 @@ public class BenchPNGAvgEncode {
         STANDARD.encodePaeth(curr, prev, dest, count, bpp);
     }
 
+    /*@Benchmark
+    public void encodePaeth_Unsafe() {
+        long curr = rowNative;
+        long prev = prevRowNative;
+        long dest = tmpNative;
+        int count = row.length - Kernels.HEADROOM;
+        STANDARD.encodePaeth(curr, prev, dest, count, bpp);
+    }*/
+
     @Benchmark
     public void encodePaeth_Vector() {
         byte[] curr = row;
         byte[] prev = prevRow;
         byte[] dest = tmp;
-        int count = curr.length - Predictor.HEADROOM;
+        int count = curr.length - VECTOR.alignment();
         VECTOR.encodePaeth(curr, prev, dest, count, bpp);
     }
+
+    /*@Benchmark
+    public void encodePaeth_VectorNative() {
+        long curr = rowNative;
+        long prev = prevRowNative;
+        long dest = tmpNative;
+        int count = row.length - Kernels.HEADROOM;
+        VECTOR.encodePaeth(curr, prev, dest, count, bpp);
+    }*/
 }

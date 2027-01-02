@@ -21,9 +21,12 @@ package icyllis.arc3d.image.test.jmh;
 
 import jdk.incubator.vector.ByteVector;
 import jdk.incubator.vector.VectorShuffle;
+import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import org.openjdk.jmh.annotations.*;
 
+import java.lang.foreign.MemorySegment;
+import java.nio.ByteOrder;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Fork(1)
@@ -33,48 +36,47 @@ import java.util.concurrent.ThreadLocalRandom;
 @State(Scope.Thread)
 public class BenchPNGSubFilter {
 
-    // BPP = 1
-    //Benchmark                                  Mode  Cnt       Score       Error  Units
-    //BenchPNGSubFilter.decodeSub_Java          thrpt    5  117023.300 ±  1173.935  ops/s
-    //BenchPNGSubFilter.decodeSub_Unsafe        thrpt    5  116696.148 ±   933.087  ops/s
-    //BenchPNGSubFilter.decodeSub_UnsafeUnroll  thrpt    5  378371.494 ±  7278.358  ops/s
-    //BenchPNGSubFilter.decodeSub_Vector128     thrpt    5  853916.884 ± 59844.013  ops/s
-
-    // BPP = 2
-    //Benchmark                                  Mode  Cnt       Score        Error  Units
-    //BenchPNGSubFilter.decodeSub_Java          thrpt    5  230983.256 ±  11318.847  ops/s
-    //BenchPNGSubFilter.decodeSub_Unsafe        thrpt    5  227808.562 ±   4736.223  ops/s
-    //BenchPNGSubFilter.decodeSub_UnsafeUnroll  thrpt    5  594863.167 ±  51033.453  ops/s
-    //BenchPNGSubFilter.decodeSub_Vector128     thrpt    5  802296.516 ± 169080.173  ops/s
-
-    // BPP = 3
-    //Benchmark                                  Mode  Cnt       Score        Error  Units
-    //BenchPNGSubFilter.decodeSub_Java          thrpt    5  330564.977 ±  19426.036  ops/s
-    //BenchPNGSubFilter.decodeSub_Unsafe        thrpt    5  331948.381 ±  15328.072  ops/s
-    //BenchPNGSubFilter.decodeSub_UnsafeUnroll  thrpt    5  730364.058 ± 247601.187  ops/s
-    //BenchPNGSubFilter.decodeSub_Vector128     thrpt    5  843851.009 ± 133041.182  ops/s
+    //Benchmark                                    (bpp)   Mode  Cnt        Score       Error  Units
+    //BenchPNGSubFilter.decodeSub_Java                 1  thrpt    5   116727.233 ±  1617.900  ops/s
+    //BenchPNGSubFilter.decodeSub_Java                 2  thrpt    5   233541.683 ±  5000.535  ops/s
+    //BenchPNGSubFilter.decodeSub_Java                 3  thrpt    5   350469.712 ±  4411.007  ops/s
+    //BenchPNGSubFilter.decodeSub_Unsafe               1  thrpt    5   117169.480 ±   837.758  ops/s
+    //BenchPNGSubFilter.decodeSub_Unsafe               2  thrpt    5   233177.928 ±  3208.741  ops/s
+    //BenchPNGSubFilter.decodeSub_Unsafe               3  thrpt    5   346712.702 ±  6879.650  ops/s
+    //BenchPNGSubFilter.decodeSub_UnsafeUnroll         1  thrpt    5   378146.451 ±  4476.404  ops/s
+    //BenchPNGSubFilter.decodeSub_UnsafeUnroll         2  thrpt    5   664584.962 ± 12219.072  ops/s
+    //BenchPNGSubFilter.decodeSub_UnsafeUnroll         3  thrpt    5   789518.077 ± 40502.206  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector128            1  thrpt    5   868672.008 ± 20017.409  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector128            2  thrpt    5  1047679.330 ± 67249.492  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector128            3  thrpt    5  1029919.970 ± 38354.465  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector128Native      1  thrpt    5   958648.456 ±  7506.696  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector128Native      2  thrpt    5  1178013.065 ± 12800.562  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector128Native      3  thrpt    5  1178039.282 ±  9258.495  ops/s
 
     // BPP = 4
-    //Benchmark                                  Mode  Cnt       Score        Error  Units
-    //BenchPNGSubFilter.decodeSub_Java          thrpt    5  436672.283 ±  63708.084  ops/s
-    //BenchPNGSubFilter.decodeSub_Unsafe        thrpt    5  449561.349 ±  15854.729  ops/s
-    //BenchPNGSubFilter.decodeSub_UnsafeUnroll  thrpt    5  873186.112 ± 141105.585  ops/s
-    //BenchPNGSubFilter.decodeSub_Vector128     thrpt    5  967820.439 ± 368038.967  ops/s
-    //BenchPNGSubFilter.decodeSub_Vector64      thrpt    5  902950.441 ± 441218.695  ops/s
+    //Benchmark                                     Mode  Cnt        Score       Error  Units
+    //BenchPNGSubFilter.decodeSub_Java             thrpt    5   466762.280 ±  3822.984  ops/s
+    //BenchPNGSubFilter.decodeSub_Unsafe           thrpt    5   452081.921 ± 21937.980  ops/s
+    //BenchPNGSubFilter.decodeSub_UnsafeUnroll     thrpt    5   886885.973 ± 84262.965  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector128        thrpt    5  1262773.821 ± 61210.817  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector128Native  thrpt    5  1567963.681 ± 29957.583  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector64         thrpt    5  1002577.366 ± 97494.894  ops/s
 
     // BPP = 6
-    //Benchmark                                  Mode  Cnt        Score        Error  Units
-    //BenchPNGSubFilter.decodeSub_Java          thrpt    5   604930.048 ±  42569.555  ops/s
-    //BenchPNGSubFilter.decodeSub_Unsafe        thrpt    5   608698.061 ±  19898.200  ops/s
-    //BenchPNGSubFilter.decodeSub_UnsafeUnroll  thrpt    5   724045.638 ± 474890.143  ops/s
-    //BenchPNGSubFilter.decodeSub_Vector128     thrpt    5  1236985.970 ±  73347.520  ops/s
+    //Benchmark                                     Mode  Cnt        Score       Error  Units
+    //BenchPNGSubFilter.decodeSub_Java             thrpt    5   605384.923 ± 48665.097  ops/s
+    //BenchPNGSubFilter.decodeSub_Unsafe           thrpt    5   608175.720 ± 26063.367  ops/s
+    //BenchPNGSubFilter.decodeSub_UnsafeUnroll     thrpt    5   899678.254 ± 71974.465  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector128        thrpt    5  1263571.185 ± 39671.626  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector128Native  thrpt    5  1552362.233 ± 36120.221  ops/s
 
     // BPP = 8
-    //Benchmark                                  Mode  Cnt        Score        Error  Units
-    //BenchPNGSubFilter.decodeSub_Java          thrpt    5   486670.895 ± 131150.490  ops/s
-    //BenchPNGSubFilter.decodeSub_Unsafe        thrpt    5   577876.328 ± 117301.050  ops/s
-    //BenchPNGSubFilter.decodeSub_UnsafeUnroll  thrpt    5   876899.721 ± 235045.252  ops/s
-    //BenchPNGSubFilter.decodeSub_Vector128     thrpt    5  1680179.805 ± 172721.142  ops/s
+    //Benchmark                                     Mode  Cnt        Score        Error  Units
+    //BenchPNGSubFilter.decodeSub_Java             thrpt    5   624354.535 ±  27672.973  ops/s
+    //BenchPNGSubFilter.decodeSub_Unsafe           thrpt    5   706183.365 ±  87149.095  ops/s
+    //BenchPNGSubFilter.decodeSub_UnsafeUnroll     thrpt    5   889142.409 ±  76552.450  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector128        thrpt    5  1743244.859 ± 307794.259  ops/s
+    //BenchPNGSubFilter.decodeSub_Vector128Native  thrpt    5  2280890.509 ±  31170.022  ops/s
 
     public byte[] row;
     public long rowNative;
@@ -89,17 +91,17 @@ public class BenchPNGSubFilter {
             row[i] = (byte) r.nextInt(256);
         }
         bpp = 8;
-        rowNative = MemoryUtil.nmemAllocChecked(row.length);
+        rowNative = MemoryUtil.nmemAlignedAllocChecked(64, row.length);
         MemoryUtil.memCopy(row, rowNative);
     }
 
     @TearDown
     public void tearDown() {
         row = null;
-        MemoryUtil.nmemFree(rowNative);
+        MemoryUtil.nmemAlignedFree(rowNative);
     }
 
-    @Benchmark
+    //@Benchmark
     public void decodeSub_Java() {
         int bpp = this.bpp;
         byte[] curr = row;
@@ -113,7 +115,7 @@ public class BenchPNGSubFilter {
     static final VectorShuffle<Byte> BROADCAST_HIGH =
             VectorShuffle.fromValues(ByteVector.SPECIES_64, 4,5,6,7, 4,5,6,7);
 
-    @Benchmark
+    //@Benchmark
     public void decodeSub_Vector64() {
         int bpp = this.bpp;
         byte[] curr = row;
@@ -219,7 +221,93 @@ public class BenchPNGSubFilter {
         }
     }
 
+    private static final MemorySegment VIRTUAL_MEMORY = MemorySegment.ofAddress(0).reinterpret(Long.MAX_VALUE);
+
     @Benchmark
+    public void decodeSub_Vector128Native() {
+        int bpp = this.bpp;
+        long curr = rowNative;
+        long count = rowNative + row.length;
+
+        if (bpp == 4) {
+            ByteVector carry = ByteVector.zero(ByteVector.SPECIES_128);
+            for (long i = curr; i < count; i += 16) {
+                ByteVector v = ByteVector.fromMemorySegment(ByteVector.SPECIES_128, VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+
+                v = v.add(carry);
+                v = v.add(v.unslice(4));
+                v = v.add(v.unslice(8));
+
+                carry = v.slice(12);
+                v.intoMemorySegment(VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+            }
+        } else if (bpp == 3) {
+            ByteVector carry = ByteVector.zero(ByteVector.SPECIES_128);
+            for (long i = curr; i < count; i += 16) {
+                ByteVector v = ByteVector.fromMemorySegment(ByteVector.SPECIES_128, VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+
+                v = v.add(carry);
+                v = v.add(v.unslice(3));
+                v = v.add(v.unslice(6));
+                v = v.add(v.unslice(12));
+
+                carry = v.slice(13);
+                v.intoMemorySegment(VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+            }
+        } else if (bpp == 2) {
+            ByteVector carry = ByteVector.zero(ByteVector.SPECIES_128);
+            for (long i = curr; i < count; i += 16) {
+                ByteVector v = ByteVector.fromMemorySegment(ByteVector.SPECIES_128, VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+
+                v = v.add(carry);
+                v = v.add(v.unslice(2));
+                v = v.add(v.unslice(4));
+                v = v.add(v.unslice(8));
+
+                carry = v.slice(14);
+                v.intoMemorySegment(VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+            }
+        } else if (bpp == 1) {
+            ByteVector carry = ByteVector.zero(ByteVector.SPECIES_128);
+            for (long i = curr; i < count; i += 16) {
+                ByteVector v = ByteVector.fromMemorySegment(ByteVector.SPECIES_128, VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+
+                v = v.add(carry);
+                v = v.add(v.unslice(1));
+                v = v.add(v.unslice(2));
+                v = v.add(v.unslice(4));
+                v = v.add(v.unslice(8));
+
+                carry = v.slice(15);
+                v.intoMemorySegment(VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+            }
+        } else if (bpp == 6) {
+            ByteVector carry = ByteVector.zero(ByteVector.SPECIES_128);
+            for (long i = curr; i < count; i += 16) {
+                ByteVector v = ByteVector.fromMemorySegment(ByteVector.SPECIES_128, VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+
+                v = v.add(carry);
+                v = v.add(v.unslice(6));
+                v = v.add(v.unslice(12));
+
+                carry = v.slice(10);
+                v.intoMemorySegment(VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+            }
+        } else if (bpp == 8) {
+            ByteVector carry = ByteVector.zero(ByteVector.SPECIES_128);
+            for (long i = curr; i < count; i += 16) {
+                ByteVector v = ByteVector.fromMemorySegment(ByteVector.SPECIES_128, VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+
+                v = v.add(carry);
+                v = v.add(v.unslice(8));
+
+                carry = v.slice(8);
+                v.intoMemorySegment(VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+            }
+        }
+    }
+
+    //@Benchmark
     public void decodeSub_Unsafe() {
         int bpp = this.bpp;
         long curr = rowNative + bpp;
@@ -229,7 +317,7 @@ public class BenchPNGSubFilter {
         }
     }
 
-    @Benchmark
+    //@Benchmark
     public void decodeSub_UnsafeUnroll() {
         long curr = rowNative + bpp;
         long count = rowNative + row.length;

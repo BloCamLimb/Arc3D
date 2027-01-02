@@ -36,6 +36,7 @@ import java.util.Arrays;
 import java.util.zip.DataFormatException;
 
 import static icyllis.arc3d.image.PNG.*;
+import static icyllis.arc3d.image.Kernels.KERNELS;
 
 /**
  * <a href="https://www.w3.org/TR/2025/REC-png-3-20250624/">Portable Network Graphics (PNG) Specification (Third Edition)</a>
@@ -49,8 +50,7 @@ import static icyllis.arc3d.image.PNG.*;
 public class PNGDecoder extends Decoder {
     //TODO update to PNG (Fourth Edition)
 
-    private static final Predictor FILTER = Predictor.createInstance();
-    private static final boolean ENABLE_ZNG = false;
+    public static boolean sEnableZng = true;
 
     private PNGMetadata metadata;
 
@@ -802,7 +802,7 @@ public class PNGDecoder extends Decoder {
         int bitDepth = metadata.IHDR_bitDepth;
         boolean interlace = metadata.IHDR_interlaceMethod != INTERLACE_METHOD_NONE;
         boolean noConversion = !interlace;
-        if (noConversion) {
+        if (noConversion && dstCT != ColorInfo.CT_UNKNOWN) {
             noConversion = switch (metadata.IHDR_colorType) {
                 case COLOR_TYPE_GRAYSCALE -> {
                     if (bitDepth == 8) {
@@ -834,7 +834,7 @@ public class PNGDecoder extends Decoder {
             };
         }
         if (noConversion) {
-            boolean premul = dstPixels.getInfo().alphaType() == ColorInfo.AT_PREMUL &&
+            boolean premul = dstPixels.getAlphaType() == ColorInfo.AT_PREMUL &&
                     (metadata.any(PNGMetadata.CHUNK_tRNS) ||
                             metadata.IHDR_colorType == COLOR_TYPE_RGB_ALPHA ||
                             metadata.IHDR_colorType == COLOR_TYPE_GRAY_ALPHA);
@@ -852,10 +852,10 @@ public class PNGDecoder extends Decoder {
         int bytesPerPixel = metadata.numChannels() << (is16 ? 1 : 0);
         // reserve 64 bytes for the filter type (1 byte) of next row,
         // and tail padding for vector instructions
-        int rowBytes = computeRowBytes(width, Predictor.HEADROOM);
+        int rowBytes = computeRowBytes(width, KERNELS.alignment());
         // allocate heap buffer (BIG ENDIAN)
-        ByteBuffer currScanlineBuf = ByteBuffer.allocate(rowBytes + Predictor.HEADROOM);
-        ByteBuffer prevScanlineBuf = ByteBuffer.allocate(rowBytes + Predictor.HEADROOM);
+        ByteBuffer currScanlineBuf = ByteBuffer.allocate(rowBytes + KERNELS.alignment());
+        ByteBuffer prevScanlineBuf = ByteBuffer.allocate(rowBytes + KERNELS.alignment());
 
         // read the filter of first scanline
         readScanlineBytes(currScanlineBuf.limit(1));
@@ -909,33 +909,33 @@ public class PNGDecoder extends Decoder {
                         break;
                     case FILTER_TYPE_SUB:
                         switch (bytesPerPixel) {
-                            case 1 -> FILTER.decodeSub1(currScanlineBuf.array(), passRowBytes);
-                            case 2 -> FILTER.decodeSub2(currScanlineBuf.array(), passRowBytes);
-                            case 3 -> FILTER.decodeSub3(currScanlineBuf.array(), passRowBytes);
-                            case 4 -> FILTER.decodeSub4(currScanlineBuf.array(), passRowBytes);
-                            case 6 -> FILTER.decodeSub6(currScanlineBuf.array(), passRowBytes);
-                            case 8 -> FILTER.decodeSub8(currScanlineBuf.array(), passRowBytes);
+                            case 1 -> KERNELS.decodeSub1(currScanlineBuf.array(), passRowBytes);
+                            case 2 -> KERNELS.decodeSub2(currScanlineBuf.array(), passRowBytes);
+                            case 3 -> KERNELS.decodeSub3(currScanlineBuf.array(), passRowBytes);
+                            case 4 -> KERNELS.decodeSub4(currScanlineBuf.array(), passRowBytes);
+                            case 6 -> KERNELS.decodeSub6(currScanlineBuf.array(), passRowBytes);
+                            case 8 -> KERNELS.decodeSub8(currScanlineBuf.array(), passRowBytes);
                         }
                         break;
                     case FILTER_TYPE_UP:
-                        Predictor.decodeUp(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
+                        Kernels.decodeUp(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
                         break;
                     case FILTER_TYPE_AVERAGE:
                         switch (bytesPerPixel) {
-                            case 3 -> FILTER.decodeAverage3(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
-                            case 4 -> FILTER.decodeAverage4(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
-                            case 6 -> FILTER.decodeAverage6(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
-                            case 8 -> FILTER.decodeAverage8(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
-                            default -> Predictor.decodeAverage(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes, bytesPerPixel);
+                            case 3 -> KERNELS.decodeAverage3(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
+                            case 4 -> KERNELS.decodeAverage4(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
+                            case 6 -> KERNELS.decodeAverage6(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
+                            case 8 -> KERNELS.decodeAverage8(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
+                            default -> Kernels.decodeAverage(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes, bytesPerPixel);
                         }
                         break;
                     case FILTER_TYPE_PAETH:
                         switch (bytesPerPixel) {
-                            case 3 -> FILTER.decodePaeth3(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
-                            case 4 -> FILTER.decodePaeth4(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
-                            case 6 -> FILTER.decodePaeth6(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
-                            case 8 -> FILTER.decodePaeth8(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
-                            default -> Predictor.decodePaeth(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes, bytesPerPixel);
+                            case 3 -> KERNELS.decodePaeth3(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
+                            case 4 -> KERNELS.decodePaeth4(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
+                            case 6 -> KERNELS.decodePaeth6(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
+                            case 8 -> KERNELS.decodePaeth8(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes);
+                            default -> Kernels.decodePaeth(currScanlineBuf.array(), prevScanlineBuf.array(), passRowBytes, bytesPerPixel);
                         }
                         break;
                     default:
@@ -1382,7 +1382,7 @@ public class PNGDecoder extends Decoder {
 
     private void ensureInflater() {
         if (inflater == null) {
-            if (ENABLE_ZNG && stream == null && ZlibNG.getLibrary() != null) {
+            if (sEnableZng && stream == null && ZlibNG.getLibrary() != null) {
                 inflater = new ZngDecompressor();
             } else {
                 inflater = new ZlibDecompressor();

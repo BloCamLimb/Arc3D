@@ -1,7 +1,7 @@
 /*
  * This file is part of Arc3D.
  *
- * Copyright (C) 2026 BloCamLimb <pocamelards@gmail.com>
+ * Copyright (C) 2026-2027 BloCamLimb <pocamelards@gmail.com>
  *
  * Arc3D is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -19,25 +19,32 @@
 
 package icyllis.arc3d.image;
 
-public abstract class Predictor {
+/**
+ * Kernels used by image encoders/decoders.
+ */
+public abstract class Kernels {
 
-    // the widest vector is 512 bits; allocating more eliminates the need to handle remainder scalar values
-    // (prevents index-out-of-bounds).
-    public static final int HEADROOM = 512/8;
+    public static final Kernels KERNELS = Kernels.createInstance();
 
-    public static Predictor createInstance() {
+    public static Kernels createInstance() {
         boolean hasIncubatorVector = false;
         try {
-            Class.forName("jdk.incubator.vector.ByteVector", false, Predictor.class.getClassLoader());
+            Class.forName("jdk.incubator.vector.ByteVector", false, Kernels.class.getClassLoader());
             hasIncubatorVector = true;
         } catch (ClassNotFoundException ignored) {
         }
         if (hasIncubatorVector) {
-            return new PredictorIncubatorVector();
+            return new KernelsIncubatorVector();
         } else {
-            return new PredictorStandard();
+            return new KernelsStandard();
         }
     }
+
+    /**
+     * Allocating more eliminates the need to handle remainder scalar values
+     * (prevents index-out-of-bounds).
+     */
+    public abstract int alignment();
 
     public abstract void decodeSub1(byte[] curr, int count);
     public abstract void decodeSub2(byte[] curr, int count);
@@ -77,8 +84,12 @@ public abstract class Predictor {
     public abstract void decodeAverage6(byte[] curr, byte[] prev, int count);
     public abstract void decodeAverage8(byte[] curr, byte[] prev, int count);
 
-    // dest and curr may NOT be the same array
+    /**
+     * dest and curr may NOT be the same array.
+     */
     public abstract void encodeAverage(byte[] curr, byte[] prev, byte[] dest, int count, int bpp);
+
+    //public abstract void encodeAverage(long curr, long prev, long dest, int count, int bpp);
 
     // this is an optimized version from stb_image.h => stbi__paeth
     // equivalent to paeth_std, but much faster
@@ -129,6 +140,8 @@ public abstract class Predictor {
 
     // dest and curr may NOT be the same array
     public abstract void encodePaeth(byte[] curr, byte[] prev, byte[] dest, int count, int bpp);
+
+    //public abstract void encodePaeth(long curr, long prev, long dest, int count, int bpp);
 
     public abstract long sumOfAbs(byte[] arr, int count);
 }

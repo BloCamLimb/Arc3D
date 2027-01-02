@@ -1,7 +1,7 @@
 /*
  * This file is part of Arc3D.
  *
- * Copyright (C) 2026 BloCamLimb <pocamelards@gmail.com>
+ * Copyright (C) 2026-2027 BloCamLimb <pocamelards@gmail.com>
  *
  * Arc3D is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -24,6 +24,7 @@ import jdk.incubator.vector.IntVector;
 import jdk.incubator.vector.ShortVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorOperators;
+import jdk.incubator.vector.VectorShape;
 import jdk.incubator.vector.VectorSpecies;
 
 import java.lang.invoke.MethodHandles;
@@ -33,28 +34,25 @@ import java.nio.ByteOrder;
 /**
  * Vectorized filtering engine.
  */
-public class PredictorIncubatorVector extends Predictor {
+public class KernelsIncubatorVector extends Kernels {
+
+    private static final int ALIGNMENT = Math.max(VectorShape.preferredShape().vectorBitSize(), 128) / Byte.SIZE;
 
     private static final VectorSpecies<Byte> B64 = ByteVector.SPECIES_64;
     private static final VectorSpecies<Short> S128 = ShortVector.SPECIES_128;
-
-    // at most 512
-    private static final VectorSpecies<Byte> B512_A;
-
-    static {
-        var preferred = ByteVector.SPECIES_PREFERRED;
-        if (preferred.vectorBitSize() >= 512) {
-            B512_A = ByteVector.SPECIES_512;
-        } else {
-            B512_A = preferred;
-        }
-    }
 
     private static final VectorSpecies<Byte> B_WIDE = ByteVector.SPECIES_PREFERRED;
     private static final VectorSpecies<Integer> I_WIDE = B_WIDE.withLanes(int.class);
 
     public static final VarHandle BYTE_ARRAY_AS_INT =
             MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.nativeOrder());
+
+    //private static final MemorySegment VIRTUAL_MEMORY = MemorySegment.ofAddress(0).reinterpret(Long.MAX_VALUE);
+
+    @Override
+    public int alignment() {
+        return ALIGNMENT;
+    }
 
     // 7.3 times faster than standard implementation
     @Override
@@ -169,9 +167,9 @@ public class PredictorIncubatorVector extends Predictor {
         }*/
         System.arraycopy(curr, 0, dest, 0, bpp);
 
-        for (int i = bpp; i < count; i += B512_A.length()) {
-            ByteVector a = ByteVector.fromArray(B512_A, curr, i - bpp);
-            ByteVector x = ByteVector.fromArray(B512_A, curr, i);
+        for (int i = bpp; i < count; i += B_WIDE.length()) {
+            ByteVector a = ByteVector.fromArray(B_WIDE, curr, i - bpp);
+            ByteVector x = ByteVector.fromArray(B_WIDE, curr, i);
             x.sub(a).intoArray(dest, i);
         }
     }
@@ -271,10 +269,10 @@ public class PredictorIncubatorVector extends Predictor {
         for (int i = 0; i < bpp; i++) {
             dest[i] = (byte) ((curr[i] & 0xFF) - ((prev[i] & 0xFF) >> 1));
         }
-        for (int i = bpp; i < count; i += B512_A.length()) {
-            ByteVector x = ByteVector.fromArray(B512_A, curr, i);
-            ByteVector a = ByteVector.fromArray(B512_A, curr, i - bpp);
-            ByteVector b = ByteVector.fromArray(B512_A, prev, i);
+        for (int i = bpp; i < count; i += B_WIDE.length()) {
+            ByteVector x = ByteVector.fromArray(B_WIDE, curr, i);
+            ByteVector a = ByteVector.fromArray(B_WIDE, curr, i - bpp);
+            ByteVector b = ByteVector.fromArray(B_WIDE, prev, i);
 
             // avg(a,b) = (a & b) + ((a ^ b) >>> 1)
             ByteVector avg = a.and(b).add(a.lanewise(VectorOperators.XOR, b).lanewise(VectorOperators.LSHR, (byte) 1));
@@ -282,6 +280,27 @@ public class PredictorIncubatorVector extends Predictor {
             x.sub(avg).intoArray(dest, i);
         }
     }
+
+//    @Override
+//    public void encodeAverage(long curr, long prev, long dest, int count, int bpp) {
+//        int vStart = Math.min(count, ALIGNMENT);
+//        for (int i = 0; i < bpp; i++) {
+//            memPutByte(dest+i, (byte) ((memGetByte(curr+i) & 0xFF) - ((memGetByte(prev+i) & 0xFF) >> 1)));
+//        }
+//        for (int i = bpp; i < vStart; i++) {
+//            memPutByte(dest+i, (byte) ((memGetByte(curr+i) & 0xFF) - (((memGetByte(prev+i) & 0xFF) + (memGetByte(curr+i-bpp) & 0xFF)) >> 1)));
+//        }
+//        for (int i = bpp; i < count; i += B512_A.length()) {
+//            ByteVector x = ByteVector.fromMemorySegment(B512_A, VIRTUAL_MEMORY, curr+i, ByteOrder.nativeOrder());
+//            ByteVector a = ByteVector.fromMemorySegment(B512_A, VIRTUAL_MEMORY, curr+i - bpp, ByteOrder.nativeOrder());
+//            ByteVector b = ByteVector.fromMemorySegment(B512_A, VIRTUAL_MEMORY, prev + i, ByteOrder.nativeOrder());
+//
+//            // avg(a,b) = (a & b) + ((a ^ b) >>> 1)
+//            ByteVector avg = a.and(b).add(a.lanewise(VectorOperators.XOR, b).lanewise(VectorOperators.LSHR, (byte) 1));
+//
+//            x.sub(avg).intoMemorySegment(VIRTUAL_MEMORY, dest + i, ByteOrder.nativeOrder());
+//        }
+//    }
 
     // this is an optimized version from stb_image.h => stbi__paeth
     private static ShortVector paeth(ShortVector a, ShortVector b, ShortVector c) {
@@ -402,7 +421,11 @@ public class PredictorIncubatorVector extends Predictor {
         for (int i = 0; i < bpp; i++) {
             dest[i] = (byte) ((curr[i] & 0xFF) - (prev[i] & 0xFF));
         }
-        for (int i = bpp; i < count; i += 8) {
+        int vStart = Math.min(count, 8);
+        for (int i = bpp; i < vStart; i++) {
+            dest[i] = (byte) ((curr[i] & 0xFF) - paeth(curr[i - bpp] & 0xFF, prev[i] & 0xFF, prev[i - bpp] & 0xFF));
+        }
+        for (int i = vStart; i < count; i += 8) {
             ByteVector x = ByteVector.fromArray(B64, curr, i);
             ShortVector a = (ShortVector) ByteVector.fromArray(B64, curr, i - bpp)
                     .convertShape(VectorOperators.ZERO_EXTEND_B2S, S128, 0);
@@ -414,7 +437,52 @@ public class PredictorIncubatorVector extends Predictor {
             x.sub(paeth(a, b, c).convertShape(VectorOperators.S2B, B64, 0))
                     .intoArray(dest, i);
         }
+        /*encodePaeth(MemorySegment.ofArray(curr),
+                MemorySegment.ofArray(prev),
+                MemorySegment.ofArray(dest),
+                count, bpp
+        );*/
     }
+
+//    @Override
+//    public void encodePaeth(long curr, long prev, long dest, int count, int bpp) {
+//        /*long end = curr + count;
+//        for (long i = curr+bpp, j = prev+bpp, d = dest+bpp; i < end; i += 8, j += 8, d += 8) {
+//            ByteVector x = ByteVector.fromMemorySegment(B64, VIRTUAL_MEMORY, i, ByteOrder.nativeOrder());
+//            ShortVector a = (ShortVector) ByteVector.fromMemorySegment(B64, VIRTUAL_MEMORY, i - bpp, ByteOrder.nativeOrder())
+//                    .convertShape(VectorOperators.ZERO_EXTEND_B2S, S128, 0);
+//            ShortVector b = (ShortVector) ByteVector.fromMemorySegment(B64, VIRTUAL_MEMORY, j, ByteOrder.nativeOrder())
+//                    .convertShape(VectorOperators.ZERO_EXTEND_B2S, S128, 0);
+//            ShortVector c = (ShortVector) ByteVector.fromMemorySegment(B64, VIRTUAL_MEMORY, j - bpp, ByteOrder.nativeOrder())
+//                    .convertShape(VectorOperators.ZERO_EXTEND_B2S, S128, 0);
+//
+//            x.sub(paeth(a, b, c).convertShape(VectorOperators.S2B, B64, 0))
+//                    .intoMemorySegment(VIRTUAL_MEMORY, d, ByteOrder.nativeOrder());
+//        }*/
+//        encodePaeth(MemorySegment.ofAddress(curr).reinterpret(Long.MAX_VALUE),
+//                MemorySegment.ofAddress(prev).reinterpret(Long.MAX_VALUE),
+//                MemorySegment.ofAddress(dest).reinterpret(Long.MAX_VALUE),
+//                count, bpp
+//        );
+//    }
+
+    /*public void encodePaeth(MemorySegment curr, MemorySegment prev, MemorySegment dest, int count, int bpp) {
+        for (int i = 0; i < bpp; i++) {
+            curr.set(JAVA_BYTE, i, (byte) ((curr.get(JAVA_BYTE, i) & 0xFF) - (prev.get(JAVA_BYTE, i) & 0xFF)));
+        }
+        for (int i = bpp; i < count; i += 8) {
+            ByteVector x = ByteVector.fromMemorySegment(B64, curr, i, ByteOrder.nativeOrder());
+            ShortVector a = (ShortVector) ByteVector.fromMemorySegment(B64, curr, i - bpp, ByteOrder.nativeOrder())
+                    .convertShape(VectorOperators.ZERO_EXTEND_B2S, S128, 0);
+            ShortVector b = (ShortVector) ByteVector.fromMemorySegment(B64, prev, i, ByteOrder.nativeOrder())
+                    .convertShape(VectorOperators.ZERO_EXTEND_B2S, S128, 0);
+            ShortVector c = (ShortVector) ByteVector.fromMemorySegment(B64, prev, i - bpp, ByteOrder.nativeOrder())
+                    .convertShape(VectorOperators.ZERO_EXTEND_B2S, S128, 0);
+
+            x.sub(paeth(a, b, c).convertShape(VectorOperators.S2B, B64, 0))
+                    .intoMemorySegment(dest, i, ByteOrder.nativeOrder());
+        }
+    }*/
 
     // 4.7 times faster than standard implementation, if 256 species (AVX2) is used
     // 4.0 times faster, if 128 species is used

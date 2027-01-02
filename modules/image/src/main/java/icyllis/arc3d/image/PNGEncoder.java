@@ -20,22 +20,19 @@
 package icyllis.arc3d.image;
 
 import icyllis.arc3d.core.MathUtil;
-import icyllis.arc3d.core.PixelUtils;
 import icyllis.arc3d.core.Pixmap;
 import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.ShortBuffer;
 import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 
+import static icyllis.arc3d.image.Kernels.KERNELS;
 import static icyllis.arc3d.image.PNG.*;
 
 public class PNGEncoder extends Encoder {
-
-    private static final Predictor FILTER = Predictor.createInstance();
 
     public static final int
             FILTER_STRATEGY_MIN_SUM = 0,
@@ -162,11 +159,11 @@ public class PNGEncoder extends Encoder {
 
         // reserve 64 bytes for the filter type (1 byte) of next row,
         // and tail padding for vector instructions
-        int rowBytes = computeRowBytes(width, Predictor.HEADROOM);
+        int rowBytes = computeRowBytes(width, KERNELS.alignment());
         // allocate heap buffer (BIG ENDIAN)
-        ByteBuffer currScanlineBuf = ByteBuffer.allocate(rowBytes + Predictor.HEADROOM);
-        ByteBuffer prevScanlineBuf = ByteBuffer.allocate(rowBytes + Predictor.HEADROOM);
-        ByteBuffer filtScanlineBuf = fixedFilter != 0 ? ByteBuffer.allocate(rowBytes + Predictor.HEADROOM) : null;
+        ByteBuffer currScanlineBuf = ByteBuffer.allocate(rowBytes + KERNELS.alignment());
+        ByteBuffer prevScanlineBuf = ByteBuffer.allocate(rowBytes + KERNELS.alignment());
+        ByteBuffer filtScanlineBuf = fixedFilter != 0 ? ByteBuffer.allocate(rowBytes + KERNELS.alignment()) : null;
 
         int passRowBytes = computeRowBytes(width, 0);
 
@@ -192,10 +189,10 @@ public class PNGEncoder extends Encoder {
                 resultScanline = currScanlineBuf;
             } else if (fixedFilter >= 0) {
                 switch (fixedFilter) {
-                    case FILTER_TYPE_SUB -> FILTER.encodeSub(currScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
-                    case FILTER_TYPE_UP -> Predictor.encodeUp(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes);
-                    case FILTER_TYPE_AVERAGE -> FILTER.encodeAverage(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
-                    case FILTER_TYPE_PAETH -> FILTER.encodePaeth(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
+                    case FILTER_TYPE_SUB -> KERNELS.encodeSub(currScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
+                    case FILTER_TYPE_UP -> Kernels.encodeUp(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes);
+                    case FILTER_TYPE_AVERAGE -> KERNELS.encodeAverage(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
+                    case FILTER_TYPE_PAETH -> KERNELS.encodePaeth(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
                 }
                 bestFilter = fixedFilter;
                 resultScanline = filtScanlineBuf;
@@ -209,10 +206,10 @@ public class PNGEncoder extends Encoder {
                     }
 
                     switch (filter) {
-                        case FILTER_TYPE_SUB -> FILTER.encodeSub(currScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
-                        case FILTER_TYPE_UP -> Predictor.encodeUp(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes);
-                        case FILTER_TYPE_AVERAGE -> FILTER.encodeAverage(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
-                        case FILTER_TYPE_PAETH -> FILTER.encodePaeth(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
+                        case FILTER_TYPE_SUB -> KERNELS.encodeSub(currScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
+                        case FILTER_TYPE_UP -> Kernels.encodeUp(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes);
+                        case FILTER_TYPE_AVERAGE -> KERNELS.encodeAverage(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
+                        case FILTER_TYPE_PAETH -> KERNELS.encodePaeth(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
                     }
 
                     lastFilter = filter;
@@ -221,7 +218,7 @@ public class PNGEncoder extends Encoder {
 
                     long score;
                     if (filterStrategy == FILTER_STRATEGY_MIN_SUM) {
-                        score = FILTER.sumOfAbs(arr, passRowBytes);
+                        score = KERNELS.sumOfAbs(arr, passRowBytes);
                     } else if (filterStrategy == FILTER_STRATEGY_MIN_ENTROPY) {
                         int[] counts = new int[256];
                         for (int ii = 0; ii < passRowBytes; ii++) {
@@ -258,10 +255,10 @@ public class PNGEncoder extends Encoder {
 
                 if (bestFilter != lastFilter) {
                     switch (bestFilter) {
-                        case FILTER_TYPE_SUB -> FILTER.encodeSub(currScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
-                        case FILTER_TYPE_UP -> Predictor.encodeUp(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes);
-                        case FILTER_TYPE_AVERAGE -> FILTER.encodeAverage(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
-                        case FILTER_TYPE_PAETH -> FILTER.encodePaeth(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
+                        case FILTER_TYPE_SUB -> KERNELS.encodeSub(currScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
+                        case FILTER_TYPE_UP -> Kernels.encodeUp(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes);
+                        case FILTER_TYPE_AVERAGE -> KERNELS.encodeAverage(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
+                        case FILTER_TYPE_PAETH -> KERNELS.encodePaeth(currScanlineBuf.array(), prevScanlineBuf.array(), filtScanlineBuf.array(), passRowBytes, bytesPerPixel);
                     }
                 }
 
