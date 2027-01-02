@@ -19,6 +19,7 @@
 
 package icyllis.arc3d.core.compress;
 
+import icyllis.arc3d.core.MathUtil;
 import icyllis.arc3d.core.NotThreadSafe;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
@@ -107,14 +108,14 @@ public class ZstdDecompressor implements Decompressor {
         }
         ensureOpen();
 
-        if (input == null || !input.hasRemaining() || !output.hasRemaining()) {
+        if (input == null || !input.hasRemaining()) {
             return 0;
         }
 
         int totalProduced = 0;
 
         if (output.isDirect()) {
-            while (output.hasRemaining() && input.hasRemaining()) {
+            while (input.hasRemaining()) {
                 int inputRemainingBefore = input.remaining();
 
                 int produced = decompressDirect(output);
@@ -127,10 +128,10 @@ public class ZstdDecompressor implements Decompressor {
         } else {
             try (var stack = MemoryStack.stackPush()) {
                 // stack allocated buffer, lwjgl default stack is 64KB, we use 8KB
-                int tempCapacity = Math.min(output.remaining(), 8192);
+                int tempCapacity = MathUtil.clamp(output.remaining(), 1, 8192);
                 ByteBuffer temp = stack.malloc(tempCapacity);
 
-                while (output.hasRemaining() && input.hasRemaining()) {
+                while (input.hasRemaining()) {
                     int inputRemainingBefore = input.remaining();
 
                     temp.position(0);
@@ -157,7 +158,7 @@ public class ZstdDecompressor implements Decompressor {
     }
 
     private int decompressDirect(ByteBuffer output) throws DataFormatException {
-        if (input == null || !input.hasRemaining() || !output.hasRemaining()) {
+        if (input == null || !input.hasRemaining()) {
             return 0;
         }
 
