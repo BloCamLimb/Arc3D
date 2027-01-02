@@ -1,7 +1,7 @@
 /*
  * This file is part of Arc3D.
  *
- * Copyright (C) 2022-2024 BloCamLimb <pocamelards@gmail.com>
+ * Copyright (C) 2023-2027 BloCamLimb <pocamelards@gmail.com>
  *
  * Arc3D is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -25,13 +25,8 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
-import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.CharBuffer;
-import java.nio.FloatBuffer;
-import java.nio.IntBuffer;
-import java.nio.ShortBuffer;
 
 /**
  * Utilities to access and convert pixels, native memory only.
@@ -90,8 +85,8 @@ public class PixelUtils {
     /**
      * Copy memory row by row, allowing heap to off-heap copy.
      */
-    public static void copyImage(Object srcBase, long srcAddr, long srcRowBytes,
-                                 Object dstBase, long dstAddr, long dstRowBytes,
+    public static void copyImage(byte[] srcBase, long srcAddr, long srcRowBytes,
+                                 byte[] dstBase, long dstAddr, long dstRowBytes,
                                  long trimRowBytes, int rowCount) {
         copyImage(srcBase, srcAddr, srcRowBytes,
                 dstBase, dstAddr, dstRowBytes,
@@ -101,8 +96,8 @@ public class PixelUtils {
     /**
      * Copy memory row by row, allowing heap to off-heap copy and vertical flip.
      */
-    public static void copyImage(Object srcBase, long srcAddr, long srcRowBytes,
-                                 Object dstBase, long dstAddr, long dstRowBytes,
+    public static void copyImage(byte[] srcBase, long srcAddr, long srcRowBytes,
+                                 byte[] dstBase, long dstAddr, long dstRowBytes,
                                  long trimRowBytes, int rowCount, boolean flipY) {
         if (srcBase == null && dstBase == null) {
             // off-heap only
@@ -114,95 +109,34 @@ public class PixelUtils {
         }
         // mixed heap/off-heap or heap to heap
         if (srcRowBytes == trimRowBytes && dstRowBytes == trimRowBytes && !flipY) {
-            mixedMemCopy(srcBase, srcAddr, dstBase, dstAddr, trimRowBytes * rowCount);
+            mixedMemCopy(srcBase, srcAddr, dstBase, dstAddr, (int) (trimRowBytes * rowCount));
         } else {
             if (flipY) {
                 dstAddr += dstRowBytes * (rowCount - 1);
                 dstRowBytes = -dstRowBytes;
             }
             for (int i = 0; i < rowCount; ++i) {
-                mixedMemCopy(srcBase, srcAddr, dstBase, dstAddr, trimRowBytes);
+                mixedMemCopy(srcBase, srcAddr, dstBase, dstAddr, (int) trimRowBytes);
                 srcAddr += srcRowBytes;
                 dstAddr += dstRowBytes;
             }
         }
     }
 
-    public static void mixedMemCopy(Object srcBase, long srcAddr,
-                                    Object dstBase, long dstAddr,
-                                    long bytes) {
+    public static void mixedMemCopy(byte[] srcBase, long srcAddr,
+                                    byte[] dstBase, long dstAddr,
+                                    int bytes) {
         if (srcBase != null && dstBase != null) {
             // heap to heap, arraycopy is faster than Unsafe at small sizes
-            Buffer dst = bufferFromArray(dstBase, dstAddr, bytes);
-            if (dst instanceof ByteBuffer) {
-                // arraycopy
-                ((ByteBuffer) dst).put((byte[]) srcBase, (int) srcAddr, (int) bytes);
-            } else if (dst instanceof ShortBuffer) {
-                // arraycopy
-                ((ShortBuffer) dst).put((short[]) srcBase, (int) (srcAddr>>1), (int) (bytes>>1));
-            } else if (dst instanceof IntBuffer) {
-                // arraycopy
-                ((IntBuffer) dst).put((int[]) srcBase, (int) (srcAddr>>2), (int) (bytes>>2));
-            } else if (dst instanceof FloatBuffer) {
-                // arraycopy
-                ((FloatBuffer) dst).put((float[]) srcBase, (int) (srcAddr>>2), (int) (bytes>>2));
-            } else {
-                throw new UnsupportedOperationException();
-            }
+            System.arraycopy(srcBase, (int) srcAddr, dstBase, (int) dstAddr, bytes);
         } else if (srcBase != null) {
             // heap to off-heap
-            Buffer src = bufferFromArray(srcBase, srcAddr, bytes);
-            ByteBuffer dst = MemoryUtil.memByteBuffer(dstAddr, (int) bytes);
-            if (src instanceof ByteBuffer) {
-                dst.put((ByteBuffer) src);
-            } else if (src instanceof ShortBuffer) {
-                dst.asShortBuffer().put((ShortBuffer) src);
-            } else if (src instanceof IntBuffer) {
-                dst.asIntBuffer().put((IntBuffer) src);
-            } else if (src instanceof FloatBuffer) {
-                dst.asFloatBuffer().put((FloatBuffer) src);
-            } else if (src instanceof CharBuffer) {
-                dst.asCharBuffer().put((CharBuffer) src);
-            } else {
-                throw new UnsupportedOperationException();
-            }
+            MemoryUtil.memCopy(srcBase, dstAddr, (int) srcAddr, bytes);
         } else if (dstBase != null) {
             // off-heap to heap
-            ByteBuffer src = MemoryUtil.memByteBuffer(srcAddr, (int) bytes);
-            Buffer dst = bufferFromArray(dstBase, dstAddr, bytes);
-            if (dst instanceof ByteBuffer) {
-                ((ByteBuffer) dst).put(src);
-            } else if (dst instanceof ShortBuffer) {
-                ((ShortBuffer) dst).put(src.asShortBuffer());
-            } else if (dst instanceof IntBuffer) {
-                ((IntBuffer) dst).put(src.asIntBuffer());
-            } else if (dst instanceof FloatBuffer) {
-                ((FloatBuffer) dst).put(src.asFloatBuffer());
-            } else if (dst instanceof CharBuffer) {
-                ((CharBuffer) dst).put(src.asCharBuffer());
-            } else {
-                throw new UnsupportedOperationException();
-            }
+            MemoryUtil.memCopy(srcAddr, dstBase, (int) dstAddr, bytes);
         } else {
             throw new IllegalStateException();
-        }
-    }
-
-    // params same as MemorySegment
-    public static Buffer bufferFromArray(Object base, long addr, long bytes) {
-        if (base instanceof byte[]) {
-            return ByteBuffer.wrap((byte[]) base, (int) addr, (int) bytes)
-                    .order(ByteOrder.nativeOrder());
-        } else if (base instanceof short[]) {
-            return ShortBuffer.wrap((short[]) base, (int) (addr>>1), (int) (bytes>>1));
-        } else if (base instanceof int[]) {
-            return IntBuffer.wrap((int[]) base, (int) (addr>>2), (int) (bytes>>2));
-        } else if (base instanceof float[]) {
-            return FloatBuffer.wrap((float[]) base, (int) (addr>>2), (int) (bytes>>2));
-        } else if (base instanceof char[]) {
-            return CharBuffer.wrap((char[]) base, (int) (addr>>1), (int) (bytes>>1));
-        } else {
-            throw new IllegalArgumentException();
         }
     }
 

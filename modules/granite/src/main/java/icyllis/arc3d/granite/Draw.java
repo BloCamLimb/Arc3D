@@ -147,8 +147,6 @@ public final class Draw implements Cloneable {
     public float mJoinLimit = -1;   // >0: miter join; ==0: bevel join; <0: round join
     // Paint::Cap
     public byte mStrokeCap;
-    // Paint::Align
-    public byte mStrokeAlign;
 
     public float @Nullable [] mSolidColor;
 

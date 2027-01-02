@@ -415,7 +415,7 @@ public class DrawAtlas implements AutoCloseable {
          * To add data to the Plot, first call addRect to see if it's possible. If successful,
          * use the atlasLocator to get a pointer to the location in the atlas via
          * {@link #dataAt(AtlasLocator)} and render to that location, or if you already have data
-         * use {@link #copySubImage(AtlasLocator, Object, long)}.
+         * use {@link #copySubImage(AtlasLocator, byte[], long)}.
          */
         public boolean addRect(int width, int height, AtlasLocator atlasLocator) {
             assert (width <= mWidth && height <= mHeight);
@@ -460,7 +460,7 @@ public class DrawAtlas implements AutoCloseable {
          * {@link #addRect(int, int, AtlasLocator)}.
          */
         public void copySubImage(AtlasLocator atlasLocator,
-                                 Object srcBase, long srcAddr) {
+                                 byte[] srcBase, long srcAddr) {
             long bpp = mBytesPerPixel;
             long dstAddr = dataAt(atlasLocator);
             int w = atlasLocator.width() & 0xFFFF;
@@ -872,7 +872,7 @@ public class DrawAtlas implements AutoCloseable {
      */
     public int addToAtlas(@NonNull RecordingContext context,
                           int width, int height,
-                          Object imageBase, long imageAddr,
+                          byte[] imageBase, long imageAddr,
                           @NonNull AtlasLocator atlasLocator) {
         int res = addRect(context, width, height, atlasLocator);
         if (res == kSuccess_Result) {
