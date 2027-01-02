@@ -25,6 +25,8 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.system.NativeType;
 
+import java.lang.ref.Reference;
+import java.nio.ByteBuffer;
 import java.util.Objects;
 
 /**
@@ -32,6 +34,10 @@ import java.util.Objects;
  * <p>
  * This class does not try to manage the lifetime of pixels, use {@link Pixels}
  * to manage the native pixel memory.
+ * <p>
+ * Note that only the methods for bulk pixel operations provide safe boundary checks;
+ * other methods, including those for individual pixel access as well as constructors,
+ * do not perform such checks.
  */
 public class Pixmap {
 
@@ -516,8 +522,14 @@ public class Pixmap {
         // compute clip, promote to long first and then do operations to avoid overflow
         long iMin = Math.max(0L, Math.max(-(long) srcX, -(long) dstX));
         long iMax = Math.min(width, Math.min((long) src.getWidth() - srcX, (long) getWidth() - dstX));
-        long jMin = Math.max(0L, Math.max(-(long) srcY, -(long) dstY));
-        long jMax = Math.min(height, Math.min((long) src.getHeight() - srcY, (long) getHeight() - dstY));
+        long jMin, jMax;
+        if (flipY) {
+            jMin = Math.max(0L, Math.max(-(long) dstY, (long) srcY + height - src.getHeight()));
+            jMax = Math.min(height, Math.min((long) getHeight() - dstY, (long) srcY + height));
+        } else {
+            jMin = Math.max(0L, Math.max(-(long) srcY, -(long) dstY));
+            jMax = Math.min(height, Math.min((long) src.getHeight() - srcY, (long) getHeight() - dstY));
+        }
 
         if (iMax <= iMin || jMax <= jMin) {
             return false;
@@ -528,7 +540,7 @@ public class Pixmap {
         int h = Math.toIntExact(jMax - jMin);
 
         int srcOffX = Math.toIntExact(srcX + iMin);
-        int srcOffY = Math.toIntExact(srcY + jMin);
+        int srcOffY = Math.toIntExact(flipY ? srcY + (long) height - jMax : srcY + jMin);
         int dstOffX = Math.toIntExact(dstX + iMin);
         int dstOffY = Math.toIntExact(dstY + jMin);
 
@@ -541,6 +553,156 @@ public class Pixmap {
                 dstInfo, dstAddr, getRowBytes(),
                 flipY, renderingIntent, adaptation
         );
+    }
+
+    /**
+     * Copy the pixels from the specified buffer into pixmap. The buffer can be a
+     * heap buffer, or a direct buffer (by wrapping a native memory address).
+     * This method always assumes the byte order is the host endianness, i.e.
+     * {@link java.nio.ByteOrder#nativeOrder()}, and reinterpret the data from
+     * buffer's basic type.
+     * <p>
+     * After this method returns, the position of the buffer remains unchanged.
+     * <p>
+     * May return false if rowBytes is less than the minRowBytes (width * bpp).
+     *
+     * @param src             the source buffer to copy pixels from
+     * @param dstX            x-axis offset into this pixmap, may be negative
+     * @param dstY            y-axis offset into this pixmap, may be negative
+     * @param width           requested width of the rect to copy, in pixels;
+     *                        the actual copied width may be smaller after clipping
+     *                        against this bounds
+     * @param height          requested height of the rect to copy, in pixels;
+     *                        the actual copied height may be smaller after clipping
+     *                        against this bounds
+     * @param flipY           if true, flip src vertically while copying
+     * @return true if pixels are changed
+     */
+    public boolean copyPixelsFromBuffer(@NonNull ByteBuffer src, int rowBytes,
+                                        int dstX, int dstY, int width, int height,
+                                        boolean flipY) {
+        // compute clip, promote to long first and then do operations to avoid overflow
+        long iMin = Math.max(0L, -(long) dstX);
+        long iMax = Math.min(width, (long) getWidth() - dstX);
+        long jMin = Math.max(0L, -(long) dstY);
+        long jMax = Math.min(height, (long) getHeight() - dstY);
+
+        if (iMax <= iMin || jMax <= jMin) {
+            return false;
+        }
+
+        long bpp = getInfo().bytesPerPixel();
+        if (rowBytes < width * bpp) {
+            return false;
+        }
+        if (src.remaining() < (height - 1) * (long) rowBytes + width * bpp) {
+            return false;
+        }
+
+        int w = Math.toIntExact(iMax - iMin);
+        int h = Math.toIntExact(jMax - jMin);
+
+        int dstOffX = Math.toIntExact(dstX + iMin);
+        int dstOffY = Math.toIntExact(dstY + jMin);
+
+        long skipRows = flipY ? height - jMax : jMin;
+        long offset = skipRows * rowBytes + iMin * bpp;
+
+        byte[] srcBase;
+        long srcAddr;
+        if (src.isDirect()) {
+            srcBase = null;
+            srcAddr = MemoryUtil.memAddress(src) + offset;
+        } else {
+            srcBase = src.array();
+            srcAddr = src.arrayOffset() + src.position() + offset;
+        }
+
+        try {
+            PixelUtils.copyImage(
+                    srcBase, srcAddr, rowBytes,
+                    null, getAddress(dstOffX, dstOffY), getRowBytes(),
+                    w * bpp, h, flipY
+            );
+        } finally {
+            Reference.reachabilityFence(src);
+        }
+        return true;
+    }
+
+    /**
+     * Copy the pixels from pixmap into the specified buffer. The buffer can be a
+     * heap buffer, or a direct buffer (by wrapping a native memory address).
+     * This method always assumes the byte order is the host endianness, i.e.
+     * {@link java.nio.ByteOrder#nativeOrder()}, and reinterpret the data from
+     * buffer's basic type.
+     * <p>
+     * After this method returns, the position of the buffer remains unchanged.
+     * <p>
+     * May return false if rowBytes is less than the minRowBytes (width * bpp).
+     *
+     * @param dst             the destination buffer to copy pixels to
+     * @param srcX            x-axis offset into this pixmap, may be negative
+     * @param srcY            y-axis offset into this pixmap, may be negative
+     * @param width           requested width of the rect to copy, in pixels;
+     *                        the actual copied width may be smaller after clipping
+     *                        against this bounds
+     * @param height          requested height of the rect to copy, in pixels;
+     *                        the actual copied height may be smaller after clipping
+     *                        against this bounds
+     * @param flipY           if true, flip src vertically while copying
+     * @return true if pixels are changed
+     */
+    public boolean copyPixelsToBuffer(@NonNull ByteBuffer dst, int rowBytes,
+                                      int srcX, int srcY, int width, int height,
+                                      boolean flipY) {
+        // compute clip, promote to long first and then do operations to avoid overflow
+        long iMin = Math.max(0L, -(long) srcX);
+        long iMax = Math.min(width, (long) getWidth() - srcX);
+        long jMin = Math.max(0L, -(long) srcY);
+        long jMax = Math.min(height, (long) getHeight() - srcY);
+
+        if (iMax <= iMin || jMax <= jMin) {
+            return false;
+        }
+
+        long bpp = getInfo().bytesPerPixel();
+        if (rowBytes < width * bpp) {
+            return false;
+        }
+        if (dst.remaining() < (height - 1) * (long) rowBytes + width * bpp) {
+            return false;
+        }
+
+        int w = Math.toIntExact(iMax - iMin);
+        int h = Math.toIntExact(jMax - jMin);
+
+        int srcOffX = Math.toIntExact(srcX + iMin);
+        int srcOffY = Math.toIntExact(srcY + jMin);
+
+        long skipRows = flipY ? height - jMax : jMin;
+        long offset = skipRows * rowBytes + iMin * bpp;
+
+        byte[] dstBase;
+        long dstAddr;
+        if (dst.isDirect()) {
+            dstBase = null;
+            dstAddr = MemoryUtil.memAddress(dst) + offset;
+        } else {
+            dstBase = dst.array();
+            dstAddr = dst.arrayOffset() + dst.position() + offset;
+        }
+
+        try {
+            PixelUtils.copyImage(
+                    null, getAddress(srcOffX, srcOffY), getRowBytes(),
+                    dstBase, dstAddr, rowBytes,
+                    w * bpp, h, flipY
+            );
+        } finally {
+            Reference.reachabilityFence(dst);
+        }
+        return true;
     }
 
     /**
