@@ -1,12 +1,12 @@
 # Arc3D
 ![Maven Central Version](https://img.shields.io/maven-central/v/dev.icyllis/arc3d-core)
 ### Overview
-Arc3D is a modern graphics engine, which is written purely in Java 17 and based on LWJGL 3.4.1  
+Arc3D is a modern graphics engine, which is written purely in Java 25 and made for LWJGL 3.4+ 
 
 Compatible with headless JDK builds `--enable-headless-only`.  
-Compatible with LWJGL from 3.3.1 to 3.4.2. But OpenGL ES backend and Vulkan backend require LWJGL 3.3.6 or above.
+Compatible with LWJGL from 3.4 to 3.5.
 
-At runtime, Java 26 or above is recommended, Java 17 is the minimum.
+At runtime, Java 27 or above is recommended, Java 25 is the minimum.
 
 If you're looking for a framework that already fully integrates Arc3D, check out
 [ModernUI](https://github.com/BloCamLimb/ModernUI).
@@ -28,6 +28,7 @@ repositories {
 dependencies {
     // Add modules as needed
     api "dev.icyllis:arc3d-core:${arc3d_version}"
+    api "dev.icyllis:arc3d-image:${arc3d_version}"
     api "dev.icyllis:arc3d-sketch:${arc3d_version}"
     api "dev.icyllis:arc3d-compiler:${arc3d_version}"
     api "dev.icyllis:arc3d-engine:${arc3d_version}"
